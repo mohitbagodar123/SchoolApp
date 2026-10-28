@@ -34,7 +34,7 @@ This HLD defines how to build the MVP of a production-grade, multi-tenant School
 | ADR-7 | Shared-schema multi-tenancy: `tenant_id` on every tenant table, FORCE RLS as primary guard, EF global query filters as second layer | Cheapest onboarding path; protection survives application bugs | Schema or database per tenant |
 | ADR-8 | OpenAPI is the contract; Microsoft.AspNetCore.OpenApi generates it; oasdiff blocks breaking changes; Dart client generated | Parallel agent work against a stable surface | gRPC (weak Flutter and Windows tooling), GraphQL |
 | ADR-9 | Flutter with Riverpod, go_router, Drift and dio | Single codebase for Android and Windows; consistent patterns | Bloc, GetX, MAUI |
-| ADR-10 | Self-hosted & container-first: Primary deployment runs on a local server via Docker Compose (Postgres 16, MinIO/local storage, Caddy reverse proxy, and Vidyalaya containers); cloud deployment is an optional future upgrade | Zero cloud bills, full data sovereignty on local hardware, no vendor lock-in | Managed cloud lock-in, vendor serverless |
+| ADR-10 | Self-hosted on Proxmox VE (Container-first): Primary deployment runs on a Proxmox VE host inside a dedicated Debian/Ubuntu VM or LXC via Docker Compose; cloud deployment is an optional future upgrade | Zero cloud bills, full data sovereignty on local hardware, instant disaster recovery via Proxmox VM snapshots | Managed cloud lock-in, vendor serverless |
 | ADR-11 | QuestPDF for report cards, rendered by a Hangfire job and stored in blob storage; Noto Sans and Noto Sans Devanagari embedded | Light on small instances; correct Hindi rendering | Headless Chromium HTML to PDF |
 
 ## 2. Architecture views
@@ -578,31 +578,53 @@ packages/l10n/              ARB files (app_en.arb, app_hi.arb), generated locali
 
 ## 9. Infrastructure and deployment
 
-The MVP runs as a containerized stack deployed in two roles (API and worker). The **primary deployment target is a self-hosted local server / on-premise machine** via Docker Compose (PostgreSQL 16, MinIO/local storage, Caddy reverse proxy, and the application containers). This guarantees zero recurring cloud bills and 100% data sovereignty. Cloud hosting (such as Azure Central India) is an optional future upgrade path.
+The MVP runs as a containerized stack deployed in two roles (API and worker). The **primary deployment target is a self-hosted Proxmox Virtual Environment (PVE) server** hosting a dedicated Linux VM or LXC running Docker Compose (PostgreSQL 16, MinIO, Caddy reverse proxy, and the application containers). This guarantees zero recurring cloud bills, full data sovereignty, and hardware-accelerated local performance. Migrating to the cloud in the future is seamless because the entire application is containerized with zero proprietary cloud dependencies.
 
 ### 9.1 Environments
 
 | Environment | Where | Data | Notes |
 | --- | --- | --- | --- |
 | Local dev | Docker Compose: PostgreSQL 16, Azurite / MinIO, fake SMS and FCM stubs | Seed generator: 2 tenants, 1,000 students each | One command to start (`./dev.ps1 up`); used by developers and agents |
-| Self-hosted server (Primary) | Local Linux/Windows Server via `docker-compose.server.yml` with Caddy SSL | Real school data | Persistent volumes, automated daily local `pg_dump` backups, Caddy TLS |
-| Cloud (Optional Upgrade) | Managed containers & PostgreSQL in India region (e.g. Azure Central India) | Real school data | Optional future scale-up path via Bicep/Terraform |
+| Proxmox Server (Primary Production) | Proxmox VE VM or LXC (Debian 12 / Ubuntu 24.04) running `docker-compose.server.yml` | Real school data | Dedicated VM/LXC, Proxmox ZFS/LVM storage, automated `vzdump` snapshots + daily `pg_dump` |
+| Cloud (Future Upgrade Option) | Managed containers & PostgreSQL in India region (e.g. AWS Mumbai, Azure Central India, or GCP) | Real school data | Seamless migration via container images and database restore |
 
-### 9.2 Production self-hosted server stack (Primary)
+### 9.2 Proxmox VE deployment architecture (Primary)
 
-The application is deployed on the local server using standard Docker Compose (`infra/server/docker-compose.server.yml`):
+The application runs inside a dedicated Proxmox VE virtual machine or unprivileged LXC container:
 
-| Component | Technology | Role |
-| --- | --- | --- |
-| Reverse Proxy & TLS | Caddy (or Nginx) | Automatic TLS/SSL certificates, reverse proxy to API on port 80/443 |
-| API Role | `Host.Api` Container | Serves REST API (`/api/v1`), JWT auth, rate limits |
-| Worker Role | `Host.Worker` Container | Hangfire queues (`critical`, `default`, `bulk`), outbox poller, QuestPDF rendering |
-| Database | PostgreSQL 16 Container | Persistent data volume, `0000_roles_and_rls_helpers.sql` on startup, RLS enforced |
-| Object Storage | MinIO (or local filesystem) | S3-compatible local bucket for report card PDFs and student photos |
-| Backups | Shell script + Cron | Daily timestamped `pg_dump` to encrypted local storage / NAS |
-| Secrets | `.env` on server | Kept strictly outside version control |
+```mermaid
+flowchart TB
+  subgraph pve["Proxmox VE Host"]
+    subgraph guest["Dedicated Guest (Debian 12 / Ubuntu 24.04 LTS)<br/>4 vCPUs · 6–8 GB RAM · 60 GB VirtIO Disk"]
+      caddy["Caddy Reverse Proxy<br/>Port 80/443 · Automated TLS"]
+      api["Host.Api Container<br/>REST /api/v1 · JWT · Minimal APIs"]
+      worker["Host.Worker Container<br/>Hangfire queues · Outbox poller · QuestPDF"]
+      pg[("PostgreSQL 16 Container<br/>Persistent ZFS Volume · RLS enforced")]
+      minio[("MinIO Container<br/>S3-compatible local bucket for PDFs & photos")]
+      caddy --> api
+      api --> pg
+      api --> minio
+      worker --> pg
+      worker --> minio
+    end
+    pbs["Proxmox Backup / vzdump<br/>Nightly VM image snapshot"]
+    guest -.-> pbs
+  end
+  client["Local Staff (LAN) & Parents (Internet / Cloudflare Tunnel)"] --> caddy
+```
 
-### 9.3 Azure mapping (Optional future upgrade path)
+**Proxmox Sizing & Sizing Baseline:**
+- **Guest OS**: Debian 12 (Bookworm) or Ubuntu 24.04 LTS Server.
+- **vCPU**: 4 cores (QEMU `host` CPU type for maximum AES and encryption performance).
+- **RAM**: 6 GB to 8 GB (PostgreSQL shared buffers 1–2 GB, API + Worker 1 GB, MinIO 512 MB, Linux OS disk cache 2–4 GB).
+- **Disk**: 60 GB – 100 GB VirtIO SCSI with `Discard` (TRIM) enabled, hosted on a ZFS or LVM-thin pool.
+- **Network**: VirtIO bridged adapter (`vmbr0`) assigned a static IP (e.g. `192.168.1.150`).
+- **Disaster Recovery**:
+  1. *Host-Level*: Proxmox nightly `vzdump` / Proxmox Backup Server (PBS) snapshot allows restoring the entire VM in under 3 minutes.
+  2. *Data-Level*: Internal automated `pg_dump` script runs daily to create timestamped database archives.
+- **External Parent Access (Optional)**: Can be securely exposed via **Cloudflare Tunnel** (zero router port forwarding required, free DDoS protection, and automatic SSL) or by forwarding ports 80/443 to Caddy.
+
+### 9.3 Cloud migration roadmap (Future upgrade path)
 
 Azure's official terms say a new account gets a $200 credit for 30 days, plus services that are free for 12 months and services that are always free. Specific free-tier limits come from third-party summaries and change often, so verify each line on the Azure pricing page before relying on it, especially availability in an India region.
 
