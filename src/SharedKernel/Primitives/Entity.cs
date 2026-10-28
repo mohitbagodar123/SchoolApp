@@ -1,3 +1,5 @@
+using School.SharedKernel.MultiTenancy;
+
 namespace School.SharedKernel.Primitives;
 
 public abstract class Entity
@@ -9,7 +11,7 @@ public abstract class Entity
     public uint RowVersion { get; set; }
 }
 
-public abstract class TenantEntity : Entity
+public abstract class TenantEntity : Entity, ITenantOwned
 {
     public Guid TenantId { get; set; }
 }

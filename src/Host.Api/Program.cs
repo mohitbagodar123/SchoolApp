@@ -1,4 +1,9 @@
+using School.SharedKernel;
+
 var builder = WebApplication.CreateBuilder(args);
+
+// Register SharedKernel services
+builder.Services.AddSharedKernel();
 
 // Add services
 builder.Services.AddOpenApi();
