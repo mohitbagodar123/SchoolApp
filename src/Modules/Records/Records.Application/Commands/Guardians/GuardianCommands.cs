@@ -1,0 +1,229 @@
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using School.Records.Application.Common;
+using School.Records.Contracts.DTOs;
+using School.Records.Domain.Entities;
+using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
+using School.SharedKernel.Primitives;
+
+namespace School.Records.Application.Commands.Guardians;
+
+public record LinkGuardianCommand(
+    Guid StudentId,
+    string Mobile,
+    string FirstName,
+    string LastName,
+    string Relationship,
+    string? Email,
+    string? Address,
+    bool IsPrimaryContact = true,
+    bool CanPickUp = true) : ICommand<GuardianLinkDto>;
+
+public class LinkGuardianCommandValidator : AbstractValidator<LinkGuardianCommand>
+{
+    public LinkGuardianCommandValidator()
+    {
+        RuleFor(x => x.StudentId).NotEmpty();
+        RuleFor(x => x.Mobile).NotEmpty().Matches(@"^\+?[0-9]{10,13}$");
+        RuleFor(x => x.FirstName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.LastName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Relationship).NotEmpty().MaximumLength(50);
+    }
+}
+
+public class LinkGuardianCommandHandler : ICommandHandler<LinkGuardianCommand, GuardianLinkDto>
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly ILogger<LinkGuardianCommandHandler> _logger;
+
+    public LinkGuardianCommandHandler(
+        IRecordsDbContext db,
+        ITenantContext tenantContext,
+        ILogger<LinkGuardianCommandHandler> logger)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _logger = logger;
+    }
+
+    public async Task<Result<GuardianLinkDto>> HandleAsync(LinkGuardianCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<GuardianLinkDto>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context is required."));
+        }
+
+        var currentTenantId = tenantId.Value;
+        var student = await _db.Students.FirstOrDefaultAsync(s => s.Id == command.StudentId, cancellationToken);
+        if (student is null)
+        {
+            return Result<GuardianLinkDto>.Failure(Error.NotFound("STUDENT_NOT_FOUND", "Student not found."));
+        }
+
+        // Normalized mobile for matching (STU-003)
+        var cleanMobile = command.Mobile.Trim().Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+
+        var guardian = await _db.Guardians
+            .FirstOrDefaultAsync(g => g.Mobile == cleanMobile, cancellationToken);
+
+        if (guardian is null)
+        {
+            guardian = new Guardian
+            {
+                TenantId = currentTenantId,
+                Mobile = cleanMobile,
+                FirstName = command.FirstName.Trim(),
+                LastName = command.LastName.Trim(),
+                Email = command.Email?.Trim().ToLowerInvariant(),
+                Address = command.Address?.Trim()
+            };
+            _db.Guardians.Add(guardian);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        var existingLink = await _db.GuardianStudentLinks
+            .FirstOrDefaultAsync(l => l.StudentId == student.Id && l.GuardianId == guardian.Id, cancellationToken);
+
+        if (existingLink is null)
+        {
+            existingLink = new GuardianStudentLink
+            {
+                TenantId = currentTenantId,
+                StudentId = student.Id,
+                GuardianId = guardian.Id,
+                Relationship = command.Relationship.Trim(),
+                IsPrimaryContact = command.IsPrimaryContact,
+                CanPickUp = command.CanPickUp
+            };
+            _db.GuardianStudentLinks.Add(existingLink);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            existingLink.Relationship = command.Relationship.Trim();
+            existingLink.IsPrimaryContact = command.IsPrimaryContact;
+            existingLink.CanPickUp = command.CanPickUp;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        _logger.LogInformation("Linked guardian '{GuardianName}' ({Mobile}) to student '{StudentName}' ({Relationship})",
+            guardian.FullName, guardian.Mobile, student.FullName, existingLink.Relationship);
+
+        return Result<GuardianLinkDto>.Success(new GuardianLinkDto(
+            guardian.Id,
+            guardian.FullName,
+            guardian.Mobile,
+            existingLink.Relationship,
+            existingLink.IsPrimaryContact,
+            existingLink.CanPickUp));
+    }
+}
+
+public record RecordConsentCommand(
+    Guid StudentId,
+    Guid GuardianId,
+    string Purpose,
+    string NoticeVersion,
+    string? EvidenceText) : ICommand<ConsentRecordDto>;
+
+public class RecordConsentCommandHandler : ICommandHandler<RecordConsentCommand, ConsentRecordDto>
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly ILogger<RecordConsentCommandHandler> _logger;
+
+    public RecordConsentCommandHandler(
+        IRecordsDbContext db,
+        ITenantContext tenantContext,
+        ILogger<RecordConsentCommandHandler> logger)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _logger = logger;
+    }
+
+    public async Task<Result<ConsentRecordDto>> HandleAsync(RecordConsentCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<ConsentRecordDto>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context is required."));
+        }
+
+        var currentTenantId = tenantId.Value;
+
+        // DPDP-001: Record verifiable consent per purpose
+        var consent = new ConsentRecord
+        {
+            TenantId = currentTenantId,
+            StudentId = command.StudentId,
+            GuardianId = command.GuardianId,
+            Purpose = command.Purpose.Trim(),
+            NoticeVersion = command.NoticeVersion.Trim(),
+            IsGranted = true,
+            RecordedAt = DateTimeOffset.UtcNow,
+            EvidenceHash = string.IsNullOrWhiteSpace(command.EvidenceText) ? null : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(command.EvidenceText)))
+        };
+
+        _db.ConsentRecords.Add(consent);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Recorded consent for Student {StudentId}, Guardian {GuardianId}, Purpose {Purpose}",
+            consent.StudentId, consent.GuardianId, consent.Purpose);
+
+        return Result<ConsentRecordDto>.Success(new ConsentRecordDto(
+            consent.Id,
+            consent.StudentId,
+            consent.GuardianId,
+            consent.Purpose,
+            consent.NoticeVersion,
+            consent.IsGranted,
+            consent.RecordedAt,
+            consent.WithdrawnAt));
+    }
+}
+
+public record WithdrawConsentCommand(Guid ConsentId) : ICommand<bool>;
+
+public class WithdrawConsentCommandHandler : ICommandHandler<WithdrawConsentCommand, bool>
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly ILogger<WithdrawConsentCommandHandler> _logger;
+
+    public WithdrawConsentCommandHandler(
+        IRecordsDbContext db,
+        ITenantContext tenantContext,
+        ILogger<WithdrawConsentCommandHandler> logger)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _logger = logger;
+    }
+
+    public async Task<Result<bool>> HandleAsync(WithdrawConsentCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var consent = await _db.ConsentRecords.FirstOrDefaultAsync(c => c.Id == command.ConsentId, cancellationToken);
+        if (consent is null)
+        {
+            return Result<bool>.Failure(Error.NotFound("CONSENT_NOT_FOUND", "Consent record not found."));
+        }
+
+        // STU-010: Withdraw consent
+        consent.Withdraw();
+        await _db.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Withdrawn consent {ConsentId} for student {StudentId}", consent.Id, consent.StudentId);
+        return Result<bool>.Success(true);
+    }
+}

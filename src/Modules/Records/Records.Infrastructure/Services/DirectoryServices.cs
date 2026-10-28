@@ -1,0 +1,133 @@
+using Microsoft.EntityFrameworkCore;
+using School.Records.Application.Common;
+using School.Records.Contracts;
+using School.Records.Contracts.DTOs;
+using School.SharedKernel.MultiTenancy;
+
+namespace School.Records.Infrastructure.Services;
+
+public class StudentDirectoryService : IStudentDirectory
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ISystemScope _systemScope;
+
+    public StudentDirectoryService(IRecordsDbContext db, ISystemScope systemScope)
+    {
+        _db = db;
+        _systemScope = systemScope;
+    }
+
+    public async Task<StudentSummaryDto?> GetStudentByIdAsync(Guid tenantId, Guid studentId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Student Directory lookup");
+
+        var student = await _db.Students
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == studentId && s.DeletedAt == null, cancellationToken);
+
+        if (student is null)
+        {
+            return null;
+        }
+
+        return new StudentSummaryDto(
+            student.Id,
+            student.AdmissionNumber,
+            student.FirstName,
+            student.LastName,
+            student.FullName,
+            student.CurrentClassRoomId,
+            student.CurrentSectionId,
+            student.RollNumber,
+            student.PhotoUrl,
+            student.IsActive);
+    }
+
+    public async Task<List<StudentSummaryDto>> GetStudentsBySectionAsync(Guid tenantId, Guid sectionId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Student Section roster lookup");
+
+        var students = await _db.Students
+            .AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.CurrentSectionId == sectionId && s.IsActive && s.DeletedAt == null)
+            .OrderBy(s => s.RollNumber)
+            .ThenBy(s => s.LastName)
+            .Select(s => new StudentSummaryDto(
+                s.Id,
+                s.AdmissionNumber,
+                s.FirstName,
+                s.LastName,
+                s.FullName,
+                s.CurrentClassRoomId,
+                s.CurrentSectionId,
+                s.RollNumber,
+                s.PhotoUrl,
+                s.IsActive))
+            .ToListAsync(cancellationToken);
+
+        return students;
+    }
+}
+
+public class GuardianLinksService : IGuardianLinks
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ISystemScope _systemScope;
+
+    public GuardianLinksService(IRecordsDbContext db, ISystemScope systemScope)
+    {
+        _db = db;
+        _systemScope = systemScope;
+    }
+
+    public async Task<List<LinkedStudentDto>> GetLinkedStudentsForGuardianMobileAsync(Guid tenantId, string mobile, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Guardian linked children lookup");
+
+        var cleanMobile = mobile.Trim().Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+
+        var guardian = await _db.Guardians
+            .AsNoTracking()
+            .FirstOrDefaultAsync(g => g.TenantId == tenantId && g.Mobile == cleanMobile && g.DeletedAt == null, cancellationToken);
+
+        if (guardian is null)
+        {
+            return [];
+        }
+
+        var links = await _db.GuardianStudentLinks
+            .AsNoTracking()
+            .Include(l => l.Student)
+            .Where(l => l.TenantId == tenantId && l.GuardianId == guardian.Id && l.Student != null && l.Student.DeletedAt == null)
+            .ToListAsync(cancellationToken);
+
+        var studentIds = links.Select(l => l.StudentId).ToList();
+
+        var consentedStudentIds = await _db.ConsentRecords
+            .AsNoTracking()
+            .Where(c => c.TenantId == tenantId && studentIds.Contains(c.StudentId) && c.GuardianId == guardian.Id && c.Purpose == "ServiceDelivery" && c.IsGranted)
+            .Select(c => c.StudentId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return links.Select(l => new LinkedStudentDto(
+            l.StudentId,
+            l.Student!.AdmissionNumber,
+            l.Student.FullName,
+            l.Student.CurrentClassRoomId,
+            l.Student.CurrentSectionId,
+            l.Student.RollNumber,
+            l.Relationship,
+            l.IsPrimaryContact,
+            consentedStudentIds.Contains(l.StudentId))).ToList();
+    }
+
+    public async Task<bool> HasServiceConsentAsync(Guid tenantId, Guid studentId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Consent verification");
+
+        return await _db.ConsentRecords
+            .AsNoTracking()
+            .AnyAsync(c => c.TenantId == tenantId && c.StudentId == studentId && c.Purpose == "ServiceDelivery" && c.IsGranted, cancellationToken);
+    }
+}

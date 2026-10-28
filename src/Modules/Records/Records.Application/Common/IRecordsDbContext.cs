@@ -1,0 +1,18 @@
+using Microsoft.EntityFrameworkCore;
+using School.Records.Domain.Entities;
+
+namespace School.Records.Application.Common;
+
+public interface IRecordsDbContext
+{
+    DbSet<Student> Students { get; }
+    DbSet<Guardian> Guardians { get; }
+    DbSet<GuardianStudentLink> GuardianStudentLinks { get; }
+    DbSet<StudentEnrollment> StudentEnrollments { get; }
+    DbSet<StudentSensitiveInfo> StudentSensitiveInfos { get; }
+    DbSet<ConsentRecord> ConsentRecords { get; }
+    DbSet<Staff> Staff { get; }
+    DbSet<TeachingAssignment> TeachingAssignments { get; }
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}

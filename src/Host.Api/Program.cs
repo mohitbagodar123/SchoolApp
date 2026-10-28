@@ -6,6 +6,8 @@ using School.Identity.Infrastructure;
 using School.SharedKernel;
 using School.Tenancy.Api;
 using School.Tenancy.Infrastructure;
+using School.Records.Api;
+using School.Records.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +19,9 @@ builder.Services.AddIdentityModule(builder.Configuration);
 
 // Register Tenancy Module
 builder.Services.AddTenancyModule(builder.Configuration);
+
+// Register Records Module
+builder.Services.AddRecordsModule(builder.Configuration);
 
 // Add Authentication & JWT Bearer
 var jwtSecret = builder.Configuration["Jwt:SigningKey"] ?? "default_development_secret_signing_key_at_least_32_chars_2026";
@@ -73,6 +78,9 @@ app.MapIdentityEndpoints();
 
 // Map Tenancy Module Endpoints
 app.MapTenancyEndpoints();
+
+// Map Records Module Endpoints
+app.MapRecordsEndpoints();
 
 app.Run();
 

@@ -1,0 +1,62 @@
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using School.Records.Application.Commands.Guardians;
+using School.Records.Application.Commands.Students;
+using School.Records.Application.Common;
+using School.Records.Application.Queries.Students;
+using School.Records.Contracts;
+using School.Records.Contracts.DTOs;
+using School.Records.Infrastructure.Persistence;
+using School.Records.Infrastructure.Services;
+using School.SharedKernel.CQRS;
+
+namespace School.Records.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddRecordsModule(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        // DbContext
+        var connectionString = configuration.GetConnectionString("Default");
+        if (!string.IsNullOrWhiteSpace(connectionString))
+        {
+            services.AddDbContext<RecordsDbContext>(options =>
+                options.UseNpgsql(connectionString, npgsqlOptions =>
+                {
+                    npgsqlOptions.MigrationsHistoryTable("__ef_migrations", "records");
+                }));
+        }
+
+        services.AddScoped<IRecordsDbContext>(sp => sp.GetRequiredService<RecordsDbContext>());
+
+        // Services
+        services.AddSingleton<ISensitiveDataEncryptor, AesSensitiveDataEncryptor>();
+        services.AddScoped<IStudentDirectory, StudentDirectoryService>();
+        services.AddScoped<IGuardianLinks, GuardianLinksService>();
+
+        // Validators
+        services.AddScoped<IValidator<CreateStudentCommand>, CreateStudentCommandValidator>();
+        services.AddScoped<IValidator<LinkGuardianCommand>, LinkGuardianCommandValidator>();
+
+        // Command Handlers
+        services.AddScoped<ICommandHandler<CreateStudentCommand, StudentSummaryDto>, CreateStudentCommandHandler>();
+        services.AddScoped<ICommandHandler<SoftDeleteStudentCommand, bool>, SoftDeleteStudentCommandHandler>();
+        services.AddScoped<ICommandHandler<LinkGuardianCommand, GuardianLinkDto>, LinkGuardianCommandHandler>();
+        services.AddScoped<ICommandHandler<RecordConsentCommand, ConsentRecordDto>, RecordConsentCommandHandler>();
+        services.AddScoped<ICommandHandler<WithdrawConsentCommand, bool>, WithdrawConsentCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdateStudentSensitiveInfoCommand, bool>, UpdateStudentSensitiveInfoCommandHandler>();
+
+        // Query Handlers
+        services.AddScoped<IQueryHandler<SearchStudentsQuery, List<StudentSummaryDto>>, SearchStudentsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetStudentByIdQuery, StudentDetailDto>, GetStudentByIdQueryHandler>();
+        services.AddScoped<IQueryHandler<GetLinkedChildrenForParentQuery, List<LinkedStudentDto>>, GetLinkedChildrenForParentQueryHandler>();
+        services.AddScoped<IQueryHandler<GetStudentSensitiveInfoQuery, StudentSensitiveInfoDto>, GetStudentSensitiveInfoQueryHandler>();
+
+        return services;
+    }
+}

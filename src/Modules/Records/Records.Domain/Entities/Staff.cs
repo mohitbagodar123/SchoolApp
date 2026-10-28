@@ -1,0 +1,35 @@
+using School.SharedKernel.Primitives;
+
+namespace School.Records.Domain.Entities;
+
+public class Staff : TenantEntity
+{
+    public string EmployeeCode { get; set; } = string.Empty;
+    public string FirstName { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Mobile { get; set; } = string.Empty;
+    public string Role { get; set; } = "Teacher"; // Teacher, Principal, Admin, Accountant
+    public string? Designation { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
+
+    public ICollection<TeachingAssignment> TeachingAssignments { get; set; } = new List<TeachingAssignment>();
+
+    public string FullName => $"{FirstName} {LastName}".Trim();
+
+    public void SoftDelete()
+    {
+        DeletedAt = DateTimeOffset.UtcNow;
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+}
+
+public class TeachingAssignment : TenantEntity
+{
+    public Guid StaffId { get; set; }
+    public Guid SectionId { get; set; }
+    public Guid? SubjectId { get; set; }
+    public bool IsClassTeacher { get; set; }
+
+    public Staff? Staff { get; set; }
+}
