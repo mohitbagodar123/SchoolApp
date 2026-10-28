@@ -1,0 +1,154 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using School.Identity.Application.Commands;
+using School.Identity.Application.Queries;
+using School.SharedKernel.CQRS;
+using School.SharedKernel.Primitives;
+
+namespace School.Identity.Api;
+
+public static class IdentityEndpoints
+{
+    public static IEndpointRouteBuilder MapIdentityEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+
+        var authGroup = endpoints.MapGroup("/api/v1/auth").WithTags("Authentication");
+
+        // 1. Request OTP
+        authGroup.MapPost("/otp/request", async (RequestOtpRequest req, ICommandDispatcher dispatcher, HttpContext context, CancellationToken ct) =>
+        {
+            var ip = context.Connection.RemoteIpAddress?.ToString();
+            var command = new RequestOtpCommand(req.Mobile, ip);
+            var result = await dispatcher.SendAsync(command, ct).ConfigureAwait(false);
+
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : MapErrorToProblem(result.Error);
+        })
+        .WithName("RequestOtp")
+        .Produces<RequestOtpResult>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        // 2. Verify OTP
+        authGroup.MapPost("/otp/verify", async (VerifyOtpRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var command = new VerifyOtpCommand(req.Mobile, req.Otp, req.DeviceName, req.Platform);
+            var result = await dispatcher.SendAsync(command, ct).ConfigureAwait(false);
+
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : MapErrorToProblem(result.Error);
+        })
+        .WithName("VerifyOtp")
+        .Produces(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // 3. Staff Login
+        authGroup.MapPost("/staff/login", async (StaffLoginRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var command = new StaffLoginCommand(req.Email, req.Password, req.DeviceName, req.Platform);
+            var result = await dispatcher.SendAsync(command, ct).ConfigureAwait(false);
+
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : MapErrorToProblem(result.Error);
+        })
+        .WithName("StaffLogin")
+        .Produces(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // 4. Refresh Token
+        authGroup.MapPost("/refresh", async (RefreshTokenRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var command = new RefreshTokenCommand(req.RefreshToken);
+            var result = await dispatcher.SendAsync(command, ct).ConfigureAwait(false);
+
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : MapErrorToProblem(result.Error);
+        })
+        .WithName("RefreshToken")
+        .Produces(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        // 5. Switch School
+        authGroup.MapPost("/switch-school", async (SwitchSchoolRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var command = new SwitchSchoolCommand(req.TargetTenantId);
+            var result = await dispatcher.SendAsync(command, ct).ConfigureAwait(false);
+
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : MapErrorToProblem(result.Error);
+        })
+        .RequireAuthorization()
+        .WithName("SwitchSchool")
+        .Produces(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        // Profile & Devices
+        var meGroup = endpoints.MapGroup("/api/v1/me").WithTags("Current User").RequireAuthorization();
+
+        meGroup.MapGet("/", async (IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetMeQuery(), ct).ConfigureAwait(false);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapErrorToProblem(result.Error);
+        })
+        .WithName("GetMe");
+
+        meGroup.MapGet("/memberships", async (IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetMembershipsQuery(), ct).ConfigureAwait(false);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapErrorToProblem(result.Error);
+        })
+        .WithName("GetMemberships");
+
+        var devicesGroup = endpoints.MapGroup("/api/v1/devices").WithTags("Device Sessions").RequireAuthorization();
+
+        devicesGroup.MapGet("/", async (IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetDevicesQuery(), ct).ConfigureAwait(false);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapErrorToProblem(result.Error);
+        })
+        .WithName("GetDevices");
+
+        devicesGroup.MapDelete("/{sessionId:guid}", async (Guid sessionId, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new RevokeDeviceCommand(sessionId), ct).ConfigureAwait(false);
+            return result.IsSuccess ? Results.NoContent() : MapErrorToProblem(result.Error);
+        })
+        .WithName("RevokeDevice");
+
+        return endpoints;
+    }
+
+    private static IResult MapErrorToProblem(Error error)
+    {
+        var statusCode = error.Type switch
+        {
+            ErrorType.Validation => StatusCodes.Status400BadRequest,
+            ErrorType.NotFound => StatusCodes.Status404NotFound,
+            ErrorType.Conflict => error.Code == "RATE_LIMITED" ? StatusCodes.Status429TooManyRequests : StatusCodes.Status409Conflict,
+            ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+            ErrorType.Forbidden => StatusCodes.Status403Forbidden,
+            _ => StatusCodes.Status500InternalServerError
+        };
+
+        return Results.Problem(
+            statusCode: statusCode,
+            title: error.Code,
+            detail: error.Description,
+            extensions: new Dictionary<string, object?> { ["code"] = error.Code });
+    }
+}
+
+public record RequestOtpRequest(string Mobile);
+public record VerifyOtpRequest(string Mobile, string Otp, string DeviceName, string Platform);
+public record StaffLoginRequest(string Email, string Password, string DeviceName, string Platform);
+public record RefreshTokenRequest(string RefreshToken);
+public record SwitchSchoolRequest(Guid TargetTenantId);

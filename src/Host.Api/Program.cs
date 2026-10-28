@@ -1,11 +1,42 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using School.Identity.Api;
+using School.Identity.Infrastructure;
 using School.SharedKernel;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Register SharedKernel services
+// Register SharedKernel (CQRS dispatchers, multi-tenancy, outbox)
 builder.Services.AddSharedKernel();
 
-// Add services
+// Register Identity Module
+builder.Services.AddIdentityModule(builder.Configuration);
+
+// Add Authentication & JWT Bearer
+var jwtSecret = builder.Configuration["Jwt:SigningKey"] ?? "default_development_secret_signing_key_at_least_32_chars_2026";
+var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "https://vidyalaya.local";
+var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "https://vidyalaya.local";
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtIssuer,
+            ValidAudience = jwtAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+// OpenAPI & ProblemDetails
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 
@@ -18,7 +49,10 @@ if (app.Environment.IsDevelopment())
 
 app.UseExceptionHandler();
 
-// Root and Health Endpoints
+app.UseAuthentication();
+app.UseAuthorization();
+
+// Root & Health
 app.MapGet("/", () => Results.Ok(new { Name = "Vidyalaya School Management API", Version = "1.0.0" }));
 
 app.MapGet("/api/v1/health", () => Results.Ok(new
@@ -28,6 +62,9 @@ app.MapGet("/api/v1/health", () => Results.Ok(new
 }))
 .WithName("getHealth")
 .WithTags("Health");
+
+// Map Identity Module Endpoints
+app.MapIdentityEndpoints();
 
 app.Run();
 
