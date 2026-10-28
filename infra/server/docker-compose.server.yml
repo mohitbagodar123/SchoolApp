@@ -1,0 +1,107 @@
+# ==============================================================================
+# Production Docker Compose for Self-Hosted Local Server
+# ==============================================================================
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: vidyalaya-caddy
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: vidyalaya-app:latest
+    container_name: vidyalaya-api
+    restart: always
+    environment:
+      App__Role: "api"
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=vidyalaya_prod;Username=school_app;Password=${DB_APP_PASSWORD};"
+      ConnectionStrings__SystemScope: "Host=postgres;Port=5432;Database=vidyalaya_prod;Username=school_admin_bypass;Password=${DB_BYPASS_PASSWORD};"
+      Jwt__Issuer: "${JWT_ISSUER:-https://vidyalaya.local}"
+      Jwt__Audience: "${JWT_AUDIENCE:-https://vidyalaya.local}"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY}"
+      Storage__Endpoint: "http://minio:9000"
+      Storage__AccessKey: "${MINIO_ROOT_USER}"
+      Storage__SecretKey: "${MINIO_ROOT_PASSWORD}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  worker:
+    image: vidyalaya-app:latest
+    container_name: vidyalaya-worker
+    restart: always
+    environment:
+      App__Role: "worker"
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=vidyalaya_prod;Username=school_app;Password=${DB_APP_PASSWORD};"
+      ConnectionStrings__SystemScope: "Host=postgres;Port=5432;Database=vidyalaya_prod;Username=school_admin_bypass;Password=${DB_BYPASS_PASSWORD};"
+      Storage__Endpoint: "http://minio:9000"
+      Storage__AccessKey: "${MINIO_ROOT_USER}"
+      Storage__SecretKey: "${MINIO_ROOT_PASSWORD}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: vidyalaya-postgres-prod
+    restart: always
+    environment:
+      POSTGRES_DB: vidyalaya_prod
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../../db/migrations/0000_roles_and_rls_helpers.sql:/docker-entrypoint-initdb.d/0000_roles_and_rls_helpers.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vidyalaya_prod"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: vidyalaya-minio
+    restart: always
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-vidyalayaminio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-miniopassword123}
+    ports:
+      - "9001:9001" # Web console
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  minio_data:

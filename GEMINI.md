@@ -15,7 +15,7 @@ Welcome to the Vidyalaya repository. This is a multi-tenant School Management pl
 7. **ADR-7: Database Row-Level Security (RLS)**: Tenant isolation is enforced at the database level using `FORCE ROW LEVEL SECURITY`. Every tenant table must have `tenant_id` and use `platform.apply_tenant_rls(table_name)`. EF Core global query filters serve only as a secondary defense.
 8. **ADR-8: OpenAPI as the Contract**: `openapi/v1.json` is generated and committed. Breaking changes are blocked in CI via `oasdiff`. The Flutter client in `packages/api_client` is auto-generated from this contract.
 9. **ADR-9: Flutter Client Architecture**: Single codebase for Android and Windows. State managed with **Riverpod** (`riverpod_generator`), routing with **go_router**, local storage with **Drift + SQLCipher**, network via **dio**.
-10. **ADR-10: Cloud Agnostic Containers**: Docker-first, deployable to Azure Container Apps or AWS/GCP Kubernetes with no vendor lock-in.
+10. **ADR-10: Self-Hosted & Container-First**: Primary deployment target is a self-hosted local server / on-premise Linux environment running via Docker Compose (PostgreSQL 16, MinIO/local storage, Caddy reverse proxy, and Vidyalaya containers). Cloud deployment (Azure/AWS) is strictly an optional future upgrade.
 11. **ADR-11: QuestPDF for Report Cards**: QuestPDF renderer with embedded Noto Sans and Noto Sans Devanagari fonts for accurate Hindi rendering.
 
 ---

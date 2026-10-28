@@ -34,7 +34,7 @@ This HLD defines how to build the MVP of a production-grade, multi-tenant School
 | ADR-7 | Shared-schema multi-tenancy: `tenant_id` on every tenant table, FORCE RLS as primary guard, EF global query filters as second layer | Cheapest onboarding path; protection survives application bugs | Schema or database per tenant |
 | ADR-8 | OpenAPI is the contract; Microsoft.AspNetCore.OpenApi generates it; oasdiff blocks breaking changes; Dart client generated | Parallel agent work against a stable surface | gRPC (weak Flutter and Windows tooling), GraphQL |
 | ADR-9 | Flutter with Riverpod, go_router, Drift and dio | Single codebase for Android and Windows; consistent patterns | Bloc, GetX, MAUI |
-| ADR-10 | Container-first, cloud-agnostic Postgres and Hangfire; same image runs on Container Apps, App Service or later AKS | Free-tier start, no lock-in | Azure Functions (poor fit for Hangfire) |
+| ADR-10 | Self-hosted & container-first: Primary deployment runs on a local server via Docker Compose (Postgres 16, MinIO/local storage, Caddy reverse proxy, and Vidyalaya containers); cloud deployment is an optional future upgrade | Zero cloud bills, full data sovereignty on local hardware, no vendor lock-in | Managed cloud lock-in, vendor serverless |
 | ADR-11 | QuestPDF for report cards, rendered by a Hangfire job and stored in blob storage; Noto Sans and Noto Sans Devanagari embedded | Light on small instances; correct Hindi rendering | Headless Chromium HTML to PDF |
 
 ## 2. Architecture views
@@ -578,17 +578,31 @@ packages/l10n/              ARB files (app_en.arb, app_hi.arb), generated locali
 
 ## 9. Infrastructure and deployment
 
-The MVP runs as one container image deployed in two roles (API and worker), on managed services, in an India region. The same image and Bicep templates move from a free-tier start to a production footprint by changing parameters only.
+The MVP runs as a containerized stack deployed in two roles (API and worker). The **primary deployment target is a self-hosted local server / on-premise machine** via Docker Compose (PostgreSQL 16, MinIO/local storage, Caddy reverse proxy, and the application containers). This guarantees zero recurring cloud bills and 100% data sovereignty. Cloud hosting (such as Azure Central India) is an optional future upgrade path.
 
 ### 9.1 Environments
 
 | Environment | Where | Data | Notes |
 | --- | --- | --- | --- |
-| Local dev | Docker Compose: PostgreSQL 16, Azurite (blob emulator), fake SMS and FCM stubs, Prism mock | Seed generator: 2 tenants, 1,000 students each | One command to start; used by all agents |
-| Staging | One small instance in its own resource group | Synthetic data only; SMS gateway sandbox | Receives every merge to main; runs smoke and load tests |
-| Production | Separate resource group (separate subscription when affordable) | Real data | Approval-gated deploys, alerts to on-call |
+| Local dev | Docker Compose: PostgreSQL 16, Azurite / MinIO, fake SMS and FCM stubs | Seed generator: 2 tenants, 1,000 students each | One command to start (`./dev.ps1 up`); used by developers and agents |
+| Self-hosted server (Primary) | Local Linux/Windows Server via `docker-compose.server.yml` with Caddy SSL | Real school data | Persistent volumes, automated daily local `pg_dump` backups, Caddy TLS |
+| Cloud (Optional Upgrade) | Managed containers & PostgreSQL in India region (e.g. Azure Central India) | Real school data | Optional future scale-up path via Bicep/Terraform |
 
-### 9.2 Azure mapping: free start and production upgrade
+### 9.2 Production self-hosted server stack (Primary)
+
+The application is deployed on the local server using standard Docker Compose (`infra/server/docker-compose.server.yml`):
+
+| Component | Technology | Role |
+| --- | --- | --- |
+| Reverse Proxy & TLS | Caddy (or Nginx) | Automatic TLS/SSL certificates, reverse proxy to API on port 80/443 |
+| API Role | `Host.Api` Container | Serves REST API (`/api/v1`), JWT auth, rate limits |
+| Worker Role | `Host.Worker` Container | Hangfire queues (`critical`, `default`, `bulk`), outbox poller, QuestPDF rendering |
+| Database | PostgreSQL 16 Container | Persistent data volume, `0000_roles_and_rls_helpers.sql` on startup, RLS enforced |
+| Object Storage | MinIO (or local filesystem) | S3-compatible local bucket for report card PDFs and student photos |
+| Backups | Shell script + Cron | Daily timestamped `pg_dump` to encrypted local storage / NAS |
+| Secrets | `.env` on server | Kept strictly outside version control |
+
+### 9.3 Azure mapping (Optional future upgrade path)
 
 Azure's official terms say a new account gets a $200 credit for 30 days, plus services that are free for 12 months and services that are always free. Specific free-tier limits come from third-party summaries and change often, so verify each line on the Azure pricing page before relying on it, especially availability in an India region.
 

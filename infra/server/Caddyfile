@@ -1,0 +1,26 @@
+# ==============================================================================
+# Caddy Configuration for Vidyalaya Local Server
+# ==============================================================================
+
+# Replace :80 with your local domain (e.g. school.local or your school's DDNS/public domain)
+:80 {
+    # Reverse proxy all API and web requests to the ASP.NET Core API container
+    reverse_proxy api:8080
+
+    # Compression
+    encode gzip zstd
+
+    # Security Headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+
+    # Logging
+    log {
+        output stdout
+        format console
+    }
+}
