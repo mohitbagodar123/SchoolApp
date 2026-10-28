@@ -1,0 +1,22 @@
+{
+  "@@locale": "hi",
+  "appTitle": "विद्यालय",
+  "loginTitle": "लॉग इन करें",
+  "mobileNumberLabel": "मोबाइल नंबर",
+  "requestOtpButton": "ओटीपी भेजें",
+  "verifyOtpButton": "सत्यापित करें और आगे बढ़ें",
+  "otpSentMessage": "{mobile} पर ओटीपी भेजा गया है",
+  "cooldownMessage": "{seconds} सेकंड में पुनः भेजें",
+  "passwordLabel": "पासवर्ड",
+  "emailLabel": "ईमेल पता",
+  "staffLoginTab": "कर्मचारी लॉगिन",
+  "parentLoginTab": "अभिभावक / छात्र",
+  "offlineBanner": "आप ऑफलाइन हैं। इंटरनेट आने पर डेटा अपने आप सिंक हो जाएगा।",
+  "syncPendingCount": "{count} ऑफलाइन रिकॉर्ड सिंक होने बाकी हैं",
+  "syncNow": "अभी सिंक करें",
+  "attendanceTab": "उपस्थिति",
+  "studentsTab": "विद्यार्थी",
+  "academicsTab": "अकादमिक",
+  "settingsTab": "सेटिंग्स",
+  "switchSchool": "विद्यालय बदलें"
+}

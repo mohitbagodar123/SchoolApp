@@ -1,0 +1,18 @@
+name: design_system
+description: High-polish UI design system, theming, and responsive widgets for Vidyalaya
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  l10n:
+    path: ../l10n
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

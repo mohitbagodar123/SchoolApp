@@ -1,0 +1,22 @@
+{
+  "@@locale": "en",
+  "appTitle": "Vidyalaya",
+  "loginTitle": "Sign In",
+  "mobileNumberLabel": "Mobile Number",
+  "requestOtpButton": "Send OTP",
+  "verifyOtpButton": "Verify & Sign In",
+  "otpSentMessage": "An OTP has been sent to {mobile}",
+  "cooldownMessage": "Resend available in {seconds}s",
+  "passwordLabel": "Password",
+  "emailLabel": "Email Address",
+  "staffLoginTab": "Staff Login",
+  "parentLoginTab": "Parent / Student",
+  "offlineBanner": "You are offline. Changes will sync automatically.",
+  "syncPendingCount": "{count, plural, =1{1 offline record pending} other{{count} offline records pending}}",
+  "syncNow": "Sync Now",
+  "attendanceTab": "Attendance",
+  "studentsTab": "Students",
+  "academicsTab": "Academics",
+  "settingsTab": "Settings",
+  "switchSchool": "Switch School"
+}

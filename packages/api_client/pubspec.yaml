@@ -1,0 +1,16 @@
+name: api_client
+description: HTTP client and OpenAPI networking layer with automatic JWT refresh for Vidyalaya
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  core:
+    path: ../core
+  dio: ^5.7.0
+  meta: ^1.15.0
+
+dev_dependencies:
+  test: ^1.25.0
