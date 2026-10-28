@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vidyalaya-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vidyalaya_dev
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/migrations/0000_roles_and_rls_helpers.sql:/docker-entrypoint-initdb.d/0000_roles_and_rls_helpers.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vidyalaya_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    container_name: vidyalaya-azurite
+    restart: unless-stopped
+    ports:
+      - "10000:10000" # Blob service
+      - "10001:10001" # Queue service
+      - "10002:10002" # Table service
+    volumes:
+      - azurite-data:/data
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: vidyalaya-mailhog
+    restart: unless-stopped
+    ports:
+      - "1025:1025" # SMTP port
+      - "8025:8025" # Web UI
+
+volumes:
+  postgres-data:
+  azurite-data:

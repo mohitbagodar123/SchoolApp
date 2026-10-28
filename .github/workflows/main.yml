@@ -1,0 +1,21 @@
+name: Build & Deploy Main
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-package:
+    name: Build & Push Container Image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run Tests
+        run: dotnet test Vidyalaya.sln --configuration Release

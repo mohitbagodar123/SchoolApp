@@ -1,0 +1,45 @@
+# .NET / C#
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.idea/
+*.rsuser
+
+# Test & Coverage
+TestResults/
+coverage/
+*.cobertura.xml
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+*.lock.bak
+android/.gradle
+android/captures/
+android/gradlew
+android/gradlew.bat
+android/local.properties
+ios/.generated/
+windows/flutter/ephemeral/
+windows/flutter/generated_plugin_registrant.cc
+windows/flutter/generated_plugins.cmake
+
+# Secrets, Environment & Local Data
+*.env
+*.env.local
+appsettings.Development.json
+docker/data/
+local_data/
+*.pfx
+*.keystore
+
+# OS files
+.DS_Store
+Thumbs.db
