@@ -1,0 +1,242 @@
+using System.Text;
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using School.SharedKernel.MultiTenancy;
+using School.SharedKernel.Outbox;
+using School.Tenancy.Application.Commands.Imports;
+using School.Tenancy.Domain.Entities;
+using School.Tenancy.Domain.Events;
+using School.Tenancy.Infrastructure.Persistence;
+using School.Tenancy.Infrastructure.Services;
+using Xunit;
+
+namespace School.Tenancy.Tests;
+
+public class CsvImportValidationTests
+{
+    private static (TenancyDbContext db, Guid tenantId) CreateDbContext()
+    {
+        var tenantId = Guid.CreateVersion7();
+        var tenantContext = new TenantContext();
+        tenantContext.SetTenantId(tenantId);
+
+        var options = new DbContextOptionsBuilder<TenancyDbContext>()
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+            .Options;
+
+        var db = new TenancyDbContext(options, tenantContext);
+        return (db, tenantId);
+    }
+
+    [Fact]
+    public async Task ParseAndValidate_ValidStudentCsv_ShouldProduceValidRecordsAndZeroErrors()
+    {
+        // Arrange
+        var parser = new CsvImportParser(NullLogger<CsvImportParser>.Instance);
+        var csv = """
+                  AdmissionNumber,FirstName,LastName,DateOfBirth,Gender,Class,Section,GuardianMobile
+                  ADM001,Aarav,Sharma,2015-05-12,Male,Class 1,A,+919876543210
+                  ADM002,Ananya,Patel,2015-08-22,Female,Class 1,A,9876543211
+                  ADM003,Vivaan,Gupta,2015-02-17,Male,Class 1,B,+919876543212
+                  """;
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        // Act
+        var result = await parser.ParseAndValidateAsync(
+            stream,
+            "Students",
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
+
+        // Assert
+        result.TotalRows.Should().Be(3);
+        result.Errors.Should().BeEmpty();
+        result.ValidRecords.Should().HaveCount(3);
+        result.ValidRecords[0].Data["FirstName"].Should().Be("Aarav");
+        result.ValidRecords[1].Data["AdmissionNumber"].Should().Be("ADM002");
+    }
+
+    [Fact]
+    public async Task ParseAndValidate_CorruptedRows_ShouldReportPerRowErrorsWithRowNumberAndColumn()
+    {
+        // Arrange
+        var parser = new CsvImportParser(NullLogger<CsvImportParser>.Instance);
+        var csv = """
+                  AdmissionNumber,FirstName,LastName,DateOfBirth,Gender,Class,Section,GuardianMobile
+                  ADM001,,Sharma,2015-05-12,Male,Class 1,A,+919876543210
+                  ADM002,Ananya,Patel,invalid-date,Female,Class 1,A,12345
+                  """;
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        // Act
+        var result = await parser.ParseAndValidateAsync(
+            stream,
+            "Students",
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
+
+        // Assert
+        result.TotalRows.Should().Be(2);
+        result.Errors.Should().NotBeEmpty();
+
+        // Row 2: Missing FirstName
+        var row2Error = result.Errors.FirstOrDefault(e => e.RowNumber == 2 && e.ColumnName == "FirstName");
+        row2Error.Should().NotBeNull();
+        row2Error!.ErrorCode.Should().Be("MISSING_FIELD");
+
+        // Row 3: Invalid Date & Invalid Phone
+        var dateError = result.Errors.FirstOrDefault(e => e.RowNumber == 3 && e.ColumnName == "DateOfBirth");
+        dateError.Should().NotBeNull();
+        dateError!.ErrorCode.Should().Be("INVALID_DATE");
+
+        var phoneError = result.Errors.FirstOrDefault(e => e.RowNumber == 3 && e.ColumnName == "GuardianMobile");
+        phoneError.Should().NotBeNull();
+        phoneError!.ErrorCode.Should().Be("INVALID_PHONE");
+    }
+
+    [Fact]
+    public async Task ParseAndValidate_WithDuplicateAdmissionNumbers_ShouldProduceDuplicateError()
+    {
+        // Arrange
+        var parser = new CsvImportParser(NullLogger<CsvImportParser>.Instance);
+        var csv = """
+                  AdmissionNumber,FirstName,LastName,DateOfBirth,Gender,Class,Section,GuardianMobile
+                  ADM001,Aarav,Sharma,2015-05-12,Male,Class 1,A,+919876543210
+                  ADM001,DuplicateAarav,Sharma,2015-05-12,Male,Class 1,A,+919876543211
+                  """;
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        // Act
+        var result = await parser.ParseAndValidateAsync(
+            stream,
+            "Students",
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
+
+        // Assert
+        var dupError = result.Errors.FirstOrDefault(e => e.RowNumber == 3 && e.ColumnName == "AdmissionNumber");
+        dupError.Should().NotBeNull();
+        dupError!.ErrorCode.Should().Be("DUPLICATE_IN_FILE");
+    }
+
+    [Fact]
+    public async Task ParseAndValidate_WithFormulaInjection_ShouldNeutralizeFormulas()
+    {
+        // Arrange
+        var parser = new CsvImportParser(NullLogger<CsvImportParser>.Instance);
+        var csv = """
+                  AdmissionNumber,FirstName,LastName,DateOfBirth,Gender,Class,Section,GuardianMobile
+                  =1+1,Aarav,=HYPERLINK("http://evil.com"),2015-05-12,Male,Class 1,A,+919876543210
+                  """;
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        // Act
+        var result = await parser.ParseAndValidateAsync(
+            stream,
+            "Students",
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
+
+        // Assert
+        result.ValidRecords.Should().HaveCount(1);
+        result.ValidRecords[0].Data["AdmissionNumber"].Should().StartWith("'=");
+        result.ValidRecords[0].Data["LastName"].Should().StartWith("'=");
+    }
+
+    [Fact]
+    public async Task CommitImport_WhenJobHasErrors_ShouldFailAndRejectCommit()
+    {
+        // Arrange
+        var (db, tenantId) = CreateDbContext();
+        var tenantContext = new TenantContext();
+        tenantContext.SetTenantId(tenantId);
+        var outbox = new FakeOutboxWriter();
+
+        var job = new ImportJob
+        {
+            TenantId = tenantId,
+            Type = "Students",
+            FileName = "students.csv",
+            Status = "DryRunFailed",
+            TotalRows = 10,
+            ErrorRows = 2,
+            SuccessRows = 8,
+            IsDryRun = true
+        };
+        db.ImportJobs.Add(job);
+        await db.SaveChangesAsync();
+
+        var handler = new CommitImportCommandHandler(db, tenantContext, outbox, NullLogger<CommitImportCommandHandler>.Instance);
+
+        // Act
+        var result = await handler.HandleAsync(new CommitImportCommand(job.Id));
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("IMPORT_HAS_ERRORS");
+        outbox.EnqueuedMessages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CommitImport_WhenDryRunCompletedWithZeroErrors_ShouldMarkCompletedAndEnqueueOutboxEvent()
+    {
+        // Arrange
+        var (db, tenantId) = CreateDbContext();
+        var tenantContext = new TenantContext();
+        tenantContext.SetTenantId(tenantId);
+        var outbox = new FakeOutboxWriter();
+
+        var job = new ImportJob
+        {
+            TenantId = tenantId,
+            Type = "Students",
+            FileName = "students.csv",
+            Status = "DryRunCompleted",
+            TotalRows = 100,
+            ErrorRows = 0,
+            SuccessRows = 100,
+            IsDryRun = true
+        };
+        db.ImportJobs.Add(job);
+        await db.SaveChangesAsync();
+
+        var handler = new CommitImportCommandHandler(db, tenantContext, outbox, NullLogger<CommitImportCommandHandler>.Instance);
+
+        // Act
+        var result = await handler.HandleAsync(new CommitImportCommand(job.Id));
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        job.Status.Should().Be("Completed");
+        job.CompletedAt.Should().NotBeNull();
+        outbox.EnqueuedMessages.Should().HaveCount(1);
+
+        var domainEvent = outbox.EnqueuedMessages[0] as ImportJobCommittedDomainEvent;
+        domainEvent.Should().NotBeNull();
+        domainEvent!.TenantId.Should().Be(tenantId);
+        domainEvent.ImportJobId.Should().Be(job.Id);
+        domainEvent.TotalRows.Should().Be(100);
+    }
+
+    private sealed class FakeOutboxWriter : IOutboxWriter
+    {
+        public List<object> EnqueuedMessages { get; } = [];
+
+        public Task EnqueueAsync<TEvent>(TEvent domainEvent, Guid? tenantId = null, string queue = "default", CancellationToken cancellationToken = default) where TEvent : class
+        {
+            EnqueuedMessages.Add(domainEvent);
+            return Task.CompletedTask;
+        }
+
+        public Task EnqueueMessageAsync(OutboxMessage message, CancellationToken cancellationToken = default)
+        {
+            EnqueuedMessages.Add(message);
+            return Task.CompletedTask;
+        }
+    }
+}

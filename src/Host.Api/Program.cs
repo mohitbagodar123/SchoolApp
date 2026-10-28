@@ -4,6 +4,8 @@ using Microsoft.IdentityModel.Tokens;
 using School.Identity.Api;
 using School.Identity.Infrastructure;
 using School.SharedKernel;
+using School.Tenancy.Api;
+using School.Tenancy.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +14,9 @@ builder.Services.AddSharedKernel();
 
 // Register Identity Module
 builder.Services.AddIdentityModule(builder.Configuration);
+
+// Register Tenancy Module
+builder.Services.AddTenancyModule(builder.Configuration);
 
 // Add Authentication & JWT Bearer
 var jwtSecret = builder.Configuration["Jwt:SigningKey"] ?? "default_development_secret_signing_key_at_least_32_chars_2026";
@@ -65,6 +70,9 @@ app.MapGet("/api/v1/health", () => Results.Ok(new
 
 // Map Identity Module Endpoints
 app.MapIdentityEndpoints();
+
+// Map Tenancy Module Endpoints
+app.MapTenancyEndpoints();
 
 app.Run();
 

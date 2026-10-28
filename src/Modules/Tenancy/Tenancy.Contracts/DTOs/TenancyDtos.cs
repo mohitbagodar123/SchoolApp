@@ -1,0 +1,81 @@
+namespace School.Tenancy.Contracts.DTOs;
+
+public record SchoolDto(
+    Guid Id,
+    string Name,
+    string Code,
+    string Board,
+    string TimeZone,
+    List<string> Languages,
+    string Status,
+    string? SuspensionReason,
+    int MaxStudents,
+    int SmsMonthlyCap,
+    int SmsUsedThisMonth,
+    string ContactEmail,
+    string ContactMobile,
+    DateTimeOffset CreatedAt);
+
+public record SchoolSettingsDto(
+    Guid TenantId,
+    string AttendanceMode,
+    TimeSpan CutOffTime,
+    string GradingScheme,
+    bool SmsFallbackEnabled,
+    List<string> SupportedLanguages);
+
+public record AcademicTermDto(
+    Guid Id,
+    Guid AcademicYearId,
+    string Name,
+    DateOnly StartDate,
+    DateOnly EndDate);
+
+public record AcademicYearDto(
+    Guid Id,
+    string Name,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    bool IsCurrent,
+    List<AcademicTermDto> Terms);
+
+public record SectionDto(
+    Guid Id,
+    Guid ClassRoomId,
+    string Name,
+    string? RoomNumber,
+    int Capacity);
+
+public record ClassRoomDto(
+    Guid Id,
+    string Name,
+    int DisplayOrder,
+    List<SectionDto> Sections);
+
+public record SubjectDto(
+    Guid Id,
+    string Name,
+    string Code,
+    bool IsElective);
+
+public record ImportRowErrorDto(
+    Guid Id,
+    int RowNumber,
+    string ColumnName,
+    string ErrorCode,
+    string ErrorMessage,
+    string? RawValue);
+
+public record ImportJobDto(
+    Guid Id,
+    string Type,
+    string Status,
+    string FileName,
+    int TotalRows,
+    int ProcessedRows,
+    int SuccessRows,
+    int ErrorRows,
+    bool IsDryRun,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? CompletedAt,
+    List<ImportRowErrorDto> Errors);

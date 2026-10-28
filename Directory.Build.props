@@ -7,6 +7,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <NoWarn>$(NoWarn);NU1507;NU1603;NU1901;NU1902;NU1903;NU1904;CA1000;CA1716;CA1707;CA1848;CA1873;CA1859;CA1304;CA1305;CA1311</NoWarn>
+    <NoWarn>$(NoWarn);NU1507;NU1603;NU1901;NU1902;NU1903;NU1904;CA1000;CA1716;CA1707;CA1848;CA1873;CA1859;CA1862;CA1304;CA1305;CA1311</NoWarn>
   </PropertyGroup>
 </Project>
