@@ -47,13 +47,17 @@ The MVP gives Indian K-12 schools a single digital system for the daily loop: wh
 | Tenancy and onboarding | School creation by Super-Admin, academic year, classes, sections, subjects, settings, CSV import with dry-run | Self-serve signup, plans and billing, SSO, white-label |
 | Identity and access | Mobile OTP login (parents, students), email and password (staff), roles, device sessions, school switching | TOTP 2FA, custom roles, biometric unlock |
 | Attendance | Daily and period-wise marking, offline, cut-off, audited corrections, parent absence alerts, reports and export | QR or biometric check-in, staff attendance, bus attendance |
-| Student records | Profiles, guardians and linking, enrolment history, sensitive-data protection, documents list, consent records | Health records module, transfer certificates, alumni |
-| Academics | Exams, subjects, grading scales, marks entry and approval workflow, report card PDF, parent notification | Board-specific formats, trend analytics, risk flags |
-| Communication | Teacher reminders, admin circulars, scheduling, audience targeting, push with SMS fallback, delivery and read tracking | Two-way chat, WhatsApp, voice calls |
-| Admin | Dashboard, audit log, data export | Fees and payments, timetable builder, transport, library |
+| Student records | Profiles, guardians and linking, enrolment history, sensitive-data protection, documents list, consent records | Year-end promotion (`PRO-001`), TC generator, health records, alumni |
+| Academics | Exams, subjects, grading scales, marks entry and approval workflow, report card PDF, parent notification | AI early risk flags (`AI-001`), trend analytics, board templates |
+| Communication | Teacher reminders, admin circulars, scheduling, audience targeting, push with SMS fallback, delivery and read tracking | WhatsApp Business gateway (`WA-001`), two-way moderated chat |
+| Daily Operations | Classroom morning roll call, cut-off governance, DLT absentee fallback | Digital homework diary (`HW-001`), parent leave requests (`LV-001`), class timetable & substitute cover (`TTB-001`) |
+| Admin & Commercial | Dashboard, audit log, data export, CSV onboarding engine | UPI fee collection & auto-reconciliation (`FEE-001`), digital gate pass (`SEC-GATE-001`), transport |
 | Platform | Super-admin console for tenants, limits, SMS budgets, health | Billing automation, usage analytics warehouse |
 
-**Out of scope for the MVP:** fees and payments, timetable builder, homework submissions, leave workflow, online classes, iOS build, parent-teacher chat, and AI features.
+**Post-MVP & Adoption Roadmap (Documented in SRD Section 10):**
+1. **Daily Habit Drivers**: Digital Homework & Class Diary (`HW-001` to `HW-004`) and Parent Prior Leave Requests (`LV-001` to `LV-003`).
+2. **Operations & Continuity**: Timetable & 1-Tap Substitute Coverage (`TTB-001` to `TTB-003`) and Annual Student Promotion Engine (`PRO-001` to `PRO-003`).
+3. **Revenue & Safety Multipliers**: Online UPI Fee Collection (`FEE-001` to `FEE-005`), AI Early Academic Risk Flags (`AI-001` to `AI-003`), Digital Student ID Gate Pass (`SEC-GATE-001`), and WhatsApp Business Gateway (`WA-001` to `WA-002`).
 
 **Hard constraints:** India-region data residency; children's data handled under the DPDP Act 2023; SMS only through DLT-registered templates; Android 8.0+ and Windows 10/11; English and Hindi at launch.
 
