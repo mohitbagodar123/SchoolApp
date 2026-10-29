@@ -32,6 +32,11 @@ public interface IMessagingService
         string? yearMonth = null,
         CancellationToken cancellationToken = default);
 
+    Task<DailyDeliveryStatsDto> GetDailyDeliveryStatsAsync(
+        Guid tenantId,
+        DateOnly date,
+        CancellationToken cancellationToken = default);
+
     Task<bool> AcknowledgeDeliveryAsync(
         Guid tenantId,
         Guid deliveryId,

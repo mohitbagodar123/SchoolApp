@@ -94,6 +94,26 @@ public class AttendanceService : IAttendanceService
             .ToList();
     }
 
+    public async Task<DailyAttendanceSummaryDto> GetDailyAttendanceSummaryAsync(Guid tenantId, DateOnly date, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Today attendance summary lookup");
+
+        var sessions = await _db.Sessions
+            .AsNoTracking()
+            .Include(s => s.Entries)
+            .Where(s => s.TenantId == tenantId && s.Date == date)
+            .ToListAsync(cancellationToken);
+
+        var allEntries = sessions.SelectMany(s => s.Entries).ToList();
+        var total = allEntries.Count;
+        var present = allEntries.Count(e => e.Status == AttendanceStatus.Present || e.Status == AttendanceStatus.Late);
+        var absent = allEntries.Count(e => e.Status == AttendanceStatus.Absent);
+
+        double pct = total > 0 ? Math.Round(((double)present / total) * 100.0, 2) : 100.0;
+
+        return new DailyAttendanceSummaryDto(total, present, absent, pct);
+    }
+
     public async Task<ClassAttendanceReportDto?> GetClassAttendanceReportAsync(Guid tenantId, Guid sectionId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default)
     {
         using var scope = _systemScope.Begin("Cross-module Class attendance report lookup");

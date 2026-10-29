@@ -142,4 +142,20 @@ public class AcademicsService : IAcademicsService
             card.PublishedAt,
             card.FirstReadAt);
     }
+
+    public async Task<PendingMarkSheetsDto> GetPendingMarkSheetsSummaryAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Pending MarkSheets summary lookup");
+
+        var sheets = await _db.MarkSheets
+            .AsNoTracking()
+            .Where(m => m.TenantId == tenantId)
+            .ToListAsync(cancellationToken);
+
+        int drafts = sheets.Count(m => m.Status == MarkSheetStatus.Draft);
+        int submitted = sheets.Count(m => m.Status == MarkSheetStatus.Submitted);
+        int approved = sheets.Count(m => m.Status == MarkSheetStatus.Approved);
+
+        return new PendingMarkSheetsDto(drafts, submitted, approved);
+    }
 }

@@ -1,7 +1,7 @@
 # Vidyalaya (विद्यालय) — School Management Platform
 
 [![CI Build & Test](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
-[![Tests](https://img.shields.io/badge/tests-99%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-118%20passed-brightgreen.svg)]()
 [![Target](https://img.shields.io/badge/target-Proxmox%20VE%20%7C%20Docker-blue.svg)]()
 [![.NET](https://img.shields.io/badge/.NET-10.0-purple.svg)]()
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-blue.svg)]()
@@ -22,19 +22,20 @@ Vidyalaya is an offline-first, multi-tenant School Management platform engineere
 | **WP6** | Attendance Engine, Offline Sync & Cut-Off Rules | ✅ Complete | 15 tests |
 | **WP7** | Academics, CBSE 9-Pt Grading & QuestPDF Report Cards | ✅ Complete | 23 tests |
 | **WP8** | Messaging, DLT-Compliant SMS & Background Outbox Worker | ✅ Complete | 15 tests |
-| **WP9** | Fees, Financial Accounting & Razorpay Webhooks | ⏳ Planned | — |
+| **WP9** | Admin Dashboard, Audit Log & Platform Operator Console | ✅ Complete | 19 tests |
 | **WP10** | Flutter Client Monorepo, Offline Drift & Sync Engine | ✅ Complete | Client scaffold |
 | **WP11** | Flutter Feature Screens (Attendance, Marks, Parent Portal) | ⏳ Planned | — |
 | **WP12** | Local Proxmox VE Production Deployment & Hardening | ⏳ Planned | — |
 
-*Overall Backend Test Suite: **99 tests passing, 0 failures, 0 warnings**.*
+*Overall Backend Test Suite: **118 tests passing, 0 failures, 0 warnings across 10 test suites**.*
 
 ---
 
 ## Architectural Highlights
 
-- **Modular Monolith**: Modules (`Identity`, `Tenancy`, `Records`, `Attendance`, `Academics`, `Messaging`) interact solely via `*.Contracts` and transactional outbox integration events. NetArchTest guarantees zero direct cross-module entity leaks.
+- **Modular Monolith**: Modules (`Identity`, `Tenancy`, `Records`, `Attendance`, `Academics`, `Messaging`, `Audit`, `Dashboard`) interact solely via `*.Contracts` and transactional outbox integration events. NetArchTest guarantees zero direct cross-module entity leaks.
 - **Fail-Closed Multi-Tenancy**: PostgreSQL 16 `FORCE ROW LEVEL SECURITY` with `TenantTransactionInterceptor` configuring session variables per transaction.
+- **Append-Only Audit Log**: Strict immutable audit logging (`ADM-004`, `PLT-006`) with database role restricted to `INSERT` and `SELECT` only.
 - **Offline-First Classroom Ops**: Drift + SQLite on Android/Windows desktop with UUIDv7 IDs, client-side change journals, and two-way sync protocol (`/sync/push`, `/sync/pull`).
 - **CBSE 9-Point Grading & QuestPDF**: High-fidelity A4 report cards generated using QuestPDF with bilingual English and Hindi (Devanagari) font embedding.
 - **Indian DLT Compliance**: SMS pipeline enforcing mandatory Principal Entity ID, Header ID, and registered DLT Template IDs with tenant monthly SMS quotas.
@@ -54,10 +55,10 @@ Vidyalaya is an offline-first, multi-tenant School Management platform engineere
 # Start local PostgreSQL 16 and MinIO
 docker compose up -d
 
-# Build all 35 projects in solution
+# Build all projects in solution
 dotnet build Vidyalaya.sln
 
-# Run all 84 unit and integration tests
+# Run all 118 unit and integration tests
 dotnet test Vidyalaya.sln --nologo
 ```
 

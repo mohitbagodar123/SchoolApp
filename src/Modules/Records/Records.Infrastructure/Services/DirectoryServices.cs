@@ -67,6 +67,24 @@ public class StudentDirectoryService : IStudentDirectory
 
         return students;
     }
+
+    public async Task<int> GetActiveStudentCountAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Active Student count lookup");
+
+        return await _db.Students
+            .AsNoTracking()
+            .CountAsync(s => s.TenantId == tenantId && s.IsActive && s.DeletedAt == null, cancellationToken);
+    }
+
+    public async Task<int> GetActiveStaffCountAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Active Staff count lookup");
+
+        return await _db.Staff
+            .AsNoTracking()
+            .CountAsync(s => s.TenantId == tenantId && s.DeletedAt == null, cancellationToken);
+    }
 }
 
 public class GuardianLinksService : IGuardianLinks

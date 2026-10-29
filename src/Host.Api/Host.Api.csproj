@@ -19,6 +19,10 @@
     <ProjectReference Include="..\Modules\Academics\Academics.Infrastructure\Academics.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Messaging\Messaging.Api\Messaging.Api.csproj" />
     <ProjectReference Include="..\Modules\Messaging\Messaging.Infrastructure\Messaging.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Audit\Audit.Api\Audit.Api.csproj" />
+    <ProjectReference Include="..\Modules\Audit\Audit.Infrastructure\Audit.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Dashboard\Dashboard.Api\Dashboard.Api.csproj" />
+    <ProjectReference Include="..\Modules\Dashboard\Dashboard.Infrastructure\Dashboard.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -52,6 +52,12 @@ public class TestStudentDirectory : IStudentDirectory
     {
         return Task.FromResult(Students.Where(s => s.SectionId == sectionId).ToList());
     }
+
+    public Task<int> GetActiveStudentCountAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Students.Count(s => s.IsActive));
+
+    public Task<int> GetActiveStaffCountAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(10);
 }
 
 public class TestOutboxWriter : IOutboxWriter

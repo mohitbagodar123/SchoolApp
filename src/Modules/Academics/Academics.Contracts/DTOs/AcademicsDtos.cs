@@ -156,3 +156,8 @@ public record ReportCardDetailDto(
     string? PrincipalRemarks,
     DateTimeOffset? PublishedAt,
     DateTimeOffset? FirstReadAt);
+
+public record PendingMarkSheetsDto(
+    int DraftCount,
+    int SubmittedCount,
+    int ApprovedCount);

@@ -34,6 +34,12 @@ public class TestStudentDirectory : IStudentDirectory
     {
         return Task.FromResult(Students.Where(s => s.SectionId == sectionId).ToList());
     }
+
+    public Task<int> GetActiveStudentCountAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Students.Count(s => s.IsActive));
+
+    public Task<int> GetActiveStaffCountAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(10);
 }
 
 public class TestGuardianLinks : IGuardianLinks
@@ -119,6 +125,36 @@ public class TestTenantService : ITenantService
 
         return Task.FromResult<SchoolDto?>(school);
     }
+
+    public Task<List<SchoolDto>> GetAllSchoolsAsync(CancellationToken cancellationToken = default)
+    {
+        var school = School ?? new SchoolDto(
+            Guid.NewGuid(),
+            "Greenwood International",
+            "GWI001",
+            "CBSE",
+            "Asia/Kolkata",
+            ["en", "hi"],
+            "Active",
+            null,
+            1000,
+            5000,
+            120,
+            "admin@greenwood.edu.in",
+            "+919876543210",
+            DateTimeOffset.UtcNow);
+
+        return Task.FromResult(new List<SchoolDto> { school });
+    }
+
+    public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, int? smsMonthlyCap, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
+
+    public Task<bool> SuspendSchoolAsync(Guid schoolId, string reason, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
+
+    public Task<bool> ReactivateSchoolAsync(Guid schoolId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
 }
 
 public class TestSchoolSettingsService : ISchoolSettingsService

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using School.Messaging.Application.Commands;
 using School.Messaging.Application.Common;
 using School.Messaging.Application.Queries;
@@ -95,6 +96,27 @@ public class MessagingService : IMessagingService
     {
         var result = await _smsUsageHandler.HandleAsync(new GetSmsUsageQuery(yearMonth), cancellationToken);
         return result.IsSuccess ? result.Value : new SmsUsageDto(tenantId, yearMonth ?? "", 5000, 0, 5000, 500, 0, false);
+    }
+
+    public async Task<DailyDeliveryStatsDto> GetDailyDeliveryStatsAsync(
+        Guid tenantId,
+        DateOnly date,
+        CancellationToken cancellationToken = default)
+    {
+        var start = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var end = new DateTimeOffset(date.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+
+        var deliveries = await _db.Deliveries
+            .AsNoTracking()
+            .Where(d => d.TenantId == tenantId && d.CreatedAt >= start && d.CreatedAt < end)
+            .ToListAsync(cancellationToken);
+
+        int total = deliveries.Count;
+        int delivered = deliveries.Count(d => d.Status == DeliveryStatus.Delivered || d.Status == DeliveryStatus.Read);
+        int failed = deliveries.Count(d => d.Status == DeliveryStatus.Failed || d.Status == DeliveryStatus.Dead);
+        int unread = deliveries.Count(d => d.DeliveredAt.HasValue && !d.ReadAt.HasValue);
+
+        return new DailyDeliveryStatsDto(total, delivered, failed, unread);
     }
 
     public async Task<bool> AcknowledgeDeliveryAsync(

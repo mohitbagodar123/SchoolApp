@@ -104,6 +104,12 @@ public record MissingAttendanceSectionDto(
     DateOnly Date,
     int? Period);
 
+public record DailyAttendanceSummaryDto(
+    int TotalStudents,
+    int PresentCount,
+    int AbsentCount,
+    double AttendancePercentage);
+
 // Offline Sync Protocol DTOs
 public record SyncPushOperationDto(
     Guid OpId,

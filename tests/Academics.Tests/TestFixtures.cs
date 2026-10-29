@@ -37,6 +37,12 @@ public class TestStudentDirectory : IStudentDirectory
     {
         return Task.FromResult(Students.Where(s => s.SectionId == sectionId).ToList());
     }
+
+    public Task<int> GetActiveStudentCountAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Students.Count(s => s.IsActive));
+
+    public Task<int> GetActiveStaffCountAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(10);
 }
 
 public class TestTenantService : ITenantService
@@ -68,6 +74,36 @@ public class TestTenantService : ITenantService
 
         return Task.FromResult<SchoolDto?>(school);
     }
+
+    public Task<List<SchoolDto>> GetAllSchoolsAsync(CancellationToken cancellationToken = default)
+    {
+        var school = School ?? new SchoolDto(
+            Guid.NewGuid(),
+            "Delhi Public School",
+            "DPS001",
+            "CBSE",
+            "Asia/Kolkata",
+            ["en", "hi"],
+            "Active",
+            null,
+            1000,
+            5000,
+            120,
+            "admin@dps.edu.in",
+            "+919876543210",
+            DateTimeOffset.UtcNow);
+
+        return Task.FromResult(new List<SchoolDto> { school });
+    }
+
+    public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, int? smsMonthlyCap, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
+
+    public Task<bool> SuspendSchoolAsync(Guid schoolId, string reason, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
+
+    public Task<bool> ReactivateSchoolAsync(Guid schoolId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
 }
 
 public class TestAttendanceService : IAttendanceService
@@ -93,6 +129,11 @@ public class TestAttendanceService : IAttendanceService
     public Task<List<MissingAttendanceSectionDto>> GetMissingAttendanceSectionsAsync(Guid tenantId, DateOnly date, int? period = null, CancellationToken cancellationToken = default)
     {
         return Task.FromResult(new List<MissingAttendanceSectionDto>());
+    }
+
+    public Task<DailyAttendanceSummaryDto> GetDailyAttendanceSummaryAsync(Guid tenantId, DateOnly date, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(new DailyAttendanceSummaryDto(100, 95, 5, 95.0));
     }
 
     public Task<ClassAttendanceReportDto?> GetClassAttendanceReportAsync(Guid tenantId, Guid sectionId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default)

@@ -93,3 +93,9 @@ public record AcknowledgeDeliveryRequestDto(
 
 public record SubmitActionRequestDto(
     string Response);
+
+public record DailyDeliveryStatsDto(
+    int TotalSent,
+    int Delivered,
+    int Failed,
+    int Unread);

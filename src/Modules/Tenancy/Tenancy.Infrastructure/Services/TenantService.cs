@@ -58,6 +58,70 @@ public class TenantService : ITenantService
             school.ContactMobile,
             school.CreatedAt);
     }
+
+    public async Task<List<SchoolDto>> GetAllSchoolsAsync(CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Get all schools across platform");
+
+        var schools = await _db.Schools
+            .AsNoTracking()
+            .OrderBy(s => s.Name)
+            .ToListAsync(cancellationToken);
+
+        return schools.Select(s => new SchoolDto(
+            s.Id,
+            s.Name,
+            s.Code,
+            s.Board,
+            s.TimeZone,
+            s.Languages,
+            s.Status,
+            s.SuspensionReason,
+            s.MaxStudents,
+            s.SmsMonthlyCap,
+            s.SmsUsedThisMonth,
+            s.ContactEmail,
+            s.ContactMobile,
+            s.CreatedAt)).ToList();
+    }
+
+    public async Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, int? smsMonthlyCap, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Update school limits via system scope");
+
+        var school = await _db.Schools.FirstOrDefaultAsync(s => s.Id == schoolId, cancellationToken);
+        if (school is null) return false;
+
+        var targetMax = maxStudents ?? school.MaxStudents;
+        var targetSms = smsMonthlyCap ?? school.SmsMonthlyCap;
+        school.UpdateLimits(targetMax, targetSms);
+        await _db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> SuspendSchoolAsync(Guid schoolId, string reason, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Suspend school via system scope");
+
+        var school = await _db.Schools.FirstOrDefaultAsync(s => s.Id == schoolId, cancellationToken);
+        if (school is null) return false;
+
+        school.Suspend(reason);
+        await _db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> ReactivateSchoolAsync(Guid schoolId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Reactivate school via system scope");
+
+        var school = await _db.Schools.FirstOrDefaultAsync(s => s.Id == schoolId, cancellationToken);
+        if (school is null) return false;
+
+        school.Reactivate();
+        await _db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
 }
 
 public class SchoolSettingsService : ISchoolSettingsService
