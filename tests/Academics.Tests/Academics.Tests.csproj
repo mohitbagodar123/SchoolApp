@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>School.Academics.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SharedKernel\SharedKernel.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Academics\Academics.Domain\Academics.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Academics\Academics.Contracts\Academics.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Academics\Academics.Application\Academics.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Academics\Academics.Infrastructure\Academics.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Academics\Academics.Api\Academics.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\Identity.Infrastructure\Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Tenancy\Tenancy.Infrastructure\Tenancy.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Records\Records.Infrastructure\Records.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Attendance\Attendance.Infrastructure\Attendance.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+  </ItemGroup>
+
+</Project>

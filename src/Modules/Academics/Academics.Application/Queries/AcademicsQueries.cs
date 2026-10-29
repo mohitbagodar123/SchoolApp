@@ -1,0 +1,389 @@
+using Microsoft.EntityFrameworkCore;
+using School.Academics.Application.Common;
+using School.Academics.Contracts.DTOs;
+using School.Academics.Domain.Entities;
+using School.Academics.Domain.Enums;
+using School.Attendance.Contracts;
+using School.Identity.Contracts;
+using School.Records.Contracts;
+using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
+using School.SharedKernel.Primitives;
+using School.Tenancy.Contracts;
+
+namespace School.Academics.Application.Queries;
+
+public record GetExamsQuery(Guid? AcademicYearId = null) : IQuery<List<ExamDto>>;
+
+public class GetExamsQueryHandler : IQueryHandler<GetExamsQuery, List<ExamDto>>
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public GetExamsQueryHandler(IAcademicsDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<List<ExamDto>>> HandleAsync(GetExamsQuery query, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<List<ExamDto>>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var dbQuery = _db.Exams
+            .Include(e => e.Subjects)
+            .Where(e => e.TenantId == tenantId.Value);
+
+        if (query.AcademicYearId.HasValue && query.AcademicYearId.Value != Guid.Empty)
+        {
+            dbQuery = dbQuery.Where(e => e.AcademicYearId == query.AcademicYearId.Value);
+        }
+
+        var exams = await dbQuery.OrderByDescending(e => e.StartDate).ToListAsync(cancellationToken);
+
+        var list = exams.Select(e => new ExamDto(
+            e.Id,
+            e.AcademicYearId,
+            e.TermId,
+            e.Name,
+            e.Code,
+            e.StartDate,
+            e.EndDate,
+            e.Status.ToString(),
+            e.Subjects.Select(s => new ExamSubjectDto(
+                s.Id,
+                s.ExamId,
+                s.SubjectId,
+                $"Subject-{s.SubjectId.ToString()[..6]}",
+                "SUB",
+                s.ClassRoomId,
+                s.MaxMarks,
+                s.PassingMarks,
+                s.Weightage,
+                s.DisplayOrder)).ToList())).ToList();
+
+        return Result<List<ExamDto>>.Success(list);
+    }
+}
+
+public record GetOrCreateMarkSheetQuery(
+    Guid ExamSubjectId,
+    Guid SectionId) : IQuery<MarkSheetDto>;
+
+public class GetOrCreateMarkSheetQueryHandler : IQueryHandler<GetOrCreateMarkSheetQuery, MarkSheetDto>
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly IStudentDirectory _studentDirectory;
+
+    public GetOrCreateMarkSheetQueryHandler(
+        IAcademicsDbContext db,
+        ITenantContext tenantContext,
+        IStudentDirectory studentDirectory)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _studentDirectory = studentDirectory;
+    }
+
+    public async Task<Result<MarkSheetDto>> HandleAsync(GetOrCreateMarkSheetQuery query, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<MarkSheetDto>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var examSubject = await _db.ExamSubjects
+            .FirstOrDefaultAsync(es => es.Id == query.ExamSubjectId && es.TenantId == tenantId.Value, cancellationToken);
+
+        if (examSubject == null)
+        {
+            return Result<MarkSheetDto>.Failure(Error.NotFound("EXAM_SUBJECT_NOT_FOUND", "Exam subject not found."));
+        }
+
+        var sheet = await _db.MarkSheets
+            .Include(s => s.Entries)
+            .FirstOrDefaultAsync(s => s.ExamSubjectId == query.ExamSubjectId &&
+                                      s.SectionId == query.SectionId &&
+                                      s.TenantId == tenantId.Value, cancellationToken);
+
+        var gradeScale = await _db.GradeScales
+            .FirstOrDefaultAsync(g => g.TenantId == tenantId.Value && g.IsDefault, cancellationToken)
+            ?? GradeScale.Create(tenantId.Value, "CBSE", GradeScaleType.Letter, true);
+
+        if (sheet == null)
+        {
+            // Initialize new Draft sheet with all section students
+            sheet = MarkSheet.Create(tenantId.Value, query.ExamSubjectId, query.SectionId);
+            var students = await _studentDirectory.GetStudentsBySectionAsync(tenantId.Value, query.SectionId, cancellationToken);
+
+            foreach (var student in students)
+            {
+                var entry = MarkEntry.Create(tenantId.Value, sheet.Id, student.Id, null, false, false, null);
+                sheet.AddEntry(entry);
+                await _db.MarkEntries.AddAsync(entry, cancellationToken);
+            }
+
+            await _db.MarkSheets.AddAsync(sheet, cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        var entriesDto = new List<MarkEntryDto>();
+        foreach (var entry in sheet.Entries)
+        {
+            var student = await _studentDirectory.GetStudentByIdAsync(tenantId.Value, entry.StudentId, cancellationToken);
+            decimal pct = entry.MarksObtained.HasValue && examSubject.MaxMarks > 0
+                ? (entry.MarksObtained.Value / examSubject.MaxMarks) * 100m
+                : 0m;
+            var (gradeLabel, gradePoint) = gradeScale.GetGrade(pct);
+
+            entriesDto.Add(new MarkEntryDto(
+                entry.Id,
+                entry.MarkSheetId,
+                entry.StudentId,
+                student?.AdmissionNumber ?? "ADM",
+                student?.FullName ?? "Student",
+                entry.MarksObtained,
+                entry.IsAbsent,
+                entry.IsExempt,
+                entry.Remarks,
+                entry.Version,
+                gradeLabel,
+                gradePoint));
+        }
+
+        var dto = new MarkSheetDto(
+            sheet.Id,
+            sheet.ExamSubjectId,
+            sheet.SectionId,
+            sheet.Status.ToString(),
+            sheet.Version,
+            sheet.SubmittedByUserId,
+            sheet.SubmittedAt,
+            sheet.ApprovedByUserId,
+            sheet.ApprovedAt,
+            sheet.PublishedByUserId,
+            sheet.PublishedAt,
+            sheet.ReopenedByUserId,
+            sheet.ReopenedAt,
+            sheet.ReopenReason,
+            examSubject.MaxMarks,
+            examSubject.PassingMarks,
+            entriesDto);
+
+        return Result<MarkSheetDto>.Success(dto);
+    }
+}
+
+public record GetStudentResultsQuery(Guid StudentId) : IQuery<List<StudentSubjectResultDto>>;
+
+public class GetStudentResultsQueryHandler : IQueryHandler<GetStudentResultsQuery, List<StudentSubjectResultDto>>
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public GetStudentResultsQueryHandler(IAcademicsDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<List<StudentSubjectResultDto>>> HandleAsync(GetStudentResultsQuery query, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<List<StudentSubjectResultDto>>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        // Only published mark sheets are visible to students and guardians per ACA-011
+        var publishedSheets = await _db.MarkSheets
+            .Include(s => s.Entries)
+            .Where(s => s.TenantId == tenantId.Value && s.Status == MarkSheetStatus.Published)
+            .ToListAsync(cancellationToken);
+
+        var gradeScale = await _db.GradeScales
+            .FirstOrDefaultAsync(g => g.TenantId == tenantId.Value && g.IsDefault, cancellationToken)
+            ?? GradeScale.Create(tenantId.Value, "CBSE", GradeScaleType.Letter, true);
+
+        var results = new List<StudentSubjectResultDto>();
+
+        foreach (var sheet in publishedSheets)
+        {
+            var entry = sheet.Entries.FirstOrDefault(e => e.StudentId == query.StudentId);
+            if (entry == null) continue;
+
+            var examSubject = await _db.ExamSubjects
+                .Include(es => es.Exam)
+                .FirstOrDefaultAsync(es => es.Id == sheet.ExamSubjectId && es.TenantId == tenantId.Value, cancellationToken);
+
+            if (examSubject == null) continue;
+
+            decimal maxMarks = examSubject.MaxMarks;
+            decimal? obtained = entry.MarksObtained;
+            decimal pct = obtained.HasValue && maxMarks > 0 ? (obtained.Value / maxMarks) * 100m : 0m;
+            var (gradeLabel, _) = gradeScale.GetGrade(pct);
+
+            results.Add(new StudentSubjectResultDto(
+                examSubject.ExamId,
+                examSubject.Exam?.Name ?? "Exam",
+                examSubject.SubjectId,
+                $"Subject-{examSubject.SubjectId.ToString()[..6]}",
+                maxMarks,
+                obtained,
+                entry.IsAbsent,
+                entry.IsExempt,
+                gradeLabel,
+                pct));
+        }
+
+        return Result<List<StudentSubjectResultDto>>.Success(results);
+    }
+}
+
+public record GetReportCardsQuery(Guid StudentId) : IQuery<List<ReportCardSummaryDto>>;
+
+public class GetReportCardsQueryHandler : IQueryHandler<GetReportCardsQuery, List<ReportCardSummaryDto>>
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public GetReportCardsQueryHandler(IAcademicsDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<List<ReportCardSummaryDto>>> HandleAsync(GetReportCardsQuery query, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<List<ReportCardSummaryDto>>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var cards = await _db.ReportCards
+            .Where(r => r.TenantId == tenantId.Value &&
+                        r.StudentId == query.StudentId &&
+                        r.Status == ReportCardStatus.Published)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        var list = new List<ReportCardSummaryDto>();
+        foreach (var c in cards)
+        {
+            var exam = c.ExamId.HasValue ? await _db.Exams.FirstOrDefaultAsync(e => e.Id == c.ExamId.Value, cancellationToken) : null;
+            list.Add(new ReportCardSummaryDto(
+                c.Id,
+                c.StudentId,
+                c.AcademicYearId,
+                c.ExamId,
+                exam?.Name ?? "Term Report",
+                c.Version,
+                c.TotalMarksObtained,
+                c.MaxPossibleMarks,
+                c.Percentage,
+                c.OverallGrade,
+                c.Rank,
+                c.Status.ToString(),
+                c.PublishedAt,
+                c.FirstReadAt));
+        }
+
+        return Result<List<ReportCardSummaryDto>>.Success(list);
+    }
+}
+
+public record GetReportCardDownloadQuery(
+    Guid ReportCardId,
+    string Language = "en") : IQuery<(byte[] FileBytes, string FileName)>;
+
+public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDownloadQuery, (byte[] FileBytes, string FileName)>
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUser _currentUser;
+    private readonly IReportCardPdfGenerator _pdfGenerator;
+    private readonly IStudentDirectory _studentDirectory;
+    private readonly ITenantService _tenantService;
+
+    public GetReportCardDownloadQueryHandler(
+        IAcademicsDbContext db,
+        ITenantContext tenantContext,
+        ICurrentUser currentUser,
+        IReportCardPdfGenerator pdfGenerator,
+        IStudentDirectory studentDirectory,
+        ITenantService tenantService)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _currentUser = currentUser;
+        _pdfGenerator = pdfGenerator;
+        _studentDirectory = studentDirectory;
+        _tenantService = tenantService;
+    }
+
+    public async Task<Result<(byte[] FileBytes, string FileName)>> HandleAsync(GetReportCardDownloadQuery query, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<(byte[] FileBytes, string FileName)>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var card = await _db.ReportCards.FirstOrDefaultAsync(
+            c => c.Id == query.ReportCardId && c.TenantId == tenantId.Value,
+            cancellationToken);
+
+        if (card == null)
+        {
+            return Result<(byte[] FileBytes, string FileName)>.Failure(Error.NotFound("REPORT_CARD_NOT_FOUND", "Report card not found."));
+        }
+
+        // ACA-010: Record read receipt when guardian or student opens
+        var userId = _currentUser.UserId ?? Guid.Empty;
+        card.MarkAsRead(userId, DateTimeOffset.UtcNow);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var student = await _studentDirectory.GetStudentByIdAsync(tenantId.Value, card.StudentId, cancellationToken);
+        var school = await _tenantService.GetSchoolByIdAsync(tenantId.Value, cancellationToken);
+        var exam = card.ExamId.HasValue ? await _db.Exams.FirstOrDefaultAsync(e => e.Id == card.ExamId.Value, cancellationToken) : null;
+
+        var detail = new ReportCardDetailDto(
+            card.Id,
+            card.StudentId,
+            student?.FullName ?? "Student",
+            student?.AdmissionNumber ?? "ADM",
+            student?.RollNumber ?? "N/A",
+            "Class",
+            "Section",
+            school?.Name ?? "Vidyalaya School",
+            school?.Board ?? "CBSE",
+            "2026-2027",
+            exam?.Name ?? "Examination",
+            card.Version,
+            [],
+            card.TotalMarksObtained,
+            card.MaxPossibleMarks,
+            card.Percentage,
+            card.OverallGrade,
+            card.Rank,
+            card.AttendanceDaysTotal,
+            card.AttendanceDaysPresent,
+            card.AttendancePercentage,
+            card.TeacherRemarks,
+            "Congratulations on your performance.",
+            card.PublishedAt,
+            card.FirstReadAt);
+
+        var bytes = _pdfGenerator.GeneratePdf(detail, query.Language);
+        var fileName = $"ReportCard_{student?.AdmissionNumber ?? "ADM"}_{exam?.Code ?? "EXAM"}.pdf";
+
+        return Result<(byte[] FileBytes, string FileName)>.Success((bytes, fileName));
+    }
+}

@@ -10,6 +10,8 @@ using School.Records.Api;
 using School.Records.Infrastructure;
 using School.Attendance.Api;
 using School.Attendance.Infrastructure;
+using School.Academics.Api;
+using School.Academics.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +29,9 @@ builder.Services.AddRecordsModule(builder.Configuration);
 
 // Register Attendance Module
 builder.Services.AddAttendanceModule(builder.Configuration);
+
+// Register Academics Module
+builder.Services.AddAcademicsModule(builder.Configuration);
 
 // Add Authentication & JWT Bearer
 var jwtSecret = builder.Configuration["Jwt:SigningKey"] ?? "default_development_secret_signing_key_at_least_32_chars_2026";
@@ -89,6 +94,9 @@ app.MapRecordsEndpoints();
 
 // Map Attendance Module Endpoints
 app.MapAttendanceEndpoints();
+
+// Map Academics Module Endpoints
+app.MapAcademicsEndpoints();
 
 app.Run();
 
