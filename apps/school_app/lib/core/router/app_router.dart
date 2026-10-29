@@ -56,7 +56,16 @@ class AppRouter {
             ),
             GoRoute(
               path: '/attendance/history',
-              builder: (context, state) => const AttendanceHistoryScreen(),
+              builder: (context, state) {
+                final name = state.uri.queryParameters['name'] ?? 'Aarav Sharma';
+                final adm = state.uri.queryParameters['adm'] ?? '2026/001';
+                final roll = int.tryParse(state.uri.queryParameters['roll'] ?? '1') ?? 1;
+                return AttendanceHistoryScreen(
+                  studentName: name,
+                  admissionNumber: adm,
+                  rollNumber: roll,
+                );
+              },
             ),
             GoRoute(
               path: '/marks/entry',

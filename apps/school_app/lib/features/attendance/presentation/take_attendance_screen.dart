@@ -1,5 +1,6 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 
 enum AttendanceStatusState { present, absent, late, halfDay }
@@ -287,13 +288,25 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       color: student.status == AttendanceStatusState.absent ? AppColors.error.withOpacity(0.04) : AppColors.surface,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        onTap: () {
+          context.push(
+            '/attendance/history?name=${Uri.encodeComponent(student.name)}&adm=${Uri.encodeComponent(student.admissionNumber)}&roll=${student.rollNumber}',
+          );
+        },
         leading: CircleAvatar(
           backgroundColor: AppColors.primary.withOpacity(0.1),
           foregroundColor: AppColors.primary,
           child: Text('${student.rollNumber}', style: const TextStyle(fontWeight: FontWeight.bold)),
         ),
-        title: Text(student.name, style: AppTypography.titleMedium),
-        subtitle: Text('Adm: ${student.admissionNumber}', style: AppTypography.bodySmall),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: Text(student.name, style: AppTypography.titleMedium)),
+            const SizedBox(width: 4),
+            const Icon(Icons.info_outline, size: 16, color: AppColors.primary),
+          ],
+        ),
+        subtitle: Text('Adm: ${student.admissionNumber} • Tap for history', style: AppTypography.bodySmall),
         trailing: InkWell(
           onTap: () => _cycleStatus(student),
           borderRadius: BorderRadius.circular(20),
