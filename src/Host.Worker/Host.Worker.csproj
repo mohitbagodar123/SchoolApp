@@ -7,6 +7,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SharedKernel\SharedKernel.csproj" />
+    <ProjectReference Include="..\Modules\Messaging\Messaging.Infrastructure\Messaging.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Messaging\Messaging.Application\Messaging.Application.csproj" />
+    <ProjectReference Include="..\Modules\Attendance\Attendance.Contracts\Attendance.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\Academics\Academics.Contracts\Academics.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\Records\Records.Contracts\Records.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\Tenancy\Tenancy.Contracts\Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\Identity\Identity.Contracts\Identity.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -17,6 +17,8 @@
     <ProjectReference Include="..\Modules\Attendance\Attendance.Infrastructure\Attendance.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Academics\Academics.Api\Academics.Api.csproj" />
     <ProjectReference Include="..\Modules\Academics\Academics.Infrastructure\Academics.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Messaging\Messaging.Api\Messaging.Api.csproj" />
+    <ProjectReference Include="..\Modules\Messaging\Messaging.Infrastructure\Messaging.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

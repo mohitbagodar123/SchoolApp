@@ -130,4 +130,23 @@ public class GuardianLinksService : IGuardianLinks
             .AsNoTracking()
             .AnyAsync(c => c.TenantId == tenantId && c.StudentId == studentId && c.Purpose == "ServiceDelivery" && c.IsGranted, cancellationToken);
     }
+
+    public async Task<List<GuardianLinkDto>> GetGuardiansForStudentAsync(Guid tenantId, Guid studentId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Student guardians lookup");
+
+        var links = await _db.GuardianStudentLinks
+            .AsNoTracking()
+            .Include(l => l.Guardian)
+            .Where(l => l.TenantId == tenantId && l.StudentId == studentId && l.Guardian != null && l.Guardian.DeletedAt == null)
+            .ToListAsync(cancellationToken);
+
+        return links.Select(l => new GuardianLinkDto(
+            l.GuardianId,
+            l.Guardian!.FullName,
+            l.Guardian.Mobile,
+            l.Relationship,
+            l.IsPrimaryContact,
+            l.CanPickUp)).ToList();
+    }
 }

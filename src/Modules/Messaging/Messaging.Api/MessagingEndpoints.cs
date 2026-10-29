@@ -1,0 +1,136 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using School.Messaging.Application.Commands;
+using School.Messaging.Application.Queries;
+using School.Messaging.Contracts.DTOs;
+using School.SharedKernel.CQRS;
+
+namespace School.Messaging.Api;
+
+public static class MessagingEndpoints
+{
+    public static IEndpointRouteBuilder MapMessagingEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+
+        var group = endpoints.MapGroup("/api/v1")
+            .WithTags("Messaging");
+
+        // Notifications
+        group.MapPost("/notifications", async (
+            SendNotificationRequestDto request,
+            ICommandHandler<SendNotificationCommand, NotificationDto> handler,
+            CancellationToken ct) =>
+        {
+            var command = new SendNotificationCommand(
+                request.Title,
+                request.Body,
+                request.Type,
+                request.Priority,
+                request.AudienceType,
+                request.TargetId,
+                request.RecipientIds,
+                request.ScheduledAt,
+                request.RequiresAction,
+                request.Attachments);
+
+            var result = await handler.HandleAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/notifications/{result.Value.Id}", result.Value)
+                : Results.BadRequest(new { error = result.Error.Code, message = result.Error.Description });
+        })
+        .WithName("SendNotification");
+
+        group.MapGet("/notifications/{id:guid}/stats", async (
+            Guid id,
+            IQueryHandler<GetNotificationStatsQuery, NotificationStatsDto> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(new GetNotificationStatsQuery(id), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.NotFound(new { error = result.Error.Code, message = result.Error.Description });
+        })
+        .WithName("GetNotificationStats");
+
+        // Inbox
+        group.MapGet("/inbox", async (
+            int? page,
+            int? pageSize,
+            IQueryHandler<GetInboxQuery, List<InboxItemDto>> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(new GetInboxQuery(page ?? 1, pageSize ?? 50), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.BadRequest(new { error = result.Error.Code, message = result.Error.Description });
+        })
+        .WithName("GetInbox");
+
+        // Delivery Tracking
+        group.MapPost("/deliveries/{id:guid}/ack", async (
+            Guid id,
+            AcknowledgeDeliveryRequestDto? request,
+            ICommandHandler<AcknowledgeDeliveryCommand, bool> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(new AcknowledgeDeliveryCommand(id, request?.Timestamp), ct);
+            return result.IsSuccess
+                ? Results.Ok(new { acknowledged = true })
+                : Results.NotFound(new { error = result.Error.Code, message = result.Error.Description });
+        })
+        .WithName("AcknowledgeDelivery");
+
+        group.MapPost("/notifications/{id:guid}/read", async (
+            Guid id,
+            ICommandHandler<ReadNotificationCommand, bool> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(new ReadNotificationCommand(id), ct);
+            return result.IsSuccess
+                ? Results.Ok(new { read = true })
+                : Results.NotFound(new { error = result.Error.Code, message = result.Error.Description });
+        })
+        .WithName("ReadNotification");
+
+        group.MapPost("/deliveries/{id:guid}/action", async (
+            Guid id,
+            SubmitActionRequestDto request,
+            ICommandHandler<SubmitDeliveryActionCommand, bool> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(new SubmitDeliveryActionCommand(id, request.Response), ct);
+            return result.IsSuccess
+                ? Results.Ok(new { responseRecorded = true })
+                : Results.NotFound(new { error = result.Error.Code, message = result.Error.Description });
+        })
+        .WithName("SubmitDeliveryAction");
+
+        // SMS Usage
+        group.MapGet("/sms/usage", async (
+            string? yearMonth,
+            IQueryHandler<GetSmsUsageQuery, SmsUsageDto> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(new GetSmsUsageQuery(yearMonth), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.BadRequest(new { error = result.Error.Code, message = result.Error.Description });
+        })
+        .WithName("GetSmsUsage");
+
+        // SMS DLR Webhook
+        group.MapPost("/webhooks/sms/dlr", async (
+            DlrWebhookPayloadDto payload,
+            ICommandHandler<AcknowledgeDeliveryCommand, bool> ackHandler,
+            CancellationToken ct) =>
+        {
+            // Update delivery based on provider receipt
+            return Results.Ok(new { received = true });
+        })
+        .WithName("SmsDlrWebhook");
+
+        return endpoints;
+    }
+}

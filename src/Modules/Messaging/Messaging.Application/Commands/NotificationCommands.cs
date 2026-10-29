@@ -1,0 +1,280 @@
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using School.Identity.Contracts;
+using School.Messaging.Application.Common;
+using School.Messaging.Contracts.DTOs;
+using School.Messaging.Domain.Entities;
+using School.Messaging.Domain.Enums;
+using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
+using School.SharedKernel.Primitives;
+
+namespace School.Messaging.Application.Commands;
+
+public record SendNotificationCommand(
+    string Title,
+    string Body,
+    string Type,
+    string Priority,
+    string AudienceType,
+    Guid? TargetId = null,
+    List<Guid>? SpecificRecipientIds = null,
+    DateTimeOffset? ScheduledAt = null,
+    bool RequiresAction = false,
+    List<string>? Attachments = null) : ICommand<NotificationDto>;
+
+public class SendNotificationCommandValidator : AbstractValidator<SendNotificationCommand>
+{
+    public SendNotificationCommandValidator()
+    {
+        RuleFor(x => x.Title).NotEmpty().MaximumLength(80)
+            .WithMessage("Title cannot exceed 80 characters.");
+        RuleFor(x => x.Body).NotEmpty().MaximumLength(500)
+            .WithMessage("Body cannot exceed 500 characters.");
+        RuleFor(x => x.Type).NotEmpty();
+        RuleFor(x => x.Priority).NotEmpty();
+        RuleFor(x => x.AudienceType).NotEmpty();
+    }
+}
+
+public class SendNotificationCommandHandler : ICommandHandler<SendNotificationCommand, NotificationDto>
+{
+    private readonly IMessagingDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUser _currentUser;
+    private readonly IAudienceResolver _audienceResolver;
+    private readonly ILogger<SendNotificationCommandHandler> _logger;
+
+    public SendNotificationCommandHandler(
+        IMessagingDbContext db,
+        ITenantContext tenantContext,
+        ICurrentUser currentUser,
+        IAudienceResolver audienceResolver,
+        ILogger<SendNotificationCommandHandler> logger)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _currentUser = currentUser;
+        _audienceResolver = audienceResolver;
+        _logger = logger;
+    }
+
+    public async Task<Result<NotificationDto>> HandleAsync(SendNotificationCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<NotificationDto>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        if (!Enum.TryParse<NotificationType>(command.Type, true, out var notifType))
+        {
+            notifType = NotificationType.Announcement;
+        }
+
+        if (!Enum.TryParse<NotificationPriority>(command.Priority, true, out var priority))
+        {
+            priority = NotificationPriority.Default;
+        }
+
+        if (!Enum.TryParse<AudienceType>(command.AudienceType, true, out var audienceType))
+        {
+            audienceType = AudienceType.Individual;
+        }
+
+        var senderUserId = _currentUser.UserId ?? Guid.Empty;
+        var senderRole = _currentUser.Role ?? "Teacher";
+
+        var notification = Notification.Create(
+            tenantId.Value,
+            senderUserId,
+            senderRole,
+            notifType,
+            priority,
+            command.Title,
+            command.Body,
+            audienceType,
+            command.TargetId,
+            command.ScheduledAt,
+            command.RequiresAction,
+            command.Attachments);
+
+        await _db.Notifications.AddAsync(notification, cancellationToken);
+
+        // Resolve audience per COM-004
+        var recipients = await _audienceResolver.ResolveAudienceAsync(
+            tenantId.Value,
+            audienceType,
+            command.TargetId,
+            command.SpecificRecipientIds,
+            cancellationToken);
+
+        foreach (var recipient in recipients)
+        {
+            // Default to Push if device token exists, otherwise SMS if mobile exists
+            var channel = !string.IsNullOrWhiteSpace(recipient.DeviceToken)
+                ? DeliveryChannel.Push
+                : DeliveryChannel.Sms;
+
+            var destination = channel == DeliveryChannel.Push
+                ? recipient.DeviceToken!
+                : recipient.MobileNumber ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(destination))
+            {
+                continue;
+            }
+
+            var dedupeKey = $"{notification.Id}:{recipient.RecipientId}:{channel}";
+            var delivery = Delivery.Create(
+                tenantId.Value,
+                notification.Id,
+                recipient.RecipientId,
+                recipient.RecipientType,
+                channel,
+                destination,
+                recipient.PreferredLanguage,
+                dedupeKey);
+
+            notification.AddDelivery(delivery);
+            await _db.Deliveries.AddAsync(delivery, cancellationToken);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var dto = new NotificationDto(
+            notification.Id,
+            notification.SenderUserId,
+            notification.SenderRole,
+            notification.Title,
+            notification.Body,
+            notification.Type.ToString(),
+            notification.Priority.ToString(),
+            notification.AudienceType.ToString(),
+            notification.TargetId,
+            notification.RequiresAction,
+            notification.Status.ToString(),
+            recipients.Count,
+            0,
+            0,
+            0,
+            notification.CreatedAt,
+            notification.ScheduledAt);
+
+        return Result<NotificationDto>.Success(dto);
+    }
+}
+
+public record AcknowledgeDeliveryCommand(Guid DeliveryId, DateTimeOffset? Timestamp = null) : ICommand<bool>;
+
+public class AcknowledgeDeliveryCommandHandler : ICommandHandler<AcknowledgeDeliveryCommand, bool>
+{
+    private readonly IMessagingDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public AcknowledgeDeliveryCommandHandler(IMessagingDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<bool>> HandleAsync(AcknowledgeDeliveryCommand command, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<bool>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var delivery = await _db.Deliveries.FirstOrDefaultAsync(
+            d => d.Id == command.DeliveryId && d.TenantId == tenantId.Value,
+            cancellationToken);
+
+        if (delivery == null)
+        {
+            return Result<bool>.Failure(Error.NotFound("DELIVERY_NOT_FOUND", "Delivery record not found."));
+        }
+
+        delivery.MarkDelivered(command.Timestamp ?? DateTimeOffset.UtcNow);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return Result<bool>.Success(true);
+    }
+}
+
+public record ReadNotificationCommand(Guid DeliveryId, DateTimeOffset? Timestamp = null) : ICommand<bool>;
+
+public class ReadNotificationCommandHandler : ICommandHandler<ReadNotificationCommand, bool>
+{
+    private readonly IMessagingDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public ReadNotificationCommandHandler(IMessagingDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<bool>> HandleAsync(ReadNotificationCommand command, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<bool>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var delivery = await _db.Deliveries.FirstOrDefaultAsync(
+            d => d.Id == command.DeliveryId && d.TenantId == tenantId.Value,
+            cancellationToken);
+
+        if (delivery == null)
+        {
+            return Result<bool>.Failure(Error.NotFound("DELIVERY_NOT_FOUND", "Delivery record not found."));
+        }
+
+        delivery.MarkRead(command.Timestamp ?? DateTimeOffset.UtcNow);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return Result<bool>.Success(true);
+    }
+}
+
+public record SubmitDeliveryActionCommand(Guid DeliveryId, string Response) : ICommand<bool>;
+
+public class SubmitDeliveryActionCommandHandler : ICommandHandler<SubmitDeliveryActionCommand, bool>
+{
+    private readonly IMessagingDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public SubmitDeliveryActionCommandHandler(IMessagingDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<bool>> HandleAsync(SubmitDeliveryActionCommand command, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<bool>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var delivery = await _db.Deliveries.FirstOrDefaultAsync(
+            d => d.Id == command.DeliveryId && d.TenantId == tenantId.Value,
+            cancellationToken);
+
+        if (delivery == null)
+        {
+            return Result<bool>.Failure(Error.NotFound("DELIVERY_NOT_FOUND", "Delivery record not found."));
+        }
+
+        delivery.RecordAction(command.Response, DateTimeOffset.UtcNow);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return Result<bool>.Success(true);
+    }
+}

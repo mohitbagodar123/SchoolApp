@@ -12,6 +12,8 @@ using School.Attendance.Api;
 using School.Attendance.Infrastructure;
 using School.Academics.Api;
 using School.Academics.Infrastructure;
+using School.Messaging.Api;
+using School.Messaging.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,6 +34,9 @@ builder.Services.AddAttendanceModule(builder.Configuration);
 
 // Register Academics Module
 builder.Services.AddAcademicsModule(builder.Configuration);
+
+// Register Messaging Module
+builder.Services.AddMessagingModule(builder.Configuration);
 
 // Add Authentication & JWT Bearer
 var jwtSecret = builder.Configuration["Jwt:SigningKey"] ?? "default_development_secret_signing_key_at_least_32_chars_2026";
@@ -97,6 +102,9 @@ app.MapAttendanceEndpoints();
 
 // Map Academics Module Endpoints
 app.MapAcademicsEndpoints();
+
+// Map Messaging Module Endpoints
+app.MapMessagingEndpoints();
 
 app.Run();
 

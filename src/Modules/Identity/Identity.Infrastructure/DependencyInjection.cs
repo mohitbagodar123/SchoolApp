@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<CurrentUser>();
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
         services.AddScoped<IPermissionChecker>(sp => sp.GetRequiredService<CurrentUser>());
+        services.AddSingleton<IDeviceTokenRegistry, DeviceTokenRegistry>();
 
         // Validators
         services.AddScoped<IValidator<RequestOtpCommand>, RequestOtpCommandValidator>();
