@@ -18,6 +18,7 @@ using School.Audit.Api;
 using School.Audit.Infrastructure;
 using School.Dashboard.Api;
 using School.Dashboard.Infrastructure;
+using School.Host.Api;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -80,6 +81,7 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapDevEndpoints();
 }
 
 app.UseExceptionHandler();
