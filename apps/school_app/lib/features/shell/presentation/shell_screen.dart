@@ -20,7 +20,9 @@ class _ShellScreenState extends State<ShellScreen> {
   static const List<String> _routes = [
     '/dashboard',
     '/attendance',
-    '/students',
+    '/marks/entry',
+    '/parent',
+    '/inbox',
     '/settings',
   ];
 
@@ -45,9 +47,19 @@ class _ShellScreenState extends State<ShellScreen> {
         label: l10n.attendanceTab,
       ),
       NavigationDestinationItem(
-        icon: Icons.people_outline,
-        selectedIcon: Icons.people,
-        label: l10n.studentsTab,
+        icon: Icons.edit_note_outlined,
+        selectedIcon: Icons.edit_note,
+        label: l10n.marksTab,
+      ),
+      NavigationDestinationItem(
+        icon: Icons.family_restroom_outlined,
+        selectedIcon: Icons.family_restroom,
+        label: l10n.parentPortalTab,
+      ),
+      NavigationDestinationItem(
+        icon: Icons.inbox_outlined,
+        selectedIcon: Icons.inbox,
+        label: l10n.inboxTab,
       ),
       NavigationDestinationItem(
         icon: Icons.settings_outlined,

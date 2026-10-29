@@ -27,8 +27,30 @@ class VidyalayaLocalizations {
   String get syncNow => isHindi ? 'अभी सिंक करें' : 'Sync Now';
   String get attendanceTab => isHindi ? 'उपस्थिति' : 'Attendance';
   String get studentsTab => isHindi ? 'विद्यार्थी' : 'Students';
+  String get marksTab => isHindi ? 'अंक (Marks)' : 'Marks & Exams';
+  String get parentPortalTab => isHindi ? 'अभिभावक पोर्टल' : 'Parent Portal';
+  String get inboxTab => isHindi ? 'संदेश' : 'Notices & Inbox';
   String get settingsTab => isHindi ? 'सेटिंग्स' : 'Settings';
   String get switchSchool => isHindi ? 'विद्यालय बदलें' : 'Switch School';
+
+  // Attendance
+  String get presentLabel => isHindi ? 'उपस्थित' : 'Present';
+  String get absentLabel => isHindi ? 'अनुपस्थित' : 'Absent';
+  String get lateLabel => isHindi ? 'देरी से' : 'Late';
+  String get halfDayLabel => isHindi ? 'आधा दिन' : 'Half Day';
+  String get submitAttendance => isHindi ? 'उपस्थिति दर्ज करें' : 'Submit Attendance';
+
+  // Marks & Exams
+  String get saveDraft => isHindi ? 'ड्राफ्ट सहेजें' : 'Save Draft';
+  String get submitForApproval => isHindi ? 'अनुमोदन के लिए भेजें' : 'Submit for Approval';
+  String get approveAndPublish => isHindi ? 'स्वीकार करें और प्रकाशित करें' : 'Approve & Publish';
+  String get reportCard => isHindi ? 'प्रगति पत्र (Report Card)' : 'Report Card';
+  String get downloadPdf => isHindi ? 'पीडीएफ डाउनलोड करें' : 'Download PDF';
+
+  // Parent Portal
+  String get todayStatus => isHindi ? 'आज की स्थिति' : 'Today\'s Status';
+  String get cumulativeAttendance => isHindi ? 'कुल उपस्थिति' : 'Overall Attendance';
+  String get announcements => isHindi ? 'सूचनाएं' : 'Announcements';
 
   String syncPendingCount(int count) => isHindi
       ? '$count ऑफलाइन रिकॉर्ड सिंक होने बाकी हैं'

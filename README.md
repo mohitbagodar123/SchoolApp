@@ -24,7 +24,7 @@ Vidyalaya is an offline-first, multi-tenant School Management platform engineere
 | **WP8** | Messaging, DLT-Compliant SMS & Background Outbox Worker | ✅ Complete | 15 tests |
 | **WP9** | Admin Dashboard, Audit Log & Platform Operator Console | ✅ Complete | 19 tests |
 | **WP10** | Flutter Client Monorepo, Offline Drift & Sync Engine | ✅ Complete | Client scaffold |
-| **WP11** | Flutter Feature Screens (Attendance, Marks, Parent Portal) | ⏳ Planned | — |
+| **WP11** | Flutter Feature Screens (Attendance, Marks, Parent Portal) | ✅ Complete | Feature screens |
 | **WP12** | Local Proxmox VE Production Deployment & Hardening | ⏳ Planned | — |
 
 *Overall Backend Test Suite: **118 tests passing, 0 failures, 0 warnings across 10 test suites**.*
