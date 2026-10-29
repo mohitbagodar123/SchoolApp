@@ -1,0 +1,9 @@
+EmployeeCode,FirstName,LastName,Email,Mobile,Role,Designation,AssignedClasses,AssignedSubjects
+EMP-001,Rajesh,Mishra,principal@dpsbokaro.com,9876540001,SchoolAdmin,Principal,"",""
+EMP-002,Sunita,Sharma,sunita.sharma@dpsbokaro.com,9876540002,Teacher,Senior Class Teacher,"Class 10-A,Class 10-B","Mathematics (041)"
+EMP-003,Amit,Verma,amit.verma@dpsbokaro.com,9876540003,Teacher,PGT Science,"Class 10-A,Class 9-A","Science (086),Physics"
+EMP-004,Priyanka,Sen,priyanka.sen@dpsbokaro.com,9876540004,Teacher,TGT Social Science,"Class 10-A,Class 8-B","Social Science (087)"
+EMP-005,Anil,Pandey,anil.pandey@dpsbokaro.com,9876540005,Teacher,PGT English,"Class 10-A,Class 12-A","English Communicative (101)"
+EMP-006,Meenakshi,Joshi,meenakshi.joshi@dpsbokaro.com,9876540006,Teacher,TGT Hindi,"Class 10-A,Class 7-A","Hindi Course-A (002)"
+EMP-007,Ramesh,Gupta,ramesh.gupta@dpsbokaro.com,9876540007,Teacher,Computer Science Instructor,"Class 10-A,Class 10-B","Computer Applications (165)"
+EMP-008,Kavita,Deshmukh,kavita.deshmukh@dpsbokaro.com,9876540008,Teacher,Class Teacher 10-B,"Class 10-B","Biology,General Science"

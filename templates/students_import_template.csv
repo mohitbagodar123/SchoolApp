@@ -1,0 +1,11 @@
+AdmissionNumber,FirstName,LastName,RollNumber,Class,Section,DateOfBirth,Gender,BloodGroup,GuardianName,GuardianRelationship,GuardianMobile,Address
+ADM-2026-001,Aarav,Sharma,1,Class 10,A,2010-08-15,Male,B+,Vikram Sharma,Father,9876543210,"Sector 4, Bokaro Steel City, Jharkhand 827004"
+ADM-2026-002,Diya,Patel,2,Class 10,A,2010-11-22,Female,O+,Sunita Patel,Mother,9876543211,"Flat 302, Green Valley Apartments, Bokaro 827004"
+ADM-2026-003,Ishaan,Verma,3,Class 10,A,2010-03-05,Male,A+,Rajesh Verma,Father,9876543212,"Quarter 2110, Sector 6, Bokaro Steel City 827006"
+ADM-2026-004,Kavya,Nair,4,Class 10,A,2010-07-19,Female,AB+,Lakshmi Nair,Mother,9876543213,"House 45, Cooperative Colony, Bokaro 827001"
+ADM-2026-005,Rohan,Gupta,5,Class 10,A,2010-09-12,Male,B-,Suresh Gupta,Father,9876543214,"Sector 1, Bokaro Steel City, Jharkhand 827001"
+ADM-2026-006,Ananya,Singh,6,Class 10,A,2010-12-30,Female,O-,Deepak Singh,Father,9876543215,"Plot 12, City Centre, Sector 4, Bokaro 827004"
+ADM-2026-007,Aditya,Kumar,7,Class 10,A,2010-05-18,Male,A+,Pooja Kumar,Mother,9876543216,"Quarter 104, Sector 3, Bokaro Steel City 827003"
+ADM-2026-008,Meera,Iyer,8,Class 10,A,2010-01-25,Female,B+,Raman Iyer,Father,9876543217,"Flat 101, Surya Enclave, Chas, Bokaro 827013"
+ADM-2026-009,Kabir,Mehta,1,Class 10,B,2010-04-14,Male,O+,Sanjay Mehta,Father,9876543218,"Sector 5, Bokaro Steel City, Jharkhand 827005"
+ADM-2026-010,Saanvi,Choudhury,2,Class 10,B,2010-10-08,Female,A-,Anita Choudhury,Mother,9876543219,"Quarter 408, Sector 8, Bokaro 827008"

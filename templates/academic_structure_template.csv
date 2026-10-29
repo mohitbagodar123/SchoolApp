@@ -1,0 +1,11 @@
+AcademicYear,StartDate,EndDate,CutOffTime,TermName,TermWeightage,ClassName,SectionName,SubjectCode,SubjectName,MaxMarks,PassingMarks
+2026-2027,2026-04-01,2027-03-31,11:00 AM,Term 1,50,Class 10,A,041,Mathematics,100,33
+2026-2027,2026-04-01,2027-03-31,11:00 AM,Term 1,50,Class 10,A,086,Science,100,33
+2026-2027,2026-04-01,2027-03-31,11:00 AM,Term 1,50,Class 10,A,087,Social Science,100,33
+2026-2027,2026-04-01,2027-03-31,11:00 AM,Term 1,50,Class 10,A,101,English Communicative,100,33
+2026-2027,2026-04-01,2027-03-31,11:00 AM,Term 1,50,Class 10,A,002,Hindi Course-A,100,33
+2026-2027,2026-04-01,2027-03-31,11:00 AM,Term 1,50,Class 10,B,041,Mathematics,100,33
+2026-2027,2026-04-01,2027-03-31,11:00 AM,Term 1,50,Class 10,B,086,Science,100,33
+2026-2027,2026-04-01,2027-03-31,11:00 AM,Term 1,50,Class 9,A,041,Mathematics,100,33
+2026-2027,2026-04-01,2027-03-31,11:00 AM,Term 1,50,Class 9,A,086,Science,100,33
+2026-2027,2026-04-01,2027-03-31,11:00 AM,Term 1,50,Class 9,B,041,Mathematics,100,33
