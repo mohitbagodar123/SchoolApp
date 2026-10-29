@@ -1,5 +1,6 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 
 class SchoolSettingsScreen extends StatefulWidget {
@@ -186,6 +187,50 @@ class _SchoolSettingsScreenState extends State<SchoolSettingsScreen> {
                     ),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Data Feed & Onboarding Tools
+            Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AppColors.border),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Institutional Onboarding & Data Feed', style: AppTypography.titleMedium),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Manage school hierarchy, academic sessions, and bulk ingest student & staff CSV records.',
+                      style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.apartment, size: 18),
+                            label: const Text('Onboarding Wizard'),
+                            onPressed: () => context.push('/admin/onboard'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            icon: const Icon(Icons.cloud_upload, size: 18),
+                            label: const Text('CSV Import Feed'),
+                            onPressed: () => context.push('/admin/import'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 24),

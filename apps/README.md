@@ -28,6 +28,8 @@
 - **Messaging & Notices (`lib/features/messaging`)**:
   - `inbox_screen.dart`: Notification feed for circulars and absence alerts, read/unread filters, and one-tap delivery acknowledgment (`COM-005`).
   - `circular_composer_screen.dart`: Broadcast composer with audience selector (whole school, classes, staff), and Critical Emergency broadcast toggle (direct SMS fallback).
-- **Admin Console & Settings (`lib/features/admin`)**:
-  - `dashboard_screen.dart`: Operational metrics (today's attendance %, missing section submissions alert banner, unpublished mark sheets counter, delivery rate).
+- **Admin Console, Onboarding & CSV Data Feed (`lib/features/admin`)**:
+  - `school_onboarding_wizard_screen.dart`: Guided 4-step onboarding wizard for new school tenants (School identity & CBSE/ICSE board code, academic calendar & cut-off, classroom hierarchy & section matrix, and initial data feed link).
+  - `csv_import_wizard_screen.dart`: Bulk data feed wizard (`TEN-006` to `TEN-010`) featuring entity picker (`Students`, `Staff`, `Guardians`), sample CSV download, dry-run validation with row-by-row error inspection table (`tenancy.import_row_errors`), error log export, and atomic database commit.
+  - `dashboard_screen.dart`: Operational metrics (today's attendance %, missing section submissions alert banner, unpublished mark sheets counter, delivery rate, quick navigation chips).
   - `school_settings_screen.dart`: Attendance cut-off time picker (11:00 AM default), monthly SMS budget consumption gauge, and bilingual language toggle.

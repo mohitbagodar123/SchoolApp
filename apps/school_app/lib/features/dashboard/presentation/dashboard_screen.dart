@@ -138,6 +138,16 @@ class DashboardScreen extends StatelessWidget {
                 onPressed: () => context.push('/inbox'),
               ),
               ActionChip(
+                avatar: const Icon(Icons.cloud_upload, size: 18, color: AppColors.primary),
+                label: const Text('CSV Import & Data Feed'),
+                onPressed: () => context.push('/admin/import'),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.apartment, size: 18, color: AppColors.primary),
+                label: const Text('School Onboarding Wizard'),
+                onPressed: () => context.push('/admin/onboard'),
+              ),
+              ActionChip(
                 avatar: const Icon(Icons.settings, size: 18, color: AppColors.primary),
                 label: const Text('School Settings & Cut-Off'),
                 onPressed: () => context.push('/settings'),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../features/admin/presentation/csv_import_wizard_screen.dart';
+import '../../features/admin/presentation/school_onboarding_wizard_screen.dart';
 import '../../features/admin/presentation/school_settings_screen.dart';
 import '../../features/attendance/presentation/attendance_history_screen.dart';
 import '../../features/attendance/presentation/take_attendance_screen.dart';
@@ -87,6 +89,14 @@ class AppRouter {
             GoRoute(
               path: '/settings',
               builder: (context, state) => const SchoolSettingsScreen(),
+            ),
+            GoRoute(
+              path: '/admin/import',
+              builder: (context, state) => const CsvImportWizardScreen(),
+            ),
+            GoRoute(
+              path: '/admin/onboard',
+              builder: (context, state) => const SchoolOnboardingWizardScreen(),
             ),
           ],
         ),
