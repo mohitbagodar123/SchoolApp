@@ -21,7 +21,7 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: AppTypography.titleLarge,
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: AppColors.card,
         elevation: 1,
         shape: RoundedRectangleBorder(

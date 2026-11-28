@@ -1,15 +1,29 @@
-name: Flutter Validation Gate
+name: Flutter Build & Release (Android APK + Windows)
 
 on:
-  pull_request:
+  push:
+    branches: [main]
     paths:
       - 'apps/**'
       - 'packages/**'
       - '.github/workflows/flutter.yml'
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - '.github/workflows/flutter.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: flutter-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  flutter-analyze-test:
-    name: Flutter Lint & Tests
+  analyze-and-test:
+    name: Flutter Analyze & Test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -21,5 +35,152 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Print Flutter Version
-        run: flutter --version
+      - name: Resolve dependencies & analyze packages
+        run: |
+          for pkg in packages/core packages/l10n packages/design_system packages/api_client packages/sync_engine; do
+            echo "::group::Analyzing $pkg"
+            (
+              cd "$pkg"
+              flutter pub get
+              flutter analyze --no-fatal-infos
+              if [ -d "test" ]; then
+                flutter test
+              fi
+            )
+            echo "::endgroup::"
+          done
+
+      - name: Resolve dependencies & analyze school_app
+        working-directory: apps/school_app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          if [ -d "test" ]; then
+            flutter test
+          fi
+
+  build-android-apk:
+    name: Build Android APK
+    needs: analyze-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Ensure Android runner exists (minSdk 26 per SRD)
+        working-directory: apps/school_app
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create --platforms=android --project-name school_app --org com.vidyalaya .
+          fi
+          if [ -f "android/app/build.gradle.kts" ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/g' android/app/build.gradle.kts
+          elif [ -f "android/app/build.gradle" ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/g; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 26/g' android/app/build.gradle
+          fi
+
+      - name: Build Android Release APK
+        working-directory: apps/school_app
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vidyalaya-android-apk
+          path: apps/school_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  build-windows-app:
+    name: Build Windows Desktop App
+    needs: analyze-and-test
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Enable Windows Desktop & ensure runner exists
+        working-directory: apps/school_app
+        shell: pwsh
+        run: |
+          flutter config --enable-windows-desktop
+          if (-not (Test-Path "windows")) {
+            flutter create --platforms=windows --project-name school_app --org com.vidyalaya .
+          }
+
+      - name: Build Windows Release executable
+        working-directory: apps/school_app
+        shell: pwsh
+        run: |
+          flutter pub get
+          flutter build windows --release
+
+      - name: Package Windows Release bundle
+        working-directory: apps/school_app
+        shell: pwsh
+        run: |
+          $releaseDir = "build/windows/x64/runner/Release"
+          if (-not (Test-Path $releaseDir)) {
+            $releaseDir = "build/windows/runner/Release"
+          }
+          if (-not (Test-Path $releaseDir)) {
+            throw "Windows Release output directory not found."
+          }
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath "dist/vidyalaya-windows-x64.zip" -Force
+
+      - name: Upload Windows App artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vidyalaya-windows-app
+          path: apps/school_app/dist/vidyalaya-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android-apk, build-windows-app]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: vidyalaya-android-apk
+          path: release-assets
+
+      - name: Download Windows App
+        uses: actions/download-artifact@v4
+        with:
+          name: vidyalaya-windows-app
+          path: release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/app-release.apk
+            release-assets/vidyalaya-windows-x64.zip
+          generate_release_notes: true
