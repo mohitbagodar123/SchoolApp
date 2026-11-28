@@ -21,7 +21,8 @@ public static class TenancyEndpoints
 
         // Platform Schools
         var platform = endpoints.MapGroup("/api/v1/platform/schools")
-            .WithTags("Platform - Schools");
+            .WithTags("Platform - Schools")
+            .RequireAuthorization();
 
         platform.MapPost("/", async (CreateSchoolCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -65,7 +66,8 @@ public static class TenancyEndpoints
 
         // Current School & Settings
         var school = endpoints.MapGroup("/api/v1/schools/current")
-            .WithTags("School - Current");
+            .WithTags("School - Current")
+            .RequireAuthorization();
 
         school.MapGet("/settings", async (IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -85,7 +87,8 @@ public static class TenancyEndpoints
 
         // Academic Structure
         var academic = endpoints.MapGroup("/api/v1/schools/current/academic")
-            .WithTags("School - Academic Structure");
+            .WithTags("School - Academic Structure")
+            .RequireAuthorization();
 
         academic.MapGet("/years", async (IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -153,7 +156,8 @@ public static class TenancyEndpoints
 
         // Imports
         var imports = endpoints.MapGroup("/api/v1/schools/current/imports")
-            .WithTags("School - CSV Imports");
+            .WithTags("School - CSV Imports")
+            .RequireAuthorization();
 
         imports.MapPost("/upload", async (IFormFile file, string type, bool? isDryRun, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {

@@ -5,9 +5,9 @@ namespace School.SharedKernel.Outbox;
 
 public class EfCoreOutboxWriter : IOutboxWriter
 {
-    private readonly DbContext _dbContext;
+    private readonly PlatformOutboxDbContext _dbContext;
 
-    public EfCoreOutboxWriter(DbContext dbContext)
+    public EfCoreOutboxWriter(PlatformOutboxDbContext dbContext)
     {
         _dbContext = dbContext;
     }
@@ -42,6 +42,7 @@ public class EfCoreOutboxWriter : IOutboxWriter
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        await _dbContext.Set<OutboxMessage>().AddAsync(message, cancellationToken).ConfigureAwait(false);
+        await _dbContext.OutboxMessages.AddAsync(message, cancellationToken).ConfigureAwait(false);
+        await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 }

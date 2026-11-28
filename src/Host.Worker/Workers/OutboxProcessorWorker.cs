@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using School.Messaging.Application.Commands;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Outbox;
 
 namespace School.Host.Worker.Workers;
@@ -49,6 +50,8 @@ public class OutboxProcessorWorker : BackgroundService
                     var fallbackHandler = scope.ServiceProvider.GetService<ICommandHandler<ProcessSmsFallbackCommand, int>>();
                     if (fallbackHandler != null)
                     {
+                        var systemScope = scope.ServiceProvider.GetRequiredService<ISystemScope>();
+                        using var sysScope = systemScope.Begin("SMS 3-minute fallback worker");
                         await fallbackHandler.HandleAsync(new ProcessSmsFallbackCommand(), stoppingToken);
                     }
                 }

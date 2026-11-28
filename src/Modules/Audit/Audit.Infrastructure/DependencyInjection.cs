@@ -10,6 +10,7 @@ using School.Audit.Contracts.DTOs;
 using School.Audit.Infrastructure.Persistence;
 using School.Audit.Infrastructure.Services;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 
 namespace School.Audit.Infrastructure;
 
@@ -23,11 +24,14 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Default");
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
-            services.AddDbContext<AuditDbContext>(options =>
+            services.AddDbContext<AuditDbContext>((sp, options) =>
+            {
                 options.UseNpgsql(connectionString, npgsqlOptions =>
                 {
                     npgsqlOptions.MigrationsHistoryTable("__ef_migrations", "audit");
-                }));
+                });
+                options.AddInterceptors(sp.GetRequiredService<TenantTransactionInterceptor>());
+            });
         }
 
         services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<AuditDbContext>());

@@ -11,6 +11,7 @@ using School.Records.Contracts.DTOs;
 using School.Records.Infrastructure.Persistence;
 using School.Records.Infrastructure.Services;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 
 namespace School.Records.Infrastructure;
 
@@ -25,11 +26,14 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Default");
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
-            services.AddDbContext<RecordsDbContext>(options =>
+            services.AddDbContext<RecordsDbContext>((sp, options) =>
+            {
                 options.UseNpgsql(connectionString, npgsqlOptions =>
                 {
                     npgsqlOptions.MigrationsHistoryTable("__ef_migrations", "records");
-                }));
+                });
+                options.AddInterceptors(sp.GetRequiredService<TenantTransactionInterceptor>());
+            });
         }
 
         services.AddScoped<IRecordsDbContext>(sp => sp.GetRequiredService<RecordsDbContext>());

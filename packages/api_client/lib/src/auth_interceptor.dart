@@ -24,8 +24,8 @@ class AuthInterceptor extends QueuedInterceptor {
     // Skip auth header for login and OTP endpoints
     final path = options.path;
     if (path.contains('/api/v1/auth/otp') ||
-        path.contains('/api/v1/auth/login') ||
-        path.contains('/api/v1/auth/refresh-token')) {
+        path.contains('/api/v1/auth/staff/login') ||
+        path.contains('/api/v1/auth/refresh')) {
       return handler.next(options);
     }
 
@@ -43,9 +43,9 @@ class AuthInterceptor extends QueuedInterceptor {
       final refreshToken = await _tokenStorage.getRefreshToken();
       if (refreshToken != null && refreshToken.isNotEmpty) {
         try {
-          // Attempt token refresh per AUTH-005
+          // Attempt token refresh per AUTH-006
           final refreshResponse = await _dio.post(
-            '/api/v1/auth/refresh-token',
+            '/api/v1/auth/refresh',
             data: {'refreshToken': refreshToken},
             options: Options(headers: {'Authorization': null}),
           );

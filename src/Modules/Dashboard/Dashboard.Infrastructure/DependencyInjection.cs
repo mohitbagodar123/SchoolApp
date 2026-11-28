@@ -8,6 +8,7 @@ using School.Dashboard.Application.Queries;
 using School.Dashboard.Contracts.DTOs;
 using School.Dashboard.Infrastructure.Persistence;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 
 namespace School.Dashboard.Infrastructure;
 
@@ -21,11 +22,14 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Default");
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
-            services.AddDbContext<DashboardDbContext>(options =>
+            services.AddDbContext<DashboardDbContext>((sp, options) =>
+            {
                 options.UseNpgsql(connectionString, npgsqlOptions =>
                 {
                     npgsqlOptions.MigrationsHistoryTable("__ef_migrations", "dashboard");
-                }));
+                });
+                options.AddInterceptors(sp.GetRequiredService<TenantTransactionInterceptor>());
+            });
         }
 
         services.AddScoped<IDashboardDbContext>(sp => sp.GetRequiredService<DashboardDbContext>());

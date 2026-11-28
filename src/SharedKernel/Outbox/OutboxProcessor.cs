@@ -18,13 +18,13 @@ public interface IEventPublisher
 
 public class OutboxProcessor : IOutboxProcessor
 {
-    private readonly DbContext _dbContext;
+    private readonly PlatformOutboxDbContext _dbContext;
     private readonly IEventPublisher _eventPublisher;
     private readonly ISystemScope _systemScope;
     private readonly ILogger<OutboxProcessor> _logger;
 
     public OutboxProcessor(
-        DbContext dbContext,
+        PlatformOutboxDbContext dbContext,
         IEventPublisher eventPublisher,
         ISystemScope systemScope,
         ILogger<OutboxProcessor> logger)

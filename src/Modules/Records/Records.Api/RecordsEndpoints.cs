@@ -15,7 +15,8 @@ public static class RecordsEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
 
         var students = endpoints.MapGroup("/api/v1/students")
-            .WithTags("Records - Students");
+            .WithTags("Records - Students")
+            .RequireAuthorization();
 
         // STU-006: Search & filter students
         students.MapGet("/search", async (string? q, Guid? classId, Guid? sectionId, int? page, int? pageSize, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -83,7 +84,8 @@ public static class RecordsEndpoints
 
         // STU-002, STU-003: Guardian's linked children
         var guardians = endpoints.MapGroup("/api/v1/guardians")
-            .WithTags("Records - Guardians");
+            .WithTags("Records - Guardians")
+            .RequireAuthorization();
 
         guardians.MapGet("/children", async (string mobile, IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -95,7 +97,8 @@ public static class RecordsEndpoints
 
         // STU-009, STU-010, DPDP-001: Consents
         var consents = endpoints.MapGroup("/api/v1/consents")
-            .WithTags("Records - Consents");
+            .WithTags("Records - Consents")
+            .RequireAuthorization();
 
         consents.MapPost("/", async (RecordConsentCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {

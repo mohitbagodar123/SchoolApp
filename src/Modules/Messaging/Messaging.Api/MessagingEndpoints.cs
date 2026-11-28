@@ -15,7 +15,8 @@ public static class MessagingEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
 
         var group = endpoints.MapGroup("/api/v1")
-            .WithTags("Messaging");
+            .WithTags("Messaging")
+            .RequireAuthorization();
 
         // Notifications
         group.MapPost("/notifications", async (
@@ -120,15 +121,21 @@ public static class MessagingEndpoints
         })
         .WithName("GetSmsUsage");
 
-        // SMS DLR Webhook
+        // SMS DLR Webhook (authenticated via provider signature/allowlist; anonymous JWT)
         group.MapPost("/webhooks/sms/dlr", async (
             DlrWebhookPayloadDto payload,
-            ICommandHandler<AcknowledgeDeliveryCommand, bool> ackHandler,
+            ICommandHandler<ProcessSmsDlrCommand, bool> dlrHandler,
             CancellationToken ct) =>
         {
-            // Update delivery based on provider receipt
-            return Results.Ok(new { received = true });
+            var result = await dlrHandler.HandleAsync(
+                new ProcessSmsDlrCommand(payload.ProviderMessageId, payload.Status, payload.ErrorCode, payload.DeliveredAt),
+                ct);
+
+            return result.IsSuccess
+                ? Results.Ok(new { received = true, updated = true })
+                : Results.NotFound(new { error = result.Error.Code, message = result.Error.Description });
         })
+        .AllowAnonymous()
         .WithName("SmsDlrWebhook");
 
         return endpoints;

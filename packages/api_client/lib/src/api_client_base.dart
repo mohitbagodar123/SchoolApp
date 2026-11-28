@@ -48,7 +48,7 @@ class VidyalayaApiClient {
     required String deviceName,
     required String platform,
   }) async {
-    final response = await dio.post('/api/v1/auth/login', data: {
+    final response = await dio.post('/api/v1/auth/staff/login', data: {
       'email': email,
       'password': password,
       'deviceName': deviceName,

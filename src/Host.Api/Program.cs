@@ -19,11 +19,12 @@ using School.Audit.Infrastructure;
 using School.Dashboard.Api;
 using School.Dashboard.Infrastructure;
 using School.Host.Api;
+using School.Host.Api.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Register SharedKernel (CQRS dispatchers, multi-tenancy, outbox)
-builder.Services.AddSharedKernel();
+builder.Services.AddSharedKernel(builder.Configuration);
 
 // Register Identity Module
 builder.Services.AddIdentityModule(builder.Configuration);
@@ -87,6 +88,7 @@ if (app.Environment.IsDevelopment())
 app.UseExceptionHandler();
 
 app.UseAuthentication();
+app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthorization();
 
 // Root & Health

@@ -13,6 +13,8 @@ using School.Identity.Infrastructure.Persistence;
 using School.Messaging.Infrastructure.Persistence;
 using School.Records.Domain.Entities;
 using School.Records.Infrastructure.Persistence;
+using School.SharedKernel.MultiTenancy;
+using School.SharedKernel.Outbox;
 using School.Tenancy.Domain.Entities;
 using School.Tenancy.Infrastructure.Persistence;
 
@@ -37,11 +39,21 @@ public static class DevEndpoints
             var messagingDb = scope.ServiceProvider.GetService<MessagingDbContext>();
             var auditDb = scope.ServiceProvider.GetService<AuditDbContext>();
             var dashboardDb = scope.ServiceProvider.GetService<DashboardDbContext>();
+            var outboxDb = scope.ServiceProvider.GetService<PlatformOutboxDbContext>();
 
+            if (outboxDb != null) await outboxDb.Database.EnsureCreatedAsync();
             if (identityDb != null) await identityDb.Database.EnsureCreatedAsync();
             if (tenancyDb != null) await tenancyDb.Database.EnsureCreatedAsync();
             if (recordsDb != null) await recordsDb.Database.EnsureCreatedAsync();
-            if (attendanceDb != null) await attendanceDb.Database.EnsureCreatedAsync();
+            if (attendanceDb != null)
+            {
+                await attendanceDb.Database.EnsureCreatedAsync();
+                if (attendanceDb.Database.IsNpgsql())
+                {
+                    await attendanceDb.Database.ExecuteSqlRawAsync(
+                        "CREATE SEQUENCE IF NOT EXISTS attendance.sync_seq_generator START WITH 1 INCREMENT BY 1;");
+                }
+            }
             if (academicsDb != null) await academicsDb.Database.EnsureCreatedAsync();
             if (messagingDb != null) await messagingDb.Database.EnsureCreatedAsync();
             if (auditDb != null) await auditDb.Database.EnsureCreatedAsync();
@@ -58,6 +70,8 @@ public static class DevEndpoints
         group.MapPost("/seed-demo", async (IServiceProvider sp) =>
         {
             using var scope = sp.CreateScope();
+            var systemScope = scope.ServiceProvider.GetRequiredService<ISystemScope>();
+            using var sysScope = systemScope.Begin("Dev seed demo tenant and users");
             var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
             var tenancyDb = scope.ServiceProvider.GetRequiredService<TenancyDbContext>();
             var recordsDb = scope.ServiceProvider.GetRequiredService<RecordsDbContext>();

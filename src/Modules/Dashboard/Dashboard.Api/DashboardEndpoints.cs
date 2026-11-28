@@ -16,7 +16,8 @@ public static class DashboardEndpoints
 
         // 1. School Admin Dashboard
         var adminGroup = endpoints.MapGroup("/api/v1/dashboard")
-            .WithTags("Dashboard - School Admin");
+            .WithTags("Dashboard - School Admin")
+            .RequireAuthorization();
 
         adminGroup.MapGet("/admin", async (
             DateOnly? date,
@@ -31,7 +32,8 @@ public static class DashboardEndpoints
 
         // 2. Teacher Assignments (ADM-002)
         var assignmentGroup = endpoints.MapGroup("/api/v1/dashboard/teacher-assignments")
-            .WithTags("Dashboard - Teacher Assignments");
+            .WithTags("Dashboard - Teacher Assignments")
+            .RequireAuthorization();
 
         assignmentGroup.MapGet("/", async (
             Guid? sectionId,
@@ -76,7 +78,8 @@ public static class DashboardEndpoints
 
         // 3. Substitute Grants (ADM-003)
         var substituteGroup = endpoints.MapGroup("/api/v1/dashboard/substitutes")
-            .WithTags("Dashboard - Substitute Grants");
+            .WithTags("Dashboard - Substitute Grants")
+            .RequireAuthorization();
 
         substituteGroup.MapGet("/", async (
             Guid? sectionId,
@@ -121,7 +124,8 @@ public static class DashboardEndpoints
 
         // 4. Platform Console (PLT-001, PLT-002, PLT-003)
         var platformGroup = endpoints.MapGroup("/api/v1/platform")
-            .WithTags("Platform - Console Overview");
+            .WithTags("Platform - Console Overview")
+            .RequireAuthorization();
 
         platformGroup.MapGet("/overview", async (
             IQueryHandler<GetPlatformOverviewQuery, PlatformOverviewDto> handler,

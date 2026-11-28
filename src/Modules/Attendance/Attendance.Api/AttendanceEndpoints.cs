@@ -16,7 +16,8 @@ public static class AttendanceEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
 
         var attendance = endpoints.MapGroup("/api/v1/attendance")
-            .WithTags("Attendance");
+            .WithTags("Attendance")
+            .RequireAuthorization();
 
         // ATT-001 & ATT-002: Get or create attendance session with roster defaulted to Present
         attendance.MapGet("/sessions", async (Guid sectionId, DateOnly date, int? period, Guid? academicYearId, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -111,7 +112,8 @@ public static class AttendanceEndpoints
 
         // Offline Sync Endpoints
         var sync = endpoints.MapGroup("/api/v1/sync")
-            .WithTags("Offline Sync");
+            .WithTags("Offline Sync")
+            .RequireAuthorization();
 
         // ATT-004 to ATT-007: Batch sync push
         sync.MapPost("/push", async (SyncPushRequestDto req, ICommandDispatcher dispatcher, CancellationToken ct) =>

@@ -23,6 +23,7 @@ public class AttendanceService : IAttendanceService
         using var scope = _systemScope.Begin("Cross-module Student Attendance summary lookup");
 
         var entries = await _db.Entries
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(e => e.Session)
             .Where(e => e.TenantId == tenantId && e.StudentId == studentId)
@@ -75,6 +76,7 @@ public class AttendanceService : IAttendanceService
         using var scope = _systemScope.Begin("Cross-module Missing attendance sections lookup");
 
         var sessions = await _db.Sessions
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => s.TenantId == tenantId &&
                         s.Date == date &&
@@ -99,6 +101,7 @@ public class AttendanceService : IAttendanceService
         using var scope = _systemScope.Begin("Cross-module Today attendance summary lookup");
 
         var sessions = await _db.Sessions
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(s => s.Entries)
             .Where(s => s.TenantId == tenantId && s.Date == date)
@@ -119,6 +122,7 @@ public class AttendanceService : IAttendanceService
         using var scope = _systemScope.Begin("Cross-module Class attendance report lookup");
 
         var sessions = await _db.Sessions
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(s => s.Entries)
             .Where(s => s.TenantId == tenantId &&

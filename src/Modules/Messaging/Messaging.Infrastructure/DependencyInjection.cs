@@ -10,6 +10,7 @@ using School.Messaging.Contracts.DTOs;
 using School.Messaging.Infrastructure.Persistence;
 using School.Messaging.Infrastructure.Services;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Outbox;
 
 namespace School.Messaging.Infrastructure;
@@ -25,11 +26,14 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Default");
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
-            services.AddDbContext<MessagingDbContext>(options =>
+            services.AddDbContext<MessagingDbContext>((sp, options) =>
+            {
                 options.UseNpgsql(connectionString, npgsqlOptions =>
                 {
                     npgsqlOptions.MigrationsHistoryTable("__ef_migrations", "messaging");
-                }));
+                });
+                options.AddInterceptors(sp.GetRequiredService<TenantTransactionInterceptor>());
+            });
         }
 
         services.AddScoped<IMessagingDbContext>(sp => sp.GetRequiredService<MessagingDbContext>());
@@ -50,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<AcknowledgeDeliveryCommand, bool>, AcknowledgeDeliveryCommandHandler>();
         services.AddScoped<ICommandHandler<ReadNotificationCommand, bool>, ReadNotificationCommandHandler>();
         services.AddScoped<ICommandHandler<SubmitDeliveryActionCommand, bool>, SubmitDeliveryActionCommandHandler>();
+        services.AddScoped<ICommandHandler<ProcessSmsDlrCommand, bool>, ProcessSmsDlrCommandHandler>();
         services.AddScoped<ICommandHandler<ProcessAbsenceAlertCommand, bool>, ProcessAbsenceAlertCommandHandler>();
         services.AddScoped<ICommandHandler<ProcessAbsenceCorrectionCommand, bool>, ProcessAbsenceCorrectionCommandHandler>();
         services.AddScoped<ICommandHandler<ProcessMarksPublishedCommand, bool>, ProcessMarksPublishedCommandHandler>();

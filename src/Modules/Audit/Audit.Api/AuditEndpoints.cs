@@ -14,7 +14,8 @@ public static class AuditEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
 
         var group = endpoints.MapGroup("/api/v1/audit-logs")
-            .WithTags("Audit");
+            .WithTags("Audit")
+            .RequireAuthorization();
 
         group.MapGet("/", async (
             Guid? actorUserId,

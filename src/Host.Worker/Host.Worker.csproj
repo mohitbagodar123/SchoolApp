@@ -7,6 +7,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SharedKernel\SharedKernel.csproj" />
+    <ProjectReference Include="..\Modules\Identity\Identity.Infrastructure\Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Tenancy\Tenancy.Infrastructure\Tenancy.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Records\Records.Infrastructure\Records.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Messaging\Messaging.Infrastructure\Messaging.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Messaging\Messaging.Application\Messaging.Application.csproj" />
     <ProjectReference Include="..\Modules\Attendance\Attendance.Contracts\Attendance.Contracts.csproj" />

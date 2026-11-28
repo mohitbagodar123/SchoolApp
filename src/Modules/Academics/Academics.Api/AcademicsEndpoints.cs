@@ -16,7 +16,8 @@ public static class AcademicsEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
 
         var academics = endpoints.MapGroup("/api/v1")
-            .WithTags("Academics");
+            .WithTags("Academics")
+            .RequireAuthorization();
 
         // Exams
         academics.MapGet("/exams", async (Guid? academicYearId, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -151,6 +152,14 @@ public static class AcademicsEndpoints
                 ? Results.File(result.Value.FileBytes, "application/pdf", result.Value.FileName)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
         }).WithName("DownloadReportCard");
+
+        academics.MapPost("/report-cards/{id:guid}/read", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new MarkReportCardReadCommand(id), ct);
+            return result.IsSuccess
+                ? Results.Ok(new { read = true })
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("MarkReportCardRead");
 
         return endpoints;
     }

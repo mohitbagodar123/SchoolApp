@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 using School.Tenancy.Application.Commands.Academic;
 using School.Tenancy.Application.Commands.Imports;
 using School.Tenancy.Application.Commands.Platform;
@@ -30,11 +31,14 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Default");
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
-            services.AddDbContext<TenancyDbContext>(options =>
+            services.AddDbContext<TenancyDbContext>((sp, options) =>
+            {
                 options.UseNpgsql(connectionString, npgsqlOptions =>
                 {
                     npgsqlOptions.MigrationsHistoryTable("__ef_migrations", "tenancy");
-                }));
+                });
+                options.AddInterceptors(sp.GetRequiredService<TenantTransactionInterceptor>());
+            });
         }
 
         services.AddScoped<ITenancyDbContext>(sp => sp.GetRequiredService<TenancyDbContext>());

@@ -22,6 +22,7 @@ public class StudentDirectoryService : IStudentDirectory
         using var scope = _systemScope.Begin("Cross-module Student Directory lookup");
 
         var student = await _db.Students
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == studentId && s.DeletedAt == null, cancellationToken);
 
@@ -48,6 +49,7 @@ public class StudentDirectoryService : IStudentDirectory
         using var scope = _systemScope.Begin("Cross-module Student Section roster lookup");
 
         var students = await _db.Students
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => s.TenantId == tenantId && s.CurrentSectionId == sectionId && s.IsActive && s.DeletedAt == null)
             .OrderBy(s => s.RollNumber)
@@ -73,6 +75,7 @@ public class StudentDirectoryService : IStudentDirectory
         using var scope = _systemScope.Begin("Cross-module Active Student count lookup");
 
         return await _db.Students
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .CountAsync(s => s.TenantId == tenantId && s.IsActive && s.DeletedAt == null, cancellationToken);
     }
@@ -82,6 +85,7 @@ public class StudentDirectoryService : IStudentDirectory
         using var scope = _systemScope.Begin("Cross-module Active Staff count lookup");
 
         return await _db.Staff
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .CountAsync(s => s.TenantId == tenantId && s.DeletedAt == null, cancellationToken);
     }
@@ -105,6 +109,7 @@ public class GuardianLinksService : IGuardianLinks
         var cleanMobile = mobile.Trim().Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
 
         var guardian = await _db.Guardians
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(g => g.TenantId == tenantId && g.Mobile == cleanMobile && g.DeletedAt == null, cancellationToken);
 
@@ -114,6 +119,7 @@ public class GuardianLinksService : IGuardianLinks
         }
 
         var links = await _db.GuardianStudentLinks
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(l => l.Student)
             .Where(l => l.TenantId == tenantId && l.GuardianId == guardian.Id && l.Student != null && l.Student.DeletedAt == null)
@@ -122,6 +128,7 @@ public class GuardianLinksService : IGuardianLinks
         var studentIds = links.Select(l => l.StudentId).ToList();
 
         var consentedStudentIds = await _db.ConsentRecords
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(c => c.TenantId == tenantId && studentIds.Contains(c.StudentId) && c.GuardianId == guardian.Id && c.Purpose == "ServiceDelivery" && c.IsGranted)
             .Select(c => c.StudentId)
@@ -145,6 +152,7 @@ public class GuardianLinksService : IGuardianLinks
         using var scope = _systemScope.Begin("Cross-module Consent verification");
 
         return await _db.ConsentRecords
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .AnyAsync(c => c.TenantId == tenantId && c.StudentId == studentId && c.Purpose == "ServiceDelivery" && c.IsGranted, cancellationToken);
     }
@@ -154,6 +162,7 @@ public class GuardianLinksService : IGuardianLinks
         using var scope = _systemScope.Begin("Cross-module Student guardians lookup");
 
         var links = await _db.GuardianStudentLinks
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(l => l.Guardian)
             .Where(l => l.TenantId == tenantId && l.StudentId == studentId && l.Guardian != null && l.Guardian.DeletedAt == null)

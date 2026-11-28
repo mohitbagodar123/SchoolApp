@@ -140,6 +140,7 @@ public class SchoolSettingsService : ISchoolSettingsService
         using var scope = _systemScope.Begin("Get school settings by tenant ID");
 
         var settings = await _db.SchoolSettings
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(s => s.TenantId == tenantId, cancellationToken);
 

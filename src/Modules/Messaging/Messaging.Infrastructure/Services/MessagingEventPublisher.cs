@@ -5,6 +5,7 @@ using School.Academics.Contracts.Events;
 using School.Attendance.Contracts.Events;
 using School.Messaging.Application.Commands;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Outbox;
 
 namespace School.Messaging.Infrastructure.Services;
@@ -24,6 +25,17 @@ public class MessagingEventPublisher : IEventPublisher
     {
         using var scope = _serviceProvider.CreateScope();
         var sp = scope.ServiceProvider;
+        var tenantContext = sp.GetRequiredService<TenantContext>();
+        var systemScope = sp.GetRequiredService<ISystemScope>();
+
+        if (tenantId.HasValue && tenantId.Value != Guid.Empty)
+        {
+            tenantContext.SetTenantId(tenantId.Value);
+        }
+
+        using var sysScope = tenantContext.HasTenant
+            ? null
+            : systemScope.Begin($"Outbox event dispatch: {eventType}");
 
         try
         {

@@ -10,6 +10,7 @@ using School.Academics.Contracts.DTOs;
 using School.Academics.Infrastructure.Persistence;
 using School.Academics.Infrastructure.Services;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 
 namespace School.Academics.Infrastructure;
 
@@ -24,11 +25,14 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Default");
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
-            services.AddDbContext<AcademicsDbContext>(options =>
+            services.AddDbContext<AcademicsDbContext>((sp, options) =>
+            {
                 options.UseNpgsql(connectionString, npgsqlOptions =>
                 {
                     npgsqlOptions.MigrationsHistoryTable("__ef_migrations", "academics");
-                }));
+                });
+                options.AddInterceptors(sp.GetRequiredService<TenantTransactionInterceptor>());
+            });
         }
 
         services.AddScoped<IAcademicsDbContext>(sp => sp.GetRequiredService<AcademicsDbContext>());

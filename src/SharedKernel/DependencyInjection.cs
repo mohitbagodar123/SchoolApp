@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.CQRS.Idempotency;
@@ -8,7 +10,7 @@ namespace School.SharedKernel;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddSharedKernel(this IServiceCollection services)
+    public static IServiceCollection AddSharedKernel(this IServiceCollection services, IConfiguration? configuration = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -26,7 +28,19 @@ public static class DependencyInjection
         // Idempotency Store (in-memory default, persistent implementation registered by host)
         services.AddSingleton<IIdempotencyStore, InMemoryIdempotencyStore>();
 
-        // Outbox
+        // Outbox DbContext & Services
+        var outboxConnectionString = configuration?.GetConnectionString("SystemScope")
+            ?? configuration?.GetConnectionString("Default");
+
+        if (!string.IsNullOrWhiteSpace(outboxConnectionString))
+        {
+            services.AddDbContext<PlatformOutboxDbContext>(options =>
+                options.UseNpgsql(outboxConnectionString, npgsqlOptions =>
+                {
+                    npgsqlOptions.MigrationsHistoryTable("__ef_migrations", "platform");
+                }));
+        }
+
         services.AddScoped<IOutboxWriter, EfCoreOutboxWriter>();
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
 

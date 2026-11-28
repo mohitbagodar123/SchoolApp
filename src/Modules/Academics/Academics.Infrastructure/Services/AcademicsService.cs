@@ -24,6 +24,7 @@ public class AcademicsService : IAcademicsService
         using var scope = _systemScope.Begin("Cross-module Student Report Cards lookup");
 
         var cards = await _db.ReportCards
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(r => r.TenantId == tenantId && r.StudentId == studentId && r.Status == ReportCardStatus.Published)
             .OrderByDescending(r => r.CreatedAt)
@@ -32,7 +33,7 @@ public class AcademicsService : IAcademicsService
         var list = new List<ReportCardSummaryDto>();
         foreach (var c in cards)
         {
-            var exam = c.ExamId.HasValue ? await _db.Exams.AsNoTracking().FirstOrDefaultAsync(e => e.Id == c.ExamId.Value, cancellationToken) : null;
+            var exam = c.ExamId.HasValue ? await _db.Exams.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(e => e.Id == c.ExamId.Value, cancellationToken) : null;
             list.Add(new ReportCardSummaryDto(
                 c.Id,
                 c.StudentId,
@@ -58,12 +59,14 @@ public class AcademicsService : IAcademicsService
         using var scope = _systemScope.Begin("Cross-module Student Results Trend lookup");
 
         var publishedSheets = await _db.MarkSheets
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(s => s.Entries)
             .Where(s => s.TenantId == tenantId && s.Status == MarkSheetStatus.Published)
             .ToListAsync(cancellationToken);
 
         var gradeScale = await _db.GradeScales
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(g => g.TenantId == tenantId && g.IsDefault, cancellationToken)
             ?? GradeScale.Create(tenantId, "CBSE", GradeScaleType.Letter, true);
@@ -76,6 +79,7 @@ public class AcademicsService : IAcademicsService
             if (entry == null) continue;
 
             var examSubject = await _db.ExamSubjects
+                .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Include(es => es.Exam)
                 .FirstOrDefaultAsync(es => es.Id == sheet.ExamSubjectId && es.TenantId == tenantId, cancellationToken);
@@ -108,12 +112,13 @@ public class AcademicsService : IAcademicsService
         using var scope = _systemScope.Begin("Cross-module Report Card Detail lookup");
 
         var card = await _db.ReportCards
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == reportCardId && r.TenantId == tenantId, cancellationToken);
 
         if (card == null) return null;
 
-        var exam = card.ExamId.HasValue ? await _db.Exams.AsNoTracking().FirstOrDefaultAsync(e => e.Id == card.ExamId.Value, cancellationToken) : null;
+        var exam = card.ExamId.HasValue ? await _db.Exams.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(e => e.Id == card.ExamId.Value, cancellationToken) : null;
 
         return new ReportCardDetailDto(
             card.Id,
@@ -148,6 +153,7 @@ public class AcademicsService : IAcademicsService
         using var scope = _systemScope.Begin("Cross-module Pending MarkSheets summary lookup");
 
         var sheets = await _db.MarkSheets
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(m => m.TenantId == tenantId)
             .ToListAsync(cancellationToken);
