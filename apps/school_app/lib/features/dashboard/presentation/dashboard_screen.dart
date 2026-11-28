@@ -26,7 +26,7 @@ class DashboardScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.warning.withOpacity(0.08),
               borderRadius: BorderRadius.circular(16),
-              border: BorderSide(color: AppColors.warning.withOpacity(0.4)),
+              border: Border.all(color: AppColors.warning.withOpacity(0.4)),
             ),
             child: Row(
               children: [

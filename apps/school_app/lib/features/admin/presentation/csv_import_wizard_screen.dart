@@ -367,7 +367,7 @@ class _CsvImportWizardScreenState extends State<CsvImportWizardScreen> {
           decoration: BoxDecoration(
             color: (hasBlockingErrors ? AppColors.warning : AppColors.success).withOpacity(0.08),
             borderRadius: BorderRadius.circular(16),
-            border: BorderSide(color: (hasBlockingErrors ? AppColors.warning : AppColors.success).withOpacity(0.4)),
+            border: Border.all(color: (hasBlockingErrors ? AppColors.warning : AppColors.success).withOpacity(0.4)),
           ),
           child: Row(
             children: [

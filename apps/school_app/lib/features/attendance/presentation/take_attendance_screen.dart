@@ -316,7 +316,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
             decoration: BoxDecoration(
               color: badgeColor.withOpacity(0.12),
               borderRadius: BorderRadius.circular(20),
-              border: BorderSide(color: badgeColor, width: 1.5),
+              border: Border.all(color: badgeColor, width: 1.5),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

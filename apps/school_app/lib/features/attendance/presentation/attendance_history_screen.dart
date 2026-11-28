@@ -227,7 +227,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                           decoration: BoxDecoration(
                             color: (_percentage >= 75.0 ? AppColors.success : AppColors.error).withOpacity(0.08),
                             borderRadius: BorderRadius.circular(12),
-                            border: BorderSide(
+                            border: Border.all(
                               color: (_percentage >= 75.0 ? AppColors.success : AppColors.error).withOpacity(0.3),
                             ),
                           ),
@@ -331,7 +331,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                           decoration: BoxDecoration(
                             color: color.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
-                            border: BorderSide(color: color.withOpacity(0.5)),
+                            border: Border.all(color: color.withOpacity(0.5)),
                           ),
                           child: Text(
                             item.status,

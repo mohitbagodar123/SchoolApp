@@ -84,7 +84,7 @@ class ReportCardViewScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: BorderSide(color: AppColors.border),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 children: [

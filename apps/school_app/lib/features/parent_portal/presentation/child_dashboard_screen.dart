@@ -167,7 +167,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
                     ? AppColors.success.withOpacity(0.08)
                     : AppColors.error.withOpacity(0.08),
                 borderRadius: BorderRadius.circular(16),
-                border: BorderSide(
+                border: Border.all(
                   color: activeChild.todayStatus == 'Present'
                       ? AppColors.success.withOpacity(0.3)
                       : AppColors.error.withOpacity(0.3),

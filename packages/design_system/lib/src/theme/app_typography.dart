@@ -9,6 +9,12 @@ class AppTypography {
     letterSpacing: -0.5,
   );
 
+  static const TextStyle headlineMedium = TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textPrimary,
+  );
+
   static const TextStyle titleLarge = TextStyle(
     fontSize: 20,
     fontWeight: FontWeight.w600,
@@ -17,6 +23,18 @@ class AppTypography {
 
   static const TextStyle titleMedium = TextStyle(
     fontSize: 16,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle titleSmall = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle labelLarge = TextStyle(
+    fontSize: 13,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
   );

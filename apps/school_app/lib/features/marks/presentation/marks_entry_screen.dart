@@ -134,7 +134,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
                   decoration: BoxDecoration(
                     color: AppColors.warning.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(12),
-                    border: BorderSide(color: AppColors.warning.withOpacity(0.5)),
+                    border: Border.all(color: AppColors.warning.withOpacity(0.5)),
                   ),
                   child: Text(
                     'Status: Draft',
