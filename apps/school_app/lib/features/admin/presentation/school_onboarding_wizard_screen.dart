@@ -21,7 +21,6 @@ class _SchoolOnboardingWizardScreenState extends State<SchoolOnboardingWizardScr
   final _emailCtrl = TextEditingController(text: 'principal@dpsbokaro.com');
   final _phoneCtrl = TextEditingController(text: '+91 6542 265 001');
   String _selectedBoard = 'CBSE';
-  final String _selectedTimeZone = 'Asia/Kolkata (IST +05:30)';
 
   // Step 2: Academic Year
   final _academicYearCtrl = TextEditingController(text: '2026-2027');

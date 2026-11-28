@@ -38,8 +38,6 @@ class TakeAttendanceScreen extends StatefulWidget {
 }
 
 class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
-  DateTime _selectedDate = DateTime.now();
-  int? _selectedPeriod; // null = Daily attendance
   bool _isSubmitting = false;
 
   // Mock initial roster with default all present
