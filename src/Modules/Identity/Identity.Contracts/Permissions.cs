@@ -70,8 +70,8 @@ public static class Permissions
         ["Teacher"] =
         [
             StudentsRead, StaffRead, AttendanceMark, AttendanceRead, AttendanceReport, LeaveRequest, LeaveDecide,
-            MarksEnter, MarksSubmit, MarksApprove, ReportCardsRead, HomeworkPublish, HomeworkRead,
-            MessagesSendSection, MessagesStats, InboxRead, DashboardRead, FeesRead
+            MarksEnter, MarksSubmit, ReportCardsRead, HomeworkPublish, HomeworkRead,
+            MessagesSendSection, MessagesStats, InboxRead, DashboardRead
         ],
         ["Parent"] =
         [

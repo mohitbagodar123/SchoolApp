@@ -86,6 +86,12 @@ public class GenerateReportCardsCommandHandler : ICommandHandler<GenerateReportC
                          subjectIds.Contains(ms.ExamSubjectId))
             .ToListAsync(cancellationToken);
 
+        if (markSheets.Count == 0 || markSheets.Any(ms => ms.Status is not (MarkSheetStatus.Approved or MarkSheetStatus.Published)))
+        {
+            return Result<List<ReportCardSummaryDto>>.Failure(
+                Error.Conflict("MARK_SHEETS_NOT_APPROVED", "All mark sheets for the section must be Approved or Published before generating report cards."));
+        }
+
         var gradeScale = await _db.GradeScales
             .FirstOrDefaultAsync(g => g.TenantId == tenantId.Value && g.IsDefault, cancellationToken)
             ?? GradeScale.Create(tenantId.Value, "CBSE", GradeScaleType.Letter, true);
@@ -236,12 +242,21 @@ public class MarkReportCardReadCommandHandler : ICommandHandler<MarkReportCardRe
     private readonly IAcademicsDbContext _db;
     private readonly ITenantContext _tenantContext;
     private readonly ICurrentUser _currentUser;
+    private readonly IUserDirectory? _userDirectory;
+    private readonly IGuardianLinks? _guardianLinks;
 
-    public MarkReportCardReadCommandHandler(IAcademicsDbContext db, ITenantContext tenantContext, ICurrentUser currentUser)
+    public MarkReportCardReadCommandHandler(
+        IAcademicsDbContext db,
+        ITenantContext tenantContext,
+        ICurrentUser currentUser,
+        IUserDirectory? userDirectory = null,
+        IGuardianLinks? guardianLinks = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _currentUser = currentUser;
+        _userDirectory = userDirectory;
+        _guardianLinks = guardianLinks;
     }
 
     public async Task<Result<bool>> HandleAsync(MarkReportCardReadCommand command, CancellationToken cancellationToken = default)
@@ -259,6 +274,24 @@ public class MarkReportCardReadCommandHandler : ICommandHandler<MarkReportCardRe
         if (card == null)
         {
             return Result<bool>.Failure(Error.NotFound("REPORT_CARD_NOT_FOUND", "Report card not found."));
+        }
+
+        if (_currentUser.IsAuthenticated &&
+            (string.Equals(_currentUser.Role, "Parent", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(_currentUser.Role, "Student", StringComparison.OrdinalIgnoreCase)) &&
+            _userDirectory is not null &&
+            _guardianLinks is not null)
+        {
+            var mobile = _currentUser.UserId.HasValue
+                ? await _userDirectory.GetUserMobileAsync(_currentUser.UserId.Value, cancellationToken)
+                : null;
+            var linked = !string.IsNullOrWhiteSpace(mobile)
+                ? await _guardianLinks.GetLinkedStudentsForGuardianMobileAsync(tenantId.Value, mobile, cancellationToken)
+                : [];
+            if (!linked.Any(s => s.StudentId == card.StudentId))
+            {
+                return Result<bool>.Failure(Error.Forbidden("ACCESS_DENIED", "You can only mark your own linked children's report cards as read."));
+            }
         }
 
         var userId = _currentUser.UserId ?? Guid.Empty;

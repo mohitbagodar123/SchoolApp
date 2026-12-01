@@ -51,7 +51,11 @@ public class VerifyOtpCommandHandler : ICommandHandler<VerifyOtpCommand, TokenRe
 
         var standardizedMobile = StandardizeMobile(command.Mobile);
         var now = DateTimeOffset.UtcNow;
-        var secretKey = _configuration["Otp:SecretKey"] ?? "vidyalaya_otp_secure_hmac_key_2026";
+        var secretKey = _configuration["Otp:SecretKey"];
+        if (string.IsNullOrWhiteSpace(secretKey))
+        {
+            throw new InvalidOperationException("Otp:SecretKey must be configured.");
+        }
 
         var challenge = await _dbContext.OtpChallenges
             .Where(x => x.Mobile == standardizedMobile && x.VerifiedAt == null)
@@ -61,7 +65,7 @@ public class VerifyOtpCommandHandler : ICommandHandler<VerifyOtpCommand, TokenRe
 
         if (challenge is null)
         {
-            return Result<TokenResponse>.Failure(Error.NotFound("OTP_NOT_FOUND", "No active OTP challenge found. Please request a new OTP."));
+            return Result<TokenResponse>.Failure(Error.Unauthorized("OTP_INVALID", "Invalid or expired OTP."));
         }
 
         if (challenge.IsExpired(now))
@@ -78,50 +82,43 @@ public class VerifyOtpCommandHandler : ICommandHandler<VerifyOtpCommand, TokenRe
         if (!isValid)
         {
             await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            var remaining = 5 - challenge.Attempts;
-            return Result<TokenResponse>.Failure(Error.Validation("OTP_INVALID", $"Invalid OTP. {remaining} attempts remaining."));
+            return Result<TokenResponse>.Failure(Error.Validation("OTP_INVALID", "Invalid or expired OTP."));
         }
 
-        // OTP is valid. Resolve User
+        // OTP is valid. Resolve pre-enrolled User & active Membership (fail closed)
         var user = await _dbContext.Users
             .FirstOrDefaultAsync(x => x.Mobile == standardizedMobile, cancellationToken)
             .ConfigureAwait(false);
 
         if (user is null)
         {
-            user = new User
-            {
-                Id = Guid.CreateVersion7(),
-                Mobile = standardizedMobile,
-                PermissionVersion = 1,
-                CreatedAt = now,
-                UpdatedAt = now
-            };
-            _dbContext.Users.Add(user);
+            return Result<TokenResponse>.Failure(Error.Unauthorized("UNAUTHORIZED", "Account is not enrolled in any active school."));
         }
 
-        // Resolve default or first active Membership
+        if (user.IsLockedOut(now))
+        {
+            return Result<TokenResponse>.Failure(Error.Conflict("ACCOUNT_LOCKED", "Account is temporarily locked. Please try again later."));
+        }
+
         var membership = await _dbContext.Memberships
             .Where(x => x.UserId == user.Id && x.Status == MembershipStatus.Active)
             .OrderBy(x => x.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        // If no membership exists yet, create default Parent role scoped to a temporary tenant or placeholder
-        if (membership is null)
+        if (membership is null && !user.IsSuperAdmin)
         {
-            membership = new Membership
-            {
-                Id = Guid.CreateVersion7(),
-                UserId = user.Id,
-                TenantId = Guid.Parse("01918342-1234-7000-8000-000000000001"), // Default pilot school
-                Role = MembershipRoles.Parent,
-                Status = MembershipStatus.Active,
-                CreatedAt = now,
-                UpdatedAt = now
-            };
-            _dbContext.Memberships.Add(membership);
+            return Result<TokenResponse>.Failure(Error.Forbidden("NO_ACTIVE_MEMBERSHIP", "No active school membership assigned to this account."));
         }
+
+        membership ??= new Membership
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = user.Id,
+            TenantId = Guid.Empty,
+            Role = MembershipRoles.SuperAdmin,
+            Status = MembershipStatus.Active
+        };
 
         // Create Device Session with hashed refresh token
         var opaqueRefreshToken = _tokenService.GenerateOpaqueRefreshToken();

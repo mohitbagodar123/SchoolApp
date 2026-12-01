@@ -35,6 +35,13 @@ public class SendNotificationCommandValidator : AbstractValidator<SendNotificati
         RuleFor(x => x.Type).NotEmpty();
         RuleFor(x => x.Priority).NotEmpty();
         RuleFor(x => x.AudienceType).NotEmpty();
+        RuleForEach(x => x.Attachments)
+            .Must(url => !string.IsNullOrWhiteSpace(url) &&
+                         (url.StartsWith("/api/v1/", StringComparison.OrdinalIgnoreCase) ||
+                          (Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+                           (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))))
+            .When(x => x.Attachments is not null)
+            .WithMessage("Attachments must be valid HTTP(S) URLs or internal API paths.");
     }
 }
 
@@ -45,19 +52,22 @@ public class SendNotificationCommandHandler : ICommandHandler<SendNotificationCo
     private readonly ICurrentUser _currentUser;
     private readonly IAudienceResolver _audienceResolver;
     private readonly ILogger<SendNotificationCommandHandler> _logger;
+    private readonly IPermissionChecker? _permissionChecker;
 
     public SendNotificationCommandHandler(
         IMessagingDbContext db,
         ITenantContext tenantContext,
         ICurrentUser currentUser,
         IAudienceResolver audienceResolver,
-        ILogger<SendNotificationCommandHandler> logger)
+        ILogger<SendNotificationCommandHandler> logger,
+        IPermissionChecker? permissionChecker = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _currentUser = currentUser;
         _audienceResolver = audienceResolver;
         _logger = logger;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<NotificationDto>> HandleAsync(SendNotificationCommand command, CancellationToken cancellationToken = default)
@@ -83,6 +93,13 @@ public class SendNotificationCommandHandler : ICommandHandler<SendNotificationCo
         if (!Enum.TryParse<AudienceType>(command.AudienceType, true, out var audienceType))
         {
             audienceType = AudienceType.Individual;
+        }
+
+        if (audienceType is AudienceType.School or AudienceType.ClassRoom or AudienceType.Role &&
+            _permissionChecker is not null &&
+            !_permissionChecker.HasPermission(Permissions.MessagesSendSchool))
+        {
+            return Result<NotificationDto>.Failure(Error.Forbidden("INSUFFICIENT_PERMISSION", "Sending school, class, or role-wide broadcasts requires messages.send.school permission."));
         }
 
         var senderUserId = _currentUser.UserId ?? Guid.Empty;
@@ -174,11 +191,13 @@ public class AcknowledgeDeliveryCommandHandler : ICommandHandler<AcknowledgeDeli
 {
     private readonly IMessagingDbContext _db;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUser? _currentUser;
 
-    public AcknowledgeDeliveryCommandHandler(IMessagingDbContext db, ITenantContext tenantContext)
+    public AcknowledgeDeliveryCommandHandler(IMessagingDbContext db, ITenantContext tenantContext, ICurrentUser? currentUser = null)
     {
         _db = db;
         _tenantContext = tenantContext;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<bool>> HandleAsync(AcknowledgeDeliveryCommand command, CancellationToken cancellationToken = default)
@@ -198,6 +217,13 @@ public class AcknowledgeDeliveryCommandHandler : ICommandHandler<AcknowledgeDeli
             return Result<bool>.Failure(Error.NotFound("DELIVERY_NOT_FOUND", "Delivery record not found."));
         }
 
+        if (_currentUser is { IsAuthenticated: true } &&
+            !string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) &&
+            delivery.RecipientId != _currentUser.UserId)
+        {
+            return Result<bool>.Failure(Error.Forbidden("ACCESS_DENIED", "Cannot acknowledge another recipient's delivery."));
+        }
+
         delivery.MarkDelivered(command.Timestamp ?? DateTimeOffset.UtcNow);
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -211,11 +237,13 @@ public class ReadNotificationCommandHandler : ICommandHandler<ReadNotificationCo
 {
     private readonly IMessagingDbContext _db;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUser? _currentUser;
 
-    public ReadNotificationCommandHandler(IMessagingDbContext db, ITenantContext tenantContext)
+    public ReadNotificationCommandHandler(IMessagingDbContext db, ITenantContext tenantContext, ICurrentUser? currentUser = null)
     {
         _db = db;
         _tenantContext = tenantContext;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<bool>> HandleAsync(ReadNotificationCommand command, CancellationToken cancellationToken = default)
@@ -235,6 +263,13 @@ public class ReadNotificationCommandHandler : ICommandHandler<ReadNotificationCo
             return Result<bool>.Failure(Error.NotFound("DELIVERY_NOT_FOUND", "Delivery record not found."));
         }
 
+        if (_currentUser is { IsAuthenticated: true } &&
+            !string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) &&
+            delivery.RecipientId != _currentUser.UserId)
+        {
+            return Result<bool>.Failure(Error.Forbidden("ACCESS_DENIED", "Cannot mark another recipient's notification as read."));
+        }
+
         delivery.MarkRead(command.Timestamp ?? DateTimeOffset.UtcNow);
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -248,11 +283,13 @@ public class SubmitDeliveryActionCommandHandler : ICommandHandler<SubmitDelivery
 {
     private readonly IMessagingDbContext _db;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUser? _currentUser;
 
-    public SubmitDeliveryActionCommandHandler(IMessagingDbContext db, ITenantContext tenantContext)
+    public SubmitDeliveryActionCommandHandler(IMessagingDbContext db, ITenantContext tenantContext, ICurrentUser? currentUser = null)
     {
         _db = db;
         _tenantContext = tenantContext;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<bool>> HandleAsync(SubmitDeliveryActionCommand command, CancellationToken cancellationToken = default)
@@ -270,6 +307,13 @@ public class SubmitDeliveryActionCommandHandler : ICommandHandler<SubmitDelivery
         if (delivery == null)
         {
             return Result<bool>.Failure(Error.NotFound("DELIVERY_NOT_FOUND", "Delivery record not found."));
+        }
+
+        if (_currentUser is { IsAuthenticated: true } &&
+            !string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) &&
+            delivery.RecipientId != _currentUser.UserId)
+        {
+            return Result<bool>.Failure(Error.Forbidden("ACCESS_DENIED", "Cannot submit action response for another recipient."));
         }
 
         delivery.RecordAction(command.Response, DateTimeOffset.UtcNow);

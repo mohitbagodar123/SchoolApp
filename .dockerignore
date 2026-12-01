@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.idea/
+**/.git/
+**/.dart_tool/
+**/build/
+*.Development.json
+.env
+.env.*
+.demo-logs/
+apps/
+packages/
+tests/
+docs/

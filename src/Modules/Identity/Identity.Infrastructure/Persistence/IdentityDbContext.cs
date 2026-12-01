@@ -41,6 +41,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
             b.Property(x => x.Email).HasMaxLength(256);
             b.HasIndex(x => x.Email).IsUnique().HasFilter("\"Email\" IS NOT NULL");
             b.Property(x => x.PasswordHash).HasMaxLength(512);
+            b.Property(x => x.RowVersion).IsRowVersion();
         });
 
         // Membership Configuration
@@ -77,6 +78,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
             b.Property(x => x.OtpHash).HasMaxLength(128).IsRequired();
             b.Property(x => x.Salt).HasMaxLength(64).IsRequired();
             b.Property(x => x.IpAddress).HasMaxLength(64);
+            b.Property(x => x.RowVersion).IsRowVersion();
             b.HasIndex(x => new { x.Mobile, x.ExpiresAt });
         });
 

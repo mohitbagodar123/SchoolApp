@@ -1,3 +1,4 @@
+import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,7 +55,7 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.toString().replaceAll('Exception:', '').trim();
+        _error = ApiErrorMapper.toUserMessage(e, fallback: 'Unable to load exams.');
       });
     }
   }
@@ -188,7 +189,7 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to create exam: $e'), backgroundColor: AppColors.error),
+        SnackBar(content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to create exam.')), backgroundColor: AppColors.error),
       );
     }
   }
@@ -354,7 +355,7 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to map exam subject: $e'), backgroundColor: AppColors.error),
+        SnackBar(content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to map exam subject.')), backgroundColor: AppColors.error),
       );
     }
   }

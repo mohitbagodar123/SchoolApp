@@ -38,6 +38,8 @@ public class GetInboxQueryHandler : IQueryHandler<GetInboxQuery, List<InboxItemD
             return Result<List<InboxItemDto>>.Success([]);
         }
 
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
         var ninetyDaysAgo = DateTimeOffset.UtcNow.AddDays(-90);
 
         var items = await _db.Deliveries
@@ -47,8 +49,8 @@ public class GetInboxQueryHandler : IQueryHandler<GetInboxQuery, List<InboxItemD
                         d.RecipientId == userId.Value &&
                         d.CreatedAt >= ninetyDaysAgo)
             .OrderByDescending(d => d.CreatedAt)
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(d => new InboxItemDto(
                 d.Id,
                 d.NotificationId,

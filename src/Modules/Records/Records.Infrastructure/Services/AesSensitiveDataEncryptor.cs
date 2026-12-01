@@ -16,7 +16,8 @@ public class AesSensitiveDataEncryptor : ISensitiveDataEncryptor
     }
 
     public AesSensitiveDataEncryptor(IConfiguration configuration)
-        : this(configuration?["Security:EncryptionKey"] ?? "vidyalaya_aes_256_encryption_key_sample_2026_at_least_32")
+        : this(configuration?["Security:EncryptionKey"]
+               ?? throw new InvalidOperationException("Security:EncryptionKey must be configured."))
     {
     }
 

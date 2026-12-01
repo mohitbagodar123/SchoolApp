@@ -38,6 +38,7 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
     private readonly ISchoolSettingsService _settingsService;
     private readonly IOutboxWriter _outboxWriter;
     private readonly ILogger<SyncPushCommandHandler> _logger;
+    private readonly ITenantService? _tenantService;
 
     public SyncPushCommandHandler(
         IAttendanceDbContext db,
@@ -45,7 +46,8 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
         ICurrentUser currentUser,
         ISchoolSettingsService settingsService,
         IOutboxWriter outboxWriter,
-        ILogger<SyncPushCommandHandler> logger)
+        ILogger<SyncPushCommandHandler> logger,
+        ITenantService? tenantService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
@@ -53,6 +55,7 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
         _settingsService = settingsService;
         _outboxWriter = outboxWriter;
         _logger = logger;
+        _tenantService = tenantService;
     }
 
     public async Task<Result<SyncPushResponseDto>> HandleAsync(SyncPushCommand command, CancellationToken cancellationToken = default)
@@ -72,12 +75,13 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
         var isAdmin = string.Equals(userRole, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) ||
                       string.Equals(userRole, "SuperAdmin", StringComparison.OrdinalIgnoreCase);
 
-        // Pre-fetch school settings for cut-off checks
+        // Pre-fetch school settings for cut-off checks in school local timezone
         var settings = await _settingsService.GetSettingsAsync(tenantId.Value, cancellationToken);
         var cutOffPassed = false;
         if (!isAdmin && settings != null && settings.CutOffTime > TimeSpan.Zero)
         {
-            cutOffPassed = serverTime.TimeOfDay > settings.CutOffTime;
+            var localTime = await AttendanceCutOffHelper.GetLocalTimeOfDayAsync(_tenantService, tenantId.Value, serverTime, cancellationToken);
+            cutOffPassed = localTime > settings.CutOffTime;
         }
 
         foreach (var op in command.Operations)
@@ -128,7 +132,7 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
                     op.Action,
                     SyncOpStatus.Rejected,
                     op.ClientTimestamp,
-                    ex.Message);
+                    "Operation processing error");
                 await _db.ProcessedSyncOps.AddAsync(processed, cancellationToken);
 
                 results.Add(new SyncPushItemResultDto(
@@ -136,7 +140,7 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
                     "rejected",
                     null,
                     "PROCESSING_ERROR",
-                    ex.Message,
+                    "Failed to process sync operation payload.",
                     null));
             }
         }
@@ -219,7 +223,9 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
             return new SyncPushItemResultDto(op.OpId, "rejected", null, "ATTENDANCE_CUTOFF_PASSED", cutOffMsg, null);
         }
 
-        var entryId = op.Payload.TryGetProperty("entryId", out var eIdProp) ? eIdProp.GetGuid() : Guid.Empty;
+        var entryId = op.Payload.TryGetProperty("entryId", out var eIdProp) && eIdProp.TryGetGuid(out var parsedEntryId)
+            ? parsedEntryId
+            : Guid.Empty;
         var statusStr = op.Payload.TryGetProperty("status", out var sProp) ? sProp.GetString() : "Present";
         var remarks = op.Payload.TryGetProperty("remarks", out var rProp) ? rProp.GetString() : null;
         var reason = op.Payload.TryGetProperty("reason", out var reaProp) ? reaProp.GetString() : null;
@@ -245,6 +251,13 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
             var rej = ProcessedSyncOp.Create(tenantId, op.OpId, op.EntityType, op.Action, SyncOpStatus.Rejected, op.ClientTimestamp, "Entry not found");
             await _db.ProcessedSyncOps.AddAsync(rej, cancellationToken);
             return new SyncPushItemResultDto(op.OpId, "rejected", null, "ENTRY_NOT_FOUND", "Attendance entry not found.", null);
+        }
+
+        if (entry.Session.Status == AttendanceSessionStatus.Locked)
+        {
+            var rej = ProcessedSyncOp.Create(tenantId, op.OpId, op.EntityType, op.Action, SyncOpStatus.Rejected, op.ClientTimestamp, "Session locked");
+            await _db.ProcessedSyncOps.AddAsync(rej, cancellationToken);
+            return new SyncPushItemResultDto(op.OpId, "rejected", null, "ATTENDANCE_SESSION_LOCKED", "Session is locked and cannot be edited.", null);
         }
 
         // Conflict check per ATT-007
@@ -356,7 +369,9 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
             return new SyncPushItemResultDto(op.OpId, "rejected", null, "ATTENDANCE_CUTOFF_PASSED", cutOffMsg, null);
         }
 
-        var sessionId = op.Payload.TryGetProperty("sessionId", out var sIdProp) ? sIdProp.GetGuid() : Guid.Empty;
+        var sessionId = op.Payload.TryGetProperty("sessionId", out var sIdProp) && sIdProp.TryGetGuid(out var parsedSessionId)
+            ? parsedSessionId
+            : Guid.Empty;
         var session = await _db.Sessions
             .Include(s => s.Entries)
             .FirstOrDefaultAsync(s => s.Id == sessionId && s.TenantId == tenantId, cancellationToken);
@@ -368,6 +383,23 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
             return new SyncPushItemResultDto(op.OpId, "rejected", null, "SESSION_NOT_FOUND", "Session not found.", null);
         }
 
+        if (session.Status == AttendanceSessionStatus.Locked)
+        {
+            var rej = ProcessedSyncOp.Create(tenantId, op.OpId, op.EntityType, op.Action, SyncOpStatus.Rejected, op.ClientTimestamp, "Session locked");
+            await _db.ProcessedSyncOps.AddAsync(rej, cancellationToken);
+            return new SyncPushItemResultDto(op.OpId, "rejected", null, "ATTENDANCE_SESSION_LOCKED", "Session is locked and cannot be edited.", null);
+        }
+
+        var approvedLeaveStudentIds = await _db.LeaveRequests
+            .Where(l =>
+                l.TenantId == tenantId &&
+                l.SectionId == session.SectionId &&
+                l.Status == LeaveStatus.Approved &&
+                l.StartDate <= session.Date &&
+                l.EndDate >= session.Date)
+            .Select(l => l.StudentId)
+            .ToHashSetAsync(cancellationToken);
+
         var existingEntries = session.Entries.ToDictionary(e => e.StudentId);
         var nextSeq = await _db.NextSyncSeqAsync(cancellationToken);
         int presentCount = 0, absentCount = 0, lateCount = 0, halfDayCount = 0;
@@ -376,13 +408,22 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
         {
             foreach (var item in entriesProp.EnumerateArray())
             {
-                var studentId = item.TryGetProperty("studentId", out var stuProp) ? stuProp.GetGuid() : Guid.Empty;
+                var studentId = item.TryGetProperty("studentId", out var stuProp) && stuProp.TryGetGuid(out var parsedStudentId)
+                    ? parsedStudentId
+                    : Guid.Empty;
+                if (studentId == Guid.Empty) continue;
                 var statusStr = item.TryGetProperty("status", out var stProp) ? stProp.GetString() : "Present";
                 var remarks = item.TryGetProperty("remarks", out var remProp) ? remProp.GetString() : null;
 
                 if (!Enum.TryParse<AttendanceStatus>(statusStr, true, out var newStatus))
                 {
                     newStatus = AttendanceStatus.Present;
+                }
+
+                if (newStatus == AttendanceStatus.Absent && approvedLeaveStudentIds.Contains(studentId))
+                {
+                    newStatus = AttendanceStatus.Excused;
+                    remarks ??= "Approved Leave";
                 }
 
                 switch (newStatus)

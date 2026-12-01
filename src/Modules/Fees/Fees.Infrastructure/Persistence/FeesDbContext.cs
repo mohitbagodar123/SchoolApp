@@ -65,6 +65,7 @@ public class FeesDbContext : DbContext, IFeesDbContext
             b.Property(i => i.NetAmount).HasPrecision(10, 2);
             b.Property(i => i.PaidAmount).HasPrecision(10, 2);
             b.Property(i => i.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(i => i.RowVersion).IsRowVersion();
             b.OwnsMany(i => i.LineItems, nb =>
             {
                 nb.ToTable("fee_invoice_line_items");
@@ -87,8 +88,12 @@ public class FeesDbContext : DbContext, IFeesDbContext
             b.ToTable("fee_payments");
             b.HasKey(p => p.Id);
             b.HasIndex(p => new { p.TenantId, p.MerchantTransactionRef }).IsUnique();
+            b.HasIndex(p => new { p.TenantId, p.ProviderTransactionId })
+                .IsUnique()
+                .HasFilter("\"ProviderTransactionId\" IS NOT NULL");
             b.HasIndex(p => new { p.TenantId, p.StudentId, p.Status });
             b.Property(p => p.Amount).HasPrecision(10, 2);
+            b.Property(p => p.RowVersion).IsRowVersion();
             b.Property(p => p.Method).HasConversion<string>().HasMaxLength(30).IsRequired();
             b.Property(p => p.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
             b.Property(p => p.MerchantTransactionRef).HasMaxLength(64).IsRequired();

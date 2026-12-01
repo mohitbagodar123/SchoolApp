@@ -30,6 +30,11 @@ public class AuditWriter : IAuditWriter
 
     public async Task<List<AuditLogDto>> QueryLogsAsync(Guid tenantId, AuditLogFilterDto filter, CancellationToken cancellationToken = default)
     {
+        if (_tenantContext.TenantId != tenantId)
+        {
+            return [];
+        }
+
         var result = await _queryHandler.HandleAsync(new GetAuditLogsQuery(filter), cancellationToken);
         return result.IsSuccess ? result.Value : [];
     }

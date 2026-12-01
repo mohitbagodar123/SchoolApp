@@ -45,7 +45,7 @@ public static class DashboardEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("GetTeacherAssignments");
+        }).RequireAuthorization("perm:staff.read").WithName("GetTeacherAssignments");
 
         assignmentGroup.MapPost("/", async (
             AssignTeacherRequestDto request,
@@ -63,7 +63,7 @@ public static class DashboardEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/v1/dashboard/teacher-assignments/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("CreateTeacherAssignment");
+        }).RequireAuthorization("perm:staff.manage").WithName("CreateTeacherAssignment");
 
         assignmentGroup.MapDelete("/{id:guid}", async (
             Guid id,
@@ -74,7 +74,7 @@ public static class DashboardEndpoints
             return result.IsSuccess
                 ? Results.NoContent()
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("RemoveTeacherAssignment");
+        }).RequireAuthorization("perm:staff.manage").WithName("RemoveTeacherAssignment");
 
         // 3. Substitute Grants (ADM-003)
         var substituteGroup = endpoints.MapGroup("/api/v1/dashboard/substitutes")
@@ -91,7 +91,7 @@ public static class DashboardEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("GetSubstituteGrants");
+        }).RequireAuthorization("perm:staff.read").WithName("GetSubstituteGrants");
 
         substituteGroup.MapPost("/", async (
             CreateSubstituteGrantRequestDto request,
@@ -109,7 +109,7 @@ public static class DashboardEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/v1/dashboard/substitutes/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("CreateSubstituteGrant");
+        }).RequireAuthorization("perm:staff.manage").WithName("CreateSubstituteGrant");
 
         substituteGroup.MapDelete("/{id:guid}", async (
             Guid id,
@@ -120,7 +120,7 @@ public static class DashboardEndpoints
             return result.IsSuccess
                 ? Results.NoContent()
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("RevokeSubstituteGrant");
+        }).RequireAuthorization("perm:staff.manage").WithName("RevokeSubstituteGrant");
 
         // 4. Platform Console (PLT-001, PLT-002, PLT-003)
         var platformGroup = endpoints.MapGroup("/api/v1/platform")

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using School.Fees.Application.Commands;
 using School.Fees.Application.Queries;
 using School.Fees.Contracts.DTOs;
@@ -66,7 +67,7 @@ public static class FeesEndpoints
         {
             var result = await dispatcher.QueryAsync(new GetClassFeeSummariesQuery(termName), ct);
             return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
-        }).RequireAuthorization("perm:fees.read").WithName("GetClassFeeSummaries");
+        }).RequireAuthorization("perm:fees.manage").WithName("GetClassFeeSummaries");
 
         // FEE-002: Initiate UPI Intent or Record Counter Payment
         fees.MapPost("/invoices/{id:guid}/pay-intent", async (Guid id, InitiateUpiRequest? req, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -97,20 +98,32 @@ public static class FeesEndpoints
             return result.IsSuccess ? Results.Ok(new { remindersQueued = result.Value }) : MapError(result.Error);
         }).RequireAuthorization("perm:fees.manage").WithName("DispatchFeeReminders");
 
-        // FEE-003: Payment Gateway Webhook (anonymous, HMAC-SHA256 verified)
+        // FEE-003: Payment Gateway Webhook (anonymous, HMAC-SHA256 verified before touching TenantContext or DB)
         endpoints.MapPost("/api/v1/fees/webhooks/payment", async (
             FeeWebhookRequest req,
             HttpRequest httpReq,
+            IConfiguration configuration,
             TenantContext tenantContext,
             ICommandDispatcher dispatcher,
             CancellationToken ct) =>
         {
+            var secret = configuration["Fees:WebhookSecret"];
+            if (string.IsNullOrWhiteSpace(secret))
+            {
+                return Results.Problem("Webhook verification secret is not configured.", statusCode: StatusCodes.Status500InternalServerError);
+            }
+
+            var signature = httpReq.Headers["X-Fee-Signature"].FirstOrDefault() ?? req.Signature ?? string.Empty;
+            if (!FeeWebhookCrypto.VerifySignature(secret, req.MerchantTransactionRef, req.Status, req.ProviderTransactionId, req.Amount, signature))
+            {
+                return Results.Problem("Payment webhook signature verification failed.", statusCode: StatusCodes.Status401Unauthorized);
+            }
+
             if (req.TenantId != Guid.Empty && !tenantContext.HasTenant)
             {
                 tenantContext.SetTenantId(req.TenantId);
             }
 
-            var signature = httpReq.Headers["X-Fee-Signature"].FirstOrDefault() ?? req.Signature ?? string.Empty;
             var result = await dispatcher.SendAsync(
                 new ProcessFeeWebhookCommand(req.MerchantTransactionRef, req.ProviderTransactionId, req.Status, req.Amount, signature),
                 ct);

@@ -1,4 +1,5 @@
 import 'package:design_system/design_system.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,7 +8,7 @@ class UpiPaymentDialog extends StatelessWidget {
   final String upiUri;
   final String merchantRef;
   final double amount;
-  final VoidCallback onSimulateSuccess;
+  final VoidCallback? onSimulateSuccess;
 
   const UpiPaymentDialog({
     super.key,
@@ -15,7 +16,7 @@ class UpiPaymentDialog extends StatelessWidget {
     required this.upiUri,
     required this.merchantRef,
     required this.amount,
-    required this.onSimulateSuccess,
+    this.onSimulateSuccess,
   });
 
   static void show({
@@ -24,7 +25,7 @@ class UpiPaymentDialog extends StatelessWidget {
     required String upiUri,
     required String merchantRef,
     required double amount,
-    required VoidCallback onSimulateSuccess,
+    VoidCallback? onSimulateSuccess,
   }) {
     showDialog(
       context: context,
@@ -100,14 +101,15 @@ class UpiPaymentDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
-        FilledButton.icon(
-          icon: const Icon(Icons.check_circle_outline, size: 16),
-          label: const Text('Simulate Webhook Success'),
-          onPressed: () {
-            Navigator.pop(context);
-            onSimulateSuccess();
-          },
-        ),
+        if (kDebugMode && onSimulateSuccess != null)
+          FilledButton.icon(
+            icon: const Icon(Icons.check_circle_outline, size: 16),
+            label: const Text('Simulate Webhook Success'),
+            onPressed: () {
+              Navigator.pop(context);
+              onSimulateSuccess!();
+            },
+          ),
       ],
     );
   }

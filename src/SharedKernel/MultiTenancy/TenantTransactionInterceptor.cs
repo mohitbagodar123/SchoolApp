@@ -133,14 +133,14 @@ public class TenantTransactionInterceptor : DbTransactionInterceptor, IDbCommand
     private void ApplyTenantContext(DbTransaction? transaction)
     {
         var tenantId = ResolveRequiredTransactionTenantId();
-        if (tenantId is null)
-        {
-            return;
-        }
-
         if (transaction is null)
         {
             throw new InvalidOperationException("Active DbTransaction instance was null.");
+        }
+
+        if (tenantId is null && transaction.Connection is not NpgsqlConnection)
+        {
+            return;
         }
 
         var connection = transaction.Connection
@@ -152,14 +152,14 @@ public class TenantTransactionInterceptor : DbTransactionInterceptor, IDbCommand
     private async Task ApplyTenantContextAsync(DbTransaction? transaction, CancellationToken cancellationToken)
     {
         var tenantId = ResolveRequiredTransactionTenantId();
-        if (tenantId is null)
-        {
-            return;
-        }
-
         if (transaction is null)
         {
             throw new InvalidOperationException("Active DbTransaction instance was null.");
+        }
+
+        if (tenantId is null && transaction.Connection is not NpgsqlConnection)
+        {
+            return;
         }
 
         var connection = transaction.Connection

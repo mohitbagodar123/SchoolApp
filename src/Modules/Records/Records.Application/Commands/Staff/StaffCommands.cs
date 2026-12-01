@@ -88,7 +88,7 @@ public class CreateStaffCommandHandler : ICommandHandler<CreateStaffCommand, Sta
         _db.Staff.Add(staff);
         await _db.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Staff {EmployeeCode} ({FullName}) created in tenant {TenantId}", staff.EmployeeCode, staff.FullName, tenantId.Value);
+        _logger.LogInformation("Staff {StaffId} created in tenant {TenantId}", staff.Id, tenantId.Value);
 
         return Result<StaffDto>.Success(new StaffDto(
             staff.Id,

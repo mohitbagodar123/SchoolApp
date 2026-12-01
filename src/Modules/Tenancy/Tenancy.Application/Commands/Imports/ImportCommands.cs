@@ -110,6 +110,7 @@ public class UploadImportFileCommandHandler : ICommandHandler<UploadImportFileCo
             if (errorRows == 0 && _recordsImportService is not null && !string.IsNullOrWhiteSpace(importJob.ParsedRowsJson))
             {
                 await ImportApplyHelper.ApplyAsync(_db, _recordsImportService, currentTenantId, importJob, cancellationToken);
+                importJob.ParsedRowsJson = null; // Scrub bulk PII once committed
             }
         }
 
@@ -201,6 +202,7 @@ public class CommitImportCommandHandler : ICommandHandler<CommitImportCommand, b
         if (_recordsImportService is not null && !string.IsNullOrWhiteSpace(job.ParsedRowsJson))
         {
             await ImportApplyHelper.ApplyAsync(_db, _recordsImportService, currentTenantId, job, cancellationToken);
+            job.ParsedRowsJson = null; // Scrub bulk PII once committed
         }
 
         job.Status = "Completed";
@@ -254,23 +256,23 @@ internal static class ImportApplyHelper
             var studentDtos = new List<StudentImportRowDto>(rows.Count);
             foreach (var row in rows)
             {
-                var className = Clean(Get(row, "Class"));
-                var sectionName = Clean(Get(row, "Section"));
+                var className = CleanText(Get(row, "Class"));
+                var sectionName = CleanText(Get(row, "Section"));
                 var (classRoomId, sectionId) = await EnsureClassAndSectionAsync(db, classes, tenantId, className, sectionName, cancellationToken);
 
                 studentDtos.Add(new StudentImportRowDto(
-                    AdmissionNumber: Clean(Get(row, "AdmissionNumber")),
-                    FirstName: Clean(Get(row, "FirstName")),
-                    LastName: Clean(Get(row, "LastName")),
-                    DateOfBirth: ParseDate(Clean(Get(row, "DateOfBirth"))),
-                    Gender: Clean(Get(row, "Gender")),
+                    AdmissionNumber: CleanText(Get(row, "AdmissionNumber")),
+                    FirstName: CleanText(Get(row, "FirstName")),
+                    LastName: CleanText(Get(row, "LastName")),
+                    DateOfBirth: ParseDate(CleanStructured(Get(row, "DateOfBirth"))),
+                    Gender: CleanStructured(Get(row, "Gender")),
                     ClassRoomId: classRoomId,
                     SectionId: sectionId,
-                    RollNumber: NullIfEmpty(Clean(Get(row, "RollNumber"))),
-                    Address: NullIfEmpty(Clean(Get(row, "Address"))),
-                    GuardianMobile: NullIfEmpty(Clean(Get(row, "GuardianMobile"))),
-                    GuardianName: NullIfEmpty(Clean(Get(row, "GuardianName"))),
-                    GuardianRelationship: NullIfEmpty(Clean(Get(row, "GuardianRelationship")))));
+                    RollNumber: NullIfEmpty(CleanStructured(Get(row, "RollNumber"))),
+                    Address: NullIfEmpty(CleanText(Get(row, "Address"))),
+                    GuardianMobile: NullIfEmpty(CleanStructured(Get(row, "GuardianMobile"))),
+                    GuardianName: NullIfEmpty(CleanText(Get(row, "GuardianName"))),
+                    GuardianRelationship: NullIfEmpty(CleanText(Get(row, "GuardianRelationship")))));
             }
 
             await recordsImportService.ImportStudentsAsync(tenantId, studentDtos, cancellationToken);
@@ -278,24 +280,24 @@ internal static class ImportApplyHelper
         else if (string.Equals(job.Type, "Staff", StringComparison.OrdinalIgnoreCase))
         {
             var staffDtos = rows.Select(row => new StaffImportRowDto(
-                EmployeeCode: Clean(Get(row, "EmployeeCode")),
-                FirstName: Clean(Get(row, "FirstName")),
-                LastName: Clean(Get(row, "LastName")),
-                Email: Clean(Get(row, "Email")),
-                Mobile: Clean(Get(row, "Mobile")),
-                Role: Clean(Get(row, "Role")),
-                Designation: NullIfEmpty(Clean(Get(row, "Designation"))))).ToList();
+                EmployeeCode: CleanText(Get(row, "EmployeeCode")),
+                FirstName: CleanText(Get(row, "FirstName")),
+                LastName: CleanText(Get(row, "LastName")),
+                Email: CleanStructured(Get(row, "Email")),
+                Mobile: CleanStructured(Get(row, "Mobile")),
+                Role: CleanStructured(Get(row, "Role")),
+                Designation: NullIfEmpty(CleanText(Get(row, "Designation"))))).ToList();
 
             await recordsImportService.ImportStaffAsync(tenantId, staffDtos, cancellationToken);
         }
         else if (string.Equals(job.Type, "Guardians", StringComparison.OrdinalIgnoreCase))
         {
             var guardianDtos = rows.Select(row => new GuardianImportRowDto(
-                Mobile: Clean(Get(row, "Mobile")),
-                FirstName: Clean(Get(row, "FirstName")),
-                LastName: Clean(Get(row, "LastName")),
-                Email: NullIfEmpty(Clean(Get(row, "Email"))),
-                Address: NullIfEmpty(Clean(Get(row, "Address"))))).ToList();
+                Mobile: CleanStructured(Get(row, "Mobile")),
+                FirstName: CleanText(Get(row, "FirstName")),
+                LastName: CleanText(Get(row, "LastName")),
+                Email: NullIfEmpty(CleanStructured(Get(row, "Email"))),
+                Address: NullIfEmpty(CleanText(Get(row, "Address"))))).ToList();
 
             await recordsImportService.ImportGuardiansAsync(tenantId, guardianDtos, cancellationToken);
         }
@@ -344,7 +346,11 @@ internal static class ImportApplyHelper
     private static string Get(Dictionary<string, string> row, string key) =>
         row.TryGetValue(key, out var val) ? val : string.Empty;
 
-    private static string Clean(string val) =>
+    // Preserve formula neutralization prefix on free-text fields so downstream CSV exports stay safe
+    private static string CleanText(string val) =>
+        CsvSanitizer.Neutralize(val).Trim();
+
+    private static string CleanStructured(string val) =>
         CsvSanitizer.StripLeadingApostrophe(val).Trim();
 
     private static string? NullIfEmpty(string val) =>

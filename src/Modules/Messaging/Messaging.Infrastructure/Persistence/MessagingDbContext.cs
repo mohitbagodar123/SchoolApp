@@ -40,7 +40,7 @@ public class MessagingDbContext : DbContext, IMessagingDbContext
 
             b.HasIndex(n => new { n.TenantId, n.Status, n.CreatedAt });
 
-            b.HasQueryFilter(n => !_tenantContext.TenantId.HasValue || n.TenantId == _tenantContext.TenantId);
+            b.HasQueryFilter(n => n.TenantId == _tenantContext.TenantId);
         });
 
         // Delivery
@@ -67,7 +67,7 @@ public class MessagingDbContext : DbContext, IMessagingDbContext
             b.HasIndex(d => new { d.TenantId, d.Status, d.NextAttemptAt });
             b.HasIndex(d => new { d.TenantId, d.RecipientId, d.CreatedAt });
 
-            b.HasQueryFilter(d => !_tenantContext.TenantId.HasValue || d.TenantId == _tenantContext.TenantId);
+            b.HasQueryFilter(d => d.TenantId == _tenantContext.TenantId);
         });
 
         // SmsLedger
@@ -79,7 +79,7 @@ public class MessagingDbContext : DbContext, IMessagingDbContext
 
             b.HasIndex(l => new { l.TenantId, l.YearMonth }).IsUnique();
 
-            b.HasQueryFilter(l => !_tenantContext.TenantId.HasValue || l.TenantId == _tenantContext.TenantId);
+            b.HasQueryFilter(l => l.TenantId == _tenantContext.TenantId);
         });
 
         // MessageTemplate
@@ -96,7 +96,7 @@ public class MessagingDbContext : DbContext, IMessagingDbContext
 
             b.HasIndex(t => new { t.TenantId, t.TemplateKey, t.Language });
 
-            b.HasQueryFilter(t => !_tenantContext.TenantId.HasValue || t.TenantId == _tenantContext.TenantId);
+            b.HasQueryFilter(t => t.TenantId == _tenantContext.TenantId);
         });
     }
 }

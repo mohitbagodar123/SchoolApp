@@ -133,6 +133,7 @@ public class RecordsImportService : IRecordsImportService
         foreach (var row in rows)
         {
             var empCode = row.EmployeeCode.Trim();
+            var validatedRole = NormalizeStaffRole(row.Role);
             var staff = await _db.Staff
                 .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.EmployeeCode == empCode, cancellationToken)
                 .ConfigureAwait(false);
@@ -147,7 +148,7 @@ public class RecordsImportService : IRecordsImportService
                     LastName = row.LastName.Trim(),
                     Email = row.Email.Trim().ToLowerInvariant(),
                     Mobile = NormalizeIndianMobile(row.Mobile),
-                    Role = string.IsNullOrWhiteSpace(row.Role) ? "Teacher" : row.Role.Trim(),
+                    Role = validatedRole ?? "Teacher",
                     Designation = row.Designation?.Trim(),
                     CreatedAt = now,
                     UpdatedAt = now
@@ -161,7 +162,7 @@ public class RecordsImportService : IRecordsImportService
                 staff.LastName = row.LastName.Trim();
                 staff.Email = row.Email.Trim().ToLowerInvariant();
                 staff.Mobile = NormalizeIndianMobile(row.Mobile);
-                staff.Role = string.IsNullOrWhiteSpace(row.Role) ? staff.Role : row.Role.Trim();
+                staff.Role = validatedRole ?? staff.Role;
                 staff.Designation = row.Designation?.Trim();
                 staff.DeletedAt = null;
                 staff.UpdatedAt = now;
@@ -221,6 +222,22 @@ public class RecordsImportService : IRecordsImportService
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return new ImportApplyResultDto(created, updated);
+    }
+
+    private static readonly HashSet<string> AllowedStaffRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Teacher", "SchoolAdmin", "Principal", "Accountant", "Staff", "Librarian", "Clerk"
+    };
+
+    private static string? NormalizeStaffRole(string? role)
+    {
+        if (string.IsNullOrWhiteSpace(role))
+        {
+            return null;
+        }
+
+        var trimmed = role.Trim();
+        return AllowedStaffRoles.TryGetValue(trimmed, out var canonical) ? canonical : "Teacher";
     }
 
     private static string NormalizeIndianMobile(string raw)

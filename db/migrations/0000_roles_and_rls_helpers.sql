@@ -53,21 +53,31 @@ CREATE OR REPLACE FUNCTION platform.apply_tenant_rls(table_name text)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = pg_catalog, public
 AS $$
+DECLARE
+  resolved_table regclass;
 BEGIN
+  resolved_table := table_name::regclass;
+
   -- Enable and force row level security
-  EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', table_name);
-  EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', table_name);
+  EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', resolved_table);
+  EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', resolved_table);
 
   -- Drop existing policy if any, then recreate
-  EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %s', table_name);
+  EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %s', resolved_table);
   EXECUTE format(
     'CREATE POLICY tenant_isolation ON %s ' ||
     '  USING (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid) ' ||
     '  WITH CHECK (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)',
-    table_name
+    resolved_table
   );
 END;
 $$;
 
+REVOKE ALL ON FUNCTION platform.apply_tenant_rls(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION platform.apply_tenant_rls(text) TO school_owner;
+
+-- 6. Append-Only Immutability for Audit Schema
+ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA audit
+  REVOKE UPDATE, DELETE ON TABLES FROM school_app;

@@ -49,7 +49,8 @@ public static class DevEndpoints
                 tenantContext.SetTenantId(req.TenantId);
             }
 
-            var secret = configuration["Fees:WebhookSecret"] ?? FeeWebhookCrypto.DefaultSecret;
+            var secret = configuration["Fees:WebhookSecret"]
+                ?? throw new InvalidOperationException("Fees:WebhookSecret is not configured.");
             var utr = $"UTR{DateTime.UtcNow:yyyyMMddHHmmss}";
             var sig = FeeWebhookCrypto.ComputeSignature(secret, req.MerchantTransactionRef, "Succeeded", utr, req.Amount);
             var result = await dispatcher.SendAsync(

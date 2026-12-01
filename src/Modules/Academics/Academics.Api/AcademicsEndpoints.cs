@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using School.Academics.Application.Commands;
 using School.Academics.Application.Commands.Timetable;
 using School.Academics.Application.Queries;
@@ -65,7 +66,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("GetMarkSheet");
+        }).RequireAuthorization("perm:marks.enter").WithName("GetMarkSheet");
 
         // ACA-003: Bulk marks entry with optimistic concurrency
         academics.MapPut("/mark-sheets/{id:guid}/entries", async (Guid id, UpdateEntriesRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -130,7 +131,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("GetStudentResults");
+        }).RequireAuthorization("perm:reportcards.read").WithName("GetStudentResults");
 
         // Report Cards (ACA-007, ACA-008, ACA-010)
         academics.MapGet("/report-cards", async (Guid studentId, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -139,7 +140,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("GetReportCards");
+        }).RequireAuthorization("perm:reportcards.read").WithName("GetReportCards");
 
         academics.MapPost("/report-cards/generate", async (GenerateReportCardsRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -147,7 +148,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("GenerateReportCards");
+        }).RequireAuthorization("perm:marks.publish").WithName("GenerateReportCards");
 
         academics.MapGet("/report-cards/{id:guid}/download", async (Guid id, string? lang, IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -155,7 +156,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.File(result.Value.FileBytes, "application/pdf", result.Value.FileName)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("DownloadReportCard");
+        }).RequireAuthorization("perm:reportcards.read").WithName("DownloadReportCard");
 
         academics.MapPost("/report-cards/{id:guid}/read", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -163,7 +164,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Ok(new { read = true })
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("MarkReportCardRead");
+        }).RequireAuthorization("perm:reportcards.read").WithName("MarkReportCardRead");
 
         // HW-001 to HW-004: Digital Homework & Daily Class Diary
         academics.MapPost("/homework", async (PublishHomeworkRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -192,7 +193,7 @@ public static class AcademicsEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
         }).RequireAuthorization("perm:academics.homework.publish").WithName("MarkHomeworkCompletions");
 
-        academics.MapPost("/homework/attachments", async (IFormFile file, ITenantContext tenantContext, CancellationToken ct) =>
+        academics.MapPost("/homework/attachments", async (IFormFile file, ITenantContext tenantContext, IConfiguration configuration, CancellationToken ct) =>
         {
             var tenantId = tenantContext.TenantId;
             if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
@@ -217,30 +218,56 @@ public static class AcademicsEndpoints
                 return Results.Problem("Unsupported file type. Allowed: PDF, PNG, JPG, DOC, DOCX.", statusCode: StatusCodes.Status400BadRequest);
             }
 
-            var folder = Path.Combine(AppContext.BaseDirectory, "uploads", "homework", tenantId.Value.ToString("N"));
+            await using var uploadStream = file.OpenReadStream();
+            var header = new byte[8];
+            var readLen = await uploadStream.ReadAsync(header.AsMemory(0, 8), ct).ConfigureAwait(false);
+            if (!HasValidFileSignature(ext, header.AsSpan(0, readLen)))
+            {
+                return Results.Problem("Uploaded file content does not match its declared extension.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            if (uploadStream.CanSeek)
+            {
+                uploadStream.Position = 0;
+            }
+
+            var uploadsRoot = configuration["Storage:LocalUploadsPath"] ?? Path.Combine(AppContext.BaseDirectory, "uploads");
+            var folder = Path.Combine(uploadsRoot, "homework", tenantId.Value.ToString("N"));
             Directory.CreateDirectory(folder);
             var storedName = $"{Guid.CreateVersion7():N}{ext}";
             var fullPath = Path.Combine(folder, storedName);
 
-            await using var stream = File.Create(fullPath);
-            await file.CopyToAsync(stream, ct).ConfigureAwait(false);
+            await using var outStream = File.Create(fullPath);
+            await uploadStream.CopyToAsync(outStream, ct).ConfigureAwait(false);
 
             var url = $"/api/v1/homework/attachments/{tenantId.Value}/{storedName}";
-            return Results.Ok(new { url, fileName = file.FileName, size = file.Length });
+            return Results.Ok(new { url, fileName = Path.GetFileName(file.FileName), size = file.Length });
         })
         .DisableAntiforgery()
         .RequireAuthorization("perm:academics.homework.publish")
         .WithName("UploadHomeworkAttachment");
 
-        academics.MapGet("/homework/attachments/{tenantId:guid}/{fileName}", (Guid tenantId, string fileName, ITenantContext tenantContext) =>
+        academics.MapGet("/homework/attachments/{tenantId:guid}/{fileName}", (Guid tenantId, string fileName, ITenantContext tenantContext, IConfiguration configuration) =>
         {
-            if (tenantContext.TenantId.HasValue && tenantContext.TenantId.Value != tenantId)
+            if (!tenantContext.TenantId.HasValue || tenantContext.TenantId.Value != tenantId)
             {
                 return Results.Forbid();
             }
 
             var safeName = Path.GetFileName(fileName);
-            var fullPath = Path.Combine(AppContext.BaseDirectory, "uploads", "homework", tenantId.ToString("N"), safeName);
+            var uploadsRoot = configuration["Storage:LocalUploadsPath"] ?? Path.Combine(AppContext.BaseDirectory, "uploads");
+            var baseFolder = Path.GetFullPath(Path.Combine(uploadsRoot, "homework", tenantId.ToString("N")));
+            if (!baseFolder.EndsWith(Path.DirectorySeparatorChar))
+            {
+                baseFolder += Path.DirectorySeparatorChar;
+            }
+
+            var fullPath = Path.GetFullPath(Path.Combine(baseFolder, safeName));
+            if (!fullPath.StartsWith(baseFolder, StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.Forbid();
+            }
+
             if (!File.Exists(fullPath))
             {
                 return Results.NotFound();
@@ -332,7 +359,7 @@ public static class AcademicsEndpoints
         // Admit Cards & Student ID Cards
         var admitCards = endpoints.MapGroup("/api/v1/academics/admit-cards")
             .WithTags("AdmitCards")
-            .RequireAuthorization();
+            .RequireAuthorization("perm:students.read");
 
         admitCards.MapGet("/data", async (Guid examId, Guid sectionId, Guid? studentId, IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -352,7 +379,7 @@ public static class AcademicsEndpoints
 
         var idCards = endpoints.MapGroup("/api/v1/academics/id-cards")
             .WithTags("StudentIdCards")
-            .RequireAuthorization();
+            .RequireAuthorization("perm:students.read");
 
         idCards.MapGet("/data", async (Guid sectionId, Guid? studentId, IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -372,6 +399,16 @@ public static class AcademicsEndpoints
 
         return endpoints;
     }
+
+    private static bool HasValidFileSignature(string ext, ReadOnlySpan<byte> header) => ext switch
+    {
+        ".pdf" => header.Length >= 4 && header[0] == 0x25 && header[1] == 0x50 && header[2] == 0x44 && header[3] == 0x46, // %PDF
+        ".png" => header.Length >= 8 && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47 && header[4] == 0x0D && header[5] == 0x0A && header[6] == 0x1A && header[7] == 0x0A,
+        ".jpg" or ".jpeg" => header.Length >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF,
+        ".doc" => header.Length >= 4 && header[0] == 0xD0 && header[1] == 0xCF && header[2] == 0x11 && header[3] == 0xE0,
+        ".docx" => header.Length >= 4 && header[0] == 0x50 && header[1] == 0x4B && header[2] == 0x03 && header[3] == 0x04,
+        _ => false
+    };
 
     private static int GetStatusCode(Error error) => error.Code switch
     {

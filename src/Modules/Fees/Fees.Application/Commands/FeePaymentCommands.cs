@@ -10,6 +10,7 @@ using School.Fees.Contracts.DTOs;
 using School.Fees.Contracts.Events;
 using School.Fees.Domain.Enums;
 using School.Identity.Contracts;
+using School.Records.Contracts;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Outbox;
@@ -29,19 +30,25 @@ public class InitiateUpiPaymentCommandHandler : ICommandHandler<InitiateUpiPayme
     private readonly ICurrentUser _currentUser;
     private readonly ITenantService _tenantService;
     private readonly ILogger<InitiateUpiPaymentCommandHandler> _logger;
+    private readonly IUserDirectory? _userDirectory;
+    private readonly IGuardianLinks? _guardianLinks;
 
     public InitiateUpiPaymentCommandHandler(
         IFeesDbContext db,
         ITenantContext tenantContext,
         ICurrentUser currentUser,
         ITenantService tenantService,
-        ILogger<InitiateUpiPaymentCommandHandler> logger)
+        ILogger<InitiateUpiPaymentCommandHandler> logger,
+        IUserDirectory? userDirectory = null,
+        IGuardianLinks? guardianLinks = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _currentUser = currentUser;
         _tenantService = tenantService;
         _logger = logger;
+        _userDirectory = userDirectory;
+        _guardianLinks = guardianLinks;
     }
 
     public async Task<Result<UpiPaymentIntentDto>> HandleAsync(InitiateUpiPaymentCommand command, CancellationToken cancellationToken = default)
@@ -61,6 +68,23 @@ public class InitiateUpiPaymentCommandHandler : ICommandHandler<InitiateUpiPayme
         if (invoice is null)
         {
             return Result<UpiPaymentIntentDto>.Failure(Error.NotFound("INVOICE_NOT_FOUND", "Fee invoice not found."));
+        }
+
+        if (!string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(_currentUser.Role, "SuperAdmin", StringComparison.OrdinalIgnoreCase) &&
+            _userDirectory is not null &&
+            _guardianLinks is not null)
+        {
+            var mobile = _currentUser.UserId.HasValue
+                ? await _userDirectory.GetUserMobileAsync(_currentUser.UserId.Value, cancellationToken)
+                : null;
+            var linked = !string.IsNullOrWhiteSpace(mobile)
+                ? await _guardianLinks.GetLinkedStudentsForGuardianMobileAsync(tenantId.Value, mobile, cancellationToken)
+                : [];
+            if (!linked.Any(s => s.StudentId == invoice.StudentId))
+            {
+                return Result<UpiPaymentIntentDto>.Failure(Error.Forbidden("ACCESS_DENIED", "You can only initiate payment for your own linked children's invoices."));
+            }
         }
 
         var payable = command.Amount ?? invoice.BalanceAmount;
@@ -160,9 +184,11 @@ public class RecordOfflineFeePaymentCommandHandler : ICommandHandler<RecordOffli
             return Result<FeeInvoiceDto>.Failure(Error.Validation("AMOUNT_EXCEEDS_BALANCE", "Payment exceeds remaining invoice balance."));
         }
 
-        if (!Enum.TryParse<PaymentMethod>(command.Method, true, out var method))
+        if (!Enum.TryParse<PaymentMethod>(command.Method, true, out var method) ||
+            !Enum.IsDefined(method) ||
+            method == PaymentMethod.UpiIntent)
         {
-            method = PaymentMethod.Cash;
+            return Result<FeeInvoiceDto>.Failure(Error.Validation("INVALID_PAYMENT_METHOD", "Unsupported offline payment method."));
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -231,7 +257,12 @@ public class ProcessFeeWebhookCommandHandler : ICommandHandler<ProcessFeeWebhook
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var secret = _configuration["Fees:WebhookSecret"] ?? FeeWebhookCrypto.DefaultSecret;
+        var secret = _configuration["Fees:WebhookSecret"];
+        if (string.IsNullOrWhiteSpace(secret))
+        {
+            throw new InvalidOperationException("Fees:WebhookSecret must be configured.");
+        }
+
         if (!FeeWebhookCrypto.VerifySignature(secret, command.MerchantTransactionRef, command.Status, command.ProviderTransactionId, command.Amount, command.Signature))
         {
             _logger.LogWarning("Rejected invalid fee webhook signature for ref {MerchantRef}", command.MerchantTransactionRef);
@@ -244,6 +275,12 @@ public class ProcessFeeWebhookCommandHandler : ICommandHandler<ProcessFeeWebhook
         if (payment is null)
         {
             return Result<FeeInvoiceDto>.Failure(Error.NotFound("PAYMENT_NOT_FOUND", "Payment reference not found."));
+        }
+
+        if (command.Amount != payment.Amount)
+        {
+            _logger.LogWarning("Rejected fee webhook amount mismatch for ref {MerchantRef}", command.MerchantTransactionRef);
+            return Result<FeeInvoiceDto>.Failure(Error.Validation("AMOUNT_MISMATCH", "Webhook payment amount does not match pending payment."));
         }
 
         var invoice = await _db.FeeInvoices
@@ -259,6 +296,20 @@ public class ProcessFeeWebhookCommandHandler : ICommandHandler<ProcessFeeWebhook
         if (payment.Status == PaymentStatus.Succeeded)
         {
             return Result<FeeInvoiceDto>.Success(FeeMapping.ToInvoiceDto(invoice));
+        }
+
+        if (!string.IsNullOrWhiteSpace(command.ProviderTransactionId))
+        {
+            var duplicateProviderTxn = await _db.FeePayments
+                .AsNoTracking()
+                .AnyAsync(p => p.TenantId == payment.TenantId &&
+                               p.Id != payment.Id &&
+                               p.ProviderTransactionId == command.ProviderTransactionId,
+                    cancellationToken);
+            if (duplicateProviderTxn)
+            {
+                return Result<FeeInvoiceDto>.Failure(Error.Conflict("DUPLICATE_PROVIDER_TXN", "Provider transaction ID has already been reconciled."));
+            }
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -355,8 +406,6 @@ public class DispatchFeeRemindersCommandHandler : ICommandHandler<DispatchFeeRem
 
 public static class FeeWebhookCrypto
 {
-    public const string DefaultSecret = "vidyalaya_fee_webhook_secret_2026";
-
     public static string ComputeSignature(
         string secret,
         string merchantTransactionRef,

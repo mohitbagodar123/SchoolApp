@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+using FluentValidation;
 using Microsoft.Extensions.Logging;
 using School.SharedKernel.Primitives;
 
@@ -25,6 +28,19 @@ public class DefaultQueryDispatcher : IQueryDispatcher
 
         _logger.LogInformation("Executing query {QueryName}", queryName);
 
+        var validatorType = typeof(IValidator<>).MakeGenericType(queryType);
+        if (_serviceProvider.GetService(validatorType) is IValidator validator)
+        {
+            var context = new ValidationContext<object>(query);
+            var validationResult = await validator.ValidateAsync(context, cancellationToken).ConfigureAwait(false);
+            if (!validationResult.IsValid)
+            {
+                var firstError = validationResult.Errors[0];
+                _logger.LogWarning("Validation failed for {QueryName}: {ErrorMessage}", queryName, firstError.ErrorMessage);
+                return Result<TResult>.Failure(Error.Validation(firstError.ErrorCode ?? "Validation.Failed", firstError.ErrorMessage));
+            }
+        }
+
         var handlerType = typeof(IQueryHandler<,>).MakeGenericType(queryType, typeof(TResult));
         var handler = _serviceProvider.GetService(handlerType);
 
@@ -40,12 +56,29 @@ public class DefaultQueryDispatcher : IQueryDispatcher
             throw new InvalidOperationException($"HandleAsync method not found on {handlerType.Name}");
         }
 
-        var task = (Task<Result<TResult>>)handleMethod.Invoke(handler, [query, cancellationToken])!;
-        var result = await task.ConfigureAwait(false);
+        Result<TResult> result;
+        try
+        {
+            var task = (Task<Result<TResult>>)handleMethod.Invoke(handler, [query, cancellationToken])!;
+            result = await task.ConfigureAwait(false);
+        }
+        catch (TargetInvocationException tie) when (tie.InnerException is not null)
+        {
+            ExceptionDispatchInfo.Capture(tie.InnerException).Throw();
+            throw;
+        }
 
         stopwatch.Stop();
-        _logger.LogInformation("Executed query {QueryName} in {ElapsedMs}ms. Success: {IsSuccess}",
-            queryName, stopwatch.ElapsedMilliseconds, result.IsSuccess);
+        if (result.IsFailure)
+        {
+            _logger.LogWarning("Query {QueryName} failed in {ElapsedMs}ms. Code={ErrorCode}",
+                queryName, stopwatch.ElapsedMilliseconds, result.Error.Code);
+        }
+        else
+        {
+            _logger.LogInformation("Executed query {QueryName} in {ElapsedMs}ms.",
+                queryName, stopwatch.ElapsedMilliseconds);
+        }
 
         return result;
     }

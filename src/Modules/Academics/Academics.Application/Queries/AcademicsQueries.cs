@@ -199,11 +199,22 @@ public class GetStudentResultsQueryHandler : IQueryHandler<GetStudentResultsQuer
 {
     private readonly IAcademicsDbContext _db;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IUserDirectory? _userDirectory;
+    private readonly IGuardianLinks? _guardianLinks;
 
-    public GetStudentResultsQueryHandler(IAcademicsDbContext db, ITenantContext tenantContext)
+    public GetStudentResultsQueryHandler(
+        IAcademicsDbContext db,
+        ITenantContext tenantContext,
+        ICurrentUser? currentUser = null,
+        IUserDirectory? userDirectory = null,
+        IGuardianLinks? guardianLinks = null)
     {
         _db = db;
         _tenantContext = tenantContext;
+        _currentUser = currentUser;
+        _userDirectory = userDirectory;
+        _guardianLinks = guardianLinks;
     }
 
     public async Task<Result<List<StudentSubjectResultDto>>> HandleAsync(GetStudentResultsQuery query, CancellationToken cancellationToken = default)
@@ -212,6 +223,11 @@ public class GetStudentResultsQueryHandler : IQueryHandler<GetStudentResultsQuer
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return Result<List<StudentSubjectResultDto>>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        if (!await AcademicsAccessHelper.CanAccessStudentAsync(tenantId.Value, query.StudentId, _currentUser, _userDirectory, _guardianLinks, cancellationToken))
+        {
+            return Result<List<StudentSubjectResultDto>>.Failure(Error.Forbidden("ACCESS_DENIED", "You do not have access to this student's results."));
         }
 
         // Only published mark sheets are visible to students and guardians per ACA-011
@@ -265,11 +281,22 @@ public class GetReportCardsQueryHandler : IQueryHandler<GetReportCardsQuery, Lis
 {
     private readonly IAcademicsDbContext _db;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IUserDirectory? _userDirectory;
+    private readonly IGuardianLinks? _guardianLinks;
 
-    public GetReportCardsQueryHandler(IAcademicsDbContext db, ITenantContext tenantContext)
+    public GetReportCardsQueryHandler(
+        IAcademicsDbContext db,
+        ITenantContext tenantContext,
+        ICurrentUser? currentUser = null,
+        IUserDirectory? userDirectory = null,
+        IGuardianLinks? guardianLinks = null)
     {
         _db = db;
         _tenantContext = tenantContext;
+        _currentUser = currentUser;
+        _userDirectory = userDirectory;
+        _guardianLinks = guardianLinks;
     }
 
     public async Task<Result<List<ReportCardSummaryDto>>> HandleAsync(GetReportCardsQuery query, CancellationToken cancellationToken = default)
@@ -278,6 +305,11 @@ public class GetReportCardsQueryHandler : IQueryHandler<GetReportCardsQuery, Lis
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return Result<List<ReportCardSummaryDto>>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        if (!await AcademicsAccessHelper.CanAccessStudentAsync(tenantId.Value, query.StudentId, _currentUser, _userDirectory, _guardianLinks, cancellationToken))
+        {
+            return Result<List<ReportCardSummaryDto>>.Failure(Error.Forbidden("ACCESS_DENIED", "You do not have access to this student's report cards."));
         }
 
         var cards = await _db.ReportCards
@@ -324,6 +356,8 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
     private readonly IReportCardPdfGenerator _pdfGenerator;
     private readonly IStudentDirectory _studentDirectory;
     private readonly ITenantService _tenantService;
+    private readonly IUserDirectory? _userDirectory;
+    private readonly IGuardianLinks? _guardianLinks;
 
     public GetReportCardDownloadQueryHandler(
         IAcademicsDbContext db,
@@ -331,7 +365,9 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
         ICurrentUser currentUser,
         IReportCardPdfGenerator pdfGenerator,
         IStudentDirectory studentDirectory,
-        ITenantService tenantService)
+        ITenantService tenantService,
+        IUserDirectory? userDirectory = null,
+        IGuardianLinks? guardianLinks = null)
     {
         _db = db;
         _tenantContext = tenantContext;
@@ -339,6 +375,8 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
         _pdfGenerator = pdfGenerator;
         _studentDirectory = studentDirectory;
         _tenantService = tenantService;
+        _userDirectory = userDirectory;
+        _guardianLinks = guardianLinks;
     }
 
     public async Task<Result<(byte[] FileBytes, string FileName)>> HandleAsync(GetReportCardDownloadQuery query, CancellationToken cancellationToken = default)
@@ -356,6 +394,11 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
         if (card == null)
         {
             return Result<(byte[] FileBytes, string FileName)>.Failure(Error.NotFound("REPORT_CARD_NOT_FOUND", "Report card not found."));
+        }
+
+        if (!await AcademicsAccessHelper.CanAccessStudentAsync(tenantId.Value, card.StudentId, _currentUser, _userDirectory, _guardianLinks, cancellationToken))
+        {
+            return Result<(byte[] FileBytes, string FileName)>.Failure(Error.Forbidden("ACCESS_DENIED", "You do not have access to this report card."));
         }
 
         // ACA-010: Record read receipt when guardian or student opens
@@ -398,5 +441,43 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
         var fileName = $"ReportCard_{student?.AdmissionNumber ?? "ADM"}_{exam?.Code ?? "EXAM"}.pdf";
 
         return Result<(byte[] FileBytes, string FileName)>.Success((bytes, fileName));
+    }
+}
+
+internal static class AcademicsAccessHelper
+{
+    public static async Task<bool> CanAccessStudentAsync(
+        Guid tenantId,
+        Guid studentId,
+        ICurrentUser? currentUser,
+        IUserDirectory? userDirectory,
+        IGuardianLinks? guardianLinks,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser is null || !currentUser.IsAuthenticated)
+        {
+            return currentUser is null;
+        }
+
+        if (string.Equals(currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(currentUser.Role, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(currentUser.Role, "Teacher", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!currentUser.UserId.HasValue || userDirectory is null || guardianLinks is null)
+        {
+            return false;
+        }
+
+        var mobile = await userDirectory.GetUserMobileAsync(currentUser.UserId.Value, cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(mobile))
+        {
+            return false;
+        }
+
+        var linked = await guardianLinks.GetLinkedStudentsForGuardianMobileAsync(tenantId, mobile, cancellationToken).ConfigureAwait(false);
+        return linked.Any(s => s.StudentId == studentId);
     }
 }

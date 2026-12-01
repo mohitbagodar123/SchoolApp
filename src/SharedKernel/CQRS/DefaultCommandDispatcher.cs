@@ -1,8 +1,11 @@
 using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using School.SharedKernel.CQRS.Idempotency;
+using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
 
 namespace School.SharedKernel.CQRS;
@@ -48,7 +51,9 @@ public class DefaultCommandDispatcher : ICommandDispatcher
 
         if (command is IIdempotentCommand<TResult> idempotentCommand)
         {
-            idempotencyKey = $"op:{idempotentCommand.OpId}";
+            var tenantId = _serviceProvider.GetService<ITenantContext>()?.TenantId;
+            var tenantScope = tenantId.HasValue && tenantId.Value != Guid.Empty ? tenantId.Value.ToString() : "global";
+            idempotencyKey = $"op:{tenantScope}:{commandType.FullName}:{idempotentCommand.OpId}";
             idempotencyStore = _serviceProvider.GetService<IIdempotencyStore>();
 
             if (idempotencyStore is not null)
@@ -78,8 +83,17 @@ public class DefaultCommandDispatcher : ICommandDispatcher
             throw new InvalidOperationException($"HandleAsync method not found on {handlerType.Name}");
         }
 
-        var task = (Task<Result<TResult>>)handleMethod.Invoke(handler, [command, cancellationToken])!;
-        var result = await task.ConfigureAwait(false);
+        Result<TResult> result;
+        try
+        {
+            var task = (Task<Result<TResult>>)handleMethod.Invoke(handler, [command, cancellationToken])!;
+            result = await task.ConfigureAwait(false);
+        }
+        catch (TargetInvocationException tie) when (tie.InnerException is not null)
+        {
+            ExceptionDispatchInfo.Capture(tie.InnerException).Throw();
+            throw;
+        }
 
         // 4. Cache idempotent result if successful
         if (result.IsSuccess && idempotencyStore is not null && idempotencyKey is not null)
@@ -88,8 +102,16 @@ public class DefaultCommandDispatcher : ICommandDispatcher
         }
 
         stopwatch.Stop();
-        _logger.LogInformation("Handled command {CommandName} in {ElapsedMs}ms. Success: {IsSuccess}",
-            commandName, stopwatch.ElapsedMilliseconds, result.IsSuccess);
+        if (result.IsFailure)
+        {
+            _logger.LogWarning("Command {CommandName} failed in {ElapsedMs}ms. Code={ErrorCode}, Error={ErrorDescription}",
+                commandName, stopwatch.ElapsedMilliseconds, result.Error.Code, result.Error.Description);
+        }
+        else
+        {
+            _logger.LogInformation("Handled command {CommandName} in {ElapsedMs}ms.",
+                commandName, stopwatch.ElapsedMilliseconds);
+        }
 
         return result;
     }

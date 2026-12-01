@@ -146,4 +146,22 @@ public class AuditLogTests
         logs[0].EntityId.Should().Be(studentId);
         logs[0].Action.Should().Be("STUDENT_ENROLLED");
     }
+
+    [Fact]
+    public async Task AuditDbContext_WhenTenantIdIsNull_ShouldFailClosedAndReturnZeroRows()
+    {
+        var dbName = Guid.NewGuid().ToString();
+        using (var seedDb = TestFixtures.CreateAuditDbContext(_tenantId, dbName))
+        {
+            seedDb.AuditLogs.Add(AuditLog.Create(_tenantId, Guid.NewGuid(), "Admin", "LOGIN", "User", "u-1"));
+            await seedDb.SaveChangesAsync();
+        }
+
+        var options = new DbContextOptionsBuilder<School.Audit.Infrastructure.Persistence.AuditDbContext>()
+            .UseInMemoryDatabase(dbName)
+            .Options;
+        using var unsetDb = new School.Audit.Infrastructure.Persistence.AuditDbContext(options, new TestTenantContext { TenantId = null });
+        var rows = await unsetDb.AuditLogs.ToListAsync();
+        rows.Should().BeEmpty();
+    }
 }

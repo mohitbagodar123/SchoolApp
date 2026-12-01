@@ -229,6 +229,12 @@ public class SubmitMarkSheetCommandHandler : ICommandHandler<SubmitMarkSheetComm
         }
 
         var userId = _currentUser.UserId ?? Guid.Empty;
+        if (sheet.SubmittedByUserId.HasValue && sheet.SubmittedByUserId.Value == userId && userId != Guid.Empty)
+        {
+            return Result<MarkSheetDto>.Failure(
+                Error.Forbidden("SELF_APPROVAL_FORBIDDEN", "The user who submitted a mark sheet cannot approve it."));
+        }
+
         var now = DateTimeOffset.UtcNow;
 
         try
@@ -297,6 +303,12 @@ public class ApproveMarkSheetCommandHandler : ICommandHandler<ApproveMarkSheetCo
         }
 
         var userId = _currentUser.UserId ?? Guid.Empty;
+        if (sheet.SubmittedByUserId.HasValue && sheet.SubmittedByUserId.Value == userId && userId != Guid.Empty)
+        {
+            return Result<MarkSheetDto>.Failure(
+                Error.Forbidden("SELF_APPROVAL_FORBIDDEN", "The user who submitted a mark sheet cannot approve it."));
+        }
+
         var now = DateTimeOffset.UtcNow;
 
         try
@@ -375,6 +387,12 @@ public class PublishMarkSheetCommandHandler : ICommandHandler<PublishMarkSheetCo
             .FirstOrDefaultAsync(es => es.Id == sheet.ExamSubjectId && es.TenantId == tenantId.Value, cancellationToken);
 
         var userId = _currentUser.UserId ?? Guid.Empty;
+        if (sheet.SubmittedByUserId.HasValue && sheet.SubmittedByUserId.Value == userId && userId != Guid.Empty)
+        {
+            return Result<MarkSheetDto>.Failure(
+                Error.Forbidden("SELF_APPROVAL_FORBIDDEN", "The user who submitted a mark sheet cannot approve it."));
+        }
+
         var now = DateTimeOffset.UtcNow;
 
         try
@@ -478,6 +496,12 @@ public class ReopenMarkSheetCommandHandler : ICommandHandler<ReopenMarkSheetComm
         }
 
         var userId = _currentUser.UserId ?? Guid.Empty;
+        if (sheet.SubmittedByUserId.HasValue && sheet.SubmittedByUserId.Value == userId && userId != Guid.Empty)
+        {
+            return Result<MarkSheetDto>.Failure(
+                Error.Forbidden("SELF_APPROVAL_FORBIDDEN", "The user who submitted a mark sheet cannot approve it."));
+        }
+
         var now = DateTimeOffset.UtcNow;
 
         try

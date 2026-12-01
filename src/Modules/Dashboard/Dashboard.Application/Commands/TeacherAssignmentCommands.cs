@@ -105,7 +105,7 @@ public class AssignTeacherCommandHandler : ICommandHandler<AssignTeacherCommand,
             "TEACHER_ASSIGNED",
             nameof(TeacherAssignment),
             assignment.Id.ToString(),
-            AfterStateJson: $"{{\"TeacherUserId\":\"{command.TeacherUserId}\",\"SectionId\":\"{command.SectionId}\",\"IsClassTeacher\":{command.IsClassTeacher}}}"),
+            AfterStateJson: System.Text.Json.JsonSerializer.Serialize(new { command.TeacherUserId, command.SectionId, command.IsClassTeacher })),
             cancellationToken);
 
         var dto = new TeacherAssignmentDto(
@@ -215,7 +215,7 @@ public class CreateSubstituteGrantCommandHandler : ICommandHandler<CreateSubstit
             "SUBSTITUTE_GRANTED",
             nameof(SubstituteGrant),
             grant.Id.ToString(),
-            AfterStateJson: $"{{\"Substitute\":\"{command.SubstituteTeacherUserId}\",\"From\":\"{command.StartDate}\",\"To\":\"{command.EndDate}\"}}"),
+            AfterStateJson: System.Text.Json.JsonSerializer.Serialize(new { Substitute = command.SubstituteTeacherUserId, From = command.StartDate, To = command.EndDate })),
             cancellationToken);
 
         var dto = new SubstituteGrantDto(

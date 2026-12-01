@@ -264,17 +264,26 @@ public class GetFeeReceiptDownloadQueryHandler : IQueryHandler<GetFeeReceiptDown
     private readonly ITenantContext _tenantContext;
     private readonly ITenantService _tenantService;
     private readonly IFeeReceiptPdfGenerator _pdfGenerator;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IUserDirectory? _userDirectory;
+    private readonly IGuardianLinks? _guardianLinks;
 
     public GetFeeReceiptDownloadQueryHandler(
         IFeesDbContext db,
         ITenantContext tenantContext,
         ITenantService tenantService,
-        IFeeReceiptPdfGenerator pdfGenerator)
+        IFeeReceiptPdfGenerator pdfGenerator,
+        ICurrentUser? currentUser = null,
+        IUserDirectory? userDirectory = null,
+        IGuardianLinks? guardianLinks = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _tenantService = tenantService;
         _pdfGenerator = pdfGenerator;
+        _currentUser = currentUser;
+        _userDirectory = userDirectory;
+        _guardianLinks = guardianLinks;
     }
 
     public async Task<Result<(byte[] FileBytes, string FileName)>> HandleAsync(GetFeeReceiptDownloadQuery query, CancellationToken cancellationToken = default)
@@ -306,6 +315,13 @@ public class GetFeeReceiptDownloadQueryHandler : IQueryHandler<GetFeeReceiptDown
             return Result<(byte[] FileBytes, string FileName)>.Failure(Error.NotFound("INVOICE_NOT_FOUND", "Invoice not found."));
         }
 
+        var allowedIds = await ParentFeeScopeHelper.ResolveAllowedStudentIdsAsync(
+            tenantId.Value, _currentUser, _userDirectory, _guardianLinks, cancellationToken);
+        if (allowedIds is not null && !allowedIds.Contains(invoice.StudentId))
+        {
+            return Result<(byte[] FileBytes, string FileName)>.Failure(Error.Forbidden("ACCESS_DENIED", "You do not have access to this fee receipt."));
+        }
+
         var school = await _tenantService.GetSchoolByIdAsync(tenantId.Value, cancellationToken);
         var schoolName = school?.Name ?? "Vidyalaya School";
         var bytes = _pdfGenerator.GenerateReceiptPdf(
@@ -328,13 +344,20 @@ internal static class ParentFeeScopeHelper
         IGuardianLinks? guardianLinks,
         CancellationToken cancellationToken)
     {
-        if (currentUser is null ||
-            !string.Equals(currentUser.Role, "Parent", StringComparison.OrdinalIgnoreCase) ||
-            !currentUser.UserId.HasValue ||
-            userDirectory is null ||
-            guardianLinks is null)
+        if (currentUser is null || !currentUser.IsAuthenticated)
         {
             return null;
+        }
+
+        if (string.Equals(currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(currentUser.Role, "SuperAdmin", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (!currentUser.UserId.HasValue || userDirectory is null || guardianLinks is null)
+        {
+            return [];
         }
 
         var mobile = await userDirectory.GetUserMobileAsync(currentUser.UserId.Value, cancellationToken).ConfigureAwait(false);

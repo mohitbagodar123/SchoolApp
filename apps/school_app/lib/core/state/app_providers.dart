@@ -8,7 +8,16 @@ import 'package:sync_engine/sync_engine.dart';
 
 String resolveDefaultApiBaseUrl() {
   const configured = String.fromEnvironment('API_BASE_URL');
-  if (configured.isNotEmpty) return configured;
+  if (configured.isNotEmpty) {
+    if (kReleaseMode && !configured.startsWith('https://')) {
+      throw StateError('API_BASE_URL must use https:// in release builds.');
+    }
+    return configured;
+  }
+
+  if (kReleaseMode) {
+    throw StateError('API_BASE_URL must be explicitly configured via --dart-define in release builds.');
+  }
 
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     return 'http://10.0.2.2:5000';
@@ -138,10 +147,10 @@ class AuthState {
   bool get isParent => role?.toLowerCase() == 'parent';
   bool get isTeacher => role?.toLowerCase() == 'teacher';
   bool get isAdmin =>
-      role == null ||
-      role!.toLowerCase() == 'schooladmin' ||
-      role!.toLowerCase() == 'principal' ||
-      role!.toLowerCase() == 'superadmin';
+      role != null &&
+      (role!.toLowerCase() == 'schooladmin' ||
+          role!.toLowerCase() == 'principal' ||
+          role!.toLowerCase() == 'superadmin');
 
   AuthState copyWith({
     bool? isAuthenticated,
@@ -205,7 +214,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = state.copyWith(isLoading: false);
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      state = state.copyWith(isLoading: false, errorMessage: ApiErrorMapper.toUserMessage(e, fallback: 'Unable to send OTP. Please try again.'));
       return false;
     }
   }
@@ -222,7 +231,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await _saveTokenResponse(res, identifier: mobile.trim());
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      state = state.copyWith(isLoading: false, errorMessage: ApiErrorMapper.toUserMessage(e, fallback: 'Invalid or expired OTP. Please try again.'));
       return false;
     }
   }
@@ -239,7 +248,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await _saveTokenResponse(res, identifier: email.trim());
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      state = state.copyWith(isLoading: false, errorMessage: ApiErrorMapper.toUserMessage(e, fallback: 'Invalid email or password.'));
       return false;
     }
   }
@@ -294,6 +303,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   void enterDemoMode({String role = 'SchoolAdmin'}) {
+    if (!kDebugMode) return;
     state = AuthState(
       isAuthenticated: true,
       isDemoMode: true,

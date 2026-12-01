@@ -49,8 +49,11 @@ public class DltCompliantSmsGateway : ISmsGateway
         }
 
         var providerMessageId = "SMS-" + Guid.NewGuid().ToString("N")[..12].ToUpperInvariant();
-        _logger.LogInformation("DLT SMS Dispatched: ProviderMsgId={MsgId}, Header={Header}, TemplateId={TmplId}, Destination={Dest}",
-            providerMessageId, dltHeaderId, dltTemplateId, destinationNumber);
+        var maskedDest = destinationNumber.Length >= 4
+            ? string.Concat(new string('*', destinationNumber.Length - 4), destinationNumber.AsSpan(destinationNumber.Length - 4))
+            : "****";
+        _logger.LogInformation("DLT SMS Dispatched: ProviderMsgId={MsgId}, Header={Header}, TemplateId={TmplId}, Destination={MaskedDest}",
+            providerMessageId, dltHeaderId, dltTemplateId, maskedDest);
 
         return Task.FromResult(new SmsResult(true, providerMessageId, null, null));
     }

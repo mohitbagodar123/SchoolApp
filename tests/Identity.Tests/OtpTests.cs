@@ -3,9 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using School.Identity.Application.Commands;
+using School.Identity.Application.Common;
+using School.Identity.Contracts.DTOs;
 using School.Identity.Domain.Entities;
 using School.Identity.Infrastructure.Persistence;
-using School.SharedKernel.Outbox;
 using Xunit;
 
 namespace School.Identity.Tests;
@@ -21,17 +22,25 @@ public class OtpTests
     }
 
     [Fact]
-    public async Task RequestOtp_FirstCall_ShouldSucceedAndEnqueueSms()
+    public async Task RequestOtp_FirstCall_ShouldSucceedAndCreateChallengeForRegisteredUser()
     {
         // Arrange
         var db = CreateInMemoryDbContext();
-        var outbox = new FakeOutboxWriter();
+        db.Users.Add(new School.Identity.Domain.Entities.User
+        {
+            Id = Guid.CreateVersion7(),
+            Mobile = "+919876543210",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Otp:SecretKey"] = "test_otp_secret_key"
         }).Build();
 
-        var handler = new RequestOtpCommandHandler(db, outbox, config, NullLogger<RequestOtpCommandHandler>.Instance);
+        var handler = new RequestOtpCommandHandler(db, config, NullLogger<RequestOtpCommandHandler>.Instance);
         var command = new RequestOtpCommand("+919876543210");
 
         // Act
@@ -41,7 +50,6 @@ public class OtpTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Success.Should().BeTrue();
         result.Value.CooldownSeconds.Should().Be(60);
-        outbox.EnqueuedMessages.Should().HaveCount(1);
 
         var challenge = await db.OtpChallenges.FirstOrDefaultAsync();
         challenge.Should().NotBeNull();
@@ -54,13 +62,21 @@ public class OtpTests
     {
         // Arrange
         var db = CreateInMemoryDbContext();
-        var outbox = new FakeOutboxWriter();
+        db.Users.Add(new School.Identity.Domain.Entities.User
+        {
+            Id = Guid.CreateVersion7(),
+            Mobile = "+919876543210",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Otp:SecretKey"] = "test_otp_secret_key"
         }).Build();
 
-        var handler = new RequestOtpCommandHandler(db, outbox, config, NullLogger<RequestOtpCommandHandler>.Instance);
+        var handler = new RequestOtpCommandHandler(db, config, NullLogger<RequestOtpCommandHandler>.Instance);
         var command = new RequestOtpCommand("+919876543210");
 
         // Act - Call twice immediately
@@ -70,6 +86,27 @@ public class OtpTests
         // Assert
         secondCall.IsFailure.Should().BeTrue();
         secondCall.Error.Code.Should().Be("RATE_LIMITED");
+    }
+
+    [Fact]
+    public async Task RequestOtp_UnregisteredMobile_ShouldReturnGenericSuccessWithoutCreatingChallenge()
+    {
+        // Arrange
+        var db = CreateInMemoryDbContext();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Otp:SecretKey"] = "test_otp_secret_key"
+        }).Build();
+
+        var handler = new RequestOtpCommandHandler(db, config, NullLogger<RequestOtpCommandHandler>.Instance);
+
+        // Act
+        var result = await handler.HandleAsync(new RequestOtpCommand("+919876543211"));
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Success.Should().BeTrue();
+        (await db.OtpChallenges.CountAsync()).Should().Be(0);
     }
 
     [Fact]
@@ -95,20 +132,53 @@ public class OtpTests
         challenge.IsLockedOut(5).Should().BeTrue();
     }
 
-    private sealed class FakeOutboxWriter : IOutboxWriter
+    [Fact]
+    public async Task VerifyOtp_UnregisteredUser_ShouldFailWithoutAutoProvisioning()
     {
-        public List<object> EnqueuedMessages { get; } = [];
-
-        public Task EnqueueAsync<TEvent>(TEvent domainEvent, Guid? tenantId = null, string queue = "default", CancellationToken cancellationToken = default) where TEvent : class
+        // Arrange
+        var db = CreateInMemoryDbContext();
+        const string secret = "test_otp_secret_key";
+        const string salt = "salt1234";
+        const string otp = "123456";
+        db.OtpChallenges.Add(new OtpChallenge
         {
-            EnqueuedMessages.Add(domainEvent);
-            return Task.CompletedTask;
-        }
+            Id = Guid.CreateVersion7(),
+            Mobile = "+919876543219",
+            Salt = salt,
+            OtpHash = OtpChallenge.ComputeHash(otp, salt, secret),
+            CreatedAt = DateTimeOffset.UtcNow,
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5),
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
 
-        public Task EnqueueMessageAsync(OutboxMessage message, CancellationToken cancellationToken = default)
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            EnqueuedMessages.Add(message);
-            return Task.CompletedTask;
-        }
+            ["Otp:SecretKey"] = secret
+        }).Build();
+
+        var handler = new VerifyOtpCommandHandler(
+            db,
+            new FakeTokenService(),
+            config,
+            NullLogger<VerifyOtpCommandHandler>.Instance);
+
+        // Act
+        var result = await handler.HandleAsync(new VerifyOtpCommand("+919876543219", otp, "Pixel", "Android"));
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("UNAUTHORIZED");
+        (await db.Users.CountAsync()).Should().Be(0);
+        (await db.Memberships.CountAsync()).Should().Be(0);
+    }
+
+    private sealed class FakeTokenService : ITokenService
+    {
+        public TokenResponse GenerateTokens(User user, Membership membership, DeviceSession deviceSession) =>
+            throw new NotSupportedException();
+
+        public string HashRefreshToken(string refreshToken) => refreshToken;
+        public string GenerateOpaqueRefreshToken() => "opaque";
     }
 }

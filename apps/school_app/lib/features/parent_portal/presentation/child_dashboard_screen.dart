@@ -4,9 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
+import 'widgets/attendance_calendar_card.dart';
+import 'widgets/child_timetable_card.dart';
+import 'widgets/homework_streak_card.dart';
+import 'widgets/subject_performance_card.dart';
 
 class ChildProfile {
   final String id;
+  final String sectionId;
   final String name;
   final String className;
   final String admissionNumber;
@@ -14,9 +19,15 @@ class ChildProfile {
   final String todayStatus;
   final double attendancePercentage;
   final String latestExamGrade;
+  final List<Map<String, dynamic>> attendanceHistory;
+  final List<Map<String, dynamic>> subjectResults;
+  final List<Map<String, dynamic>> todaySlots;
+  final List<Map<String, dynamic>> substitutions;
+  final List<Map<String, dynamic>> homeworkAssignments;
 
   const ChildProfile({
     required this.id,
+    this.sectionId = '',
     required this.name,
     required this.className,
     required this.admissionNumber,
@@ -24,6 +35,11 @@ class ChildProfile {
     required this.todayStatus,
     required this.attendancePercentage,
     required this.latestExamGrade,
+    this.attendanceHistory = const [],
+    this.subjectResults = const [],
+    this.todaySlots = const [],
+    this.substitutions = const [],
+    this.homeworkAssignments = const [],
   });
 }
 
@@ -78,28 +94,37 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
       final api = ref.read(apiClientProvider);
       List<dynamic> rawChildren = [];
 
-      if (auth.role == 'Parent' && auth.mobile != null && auth.mobile!.isNotEmpty) {
-        rawChildren = await api.getLinkedChildren(auth.mobile!);
+      if (auth.isParent) {
+        final mobile = auth.mobile ?? auth.identifier;
+        if (mobile != null && mobile.isNotEmpty) {
+          rawChildren = await api.getLinkedChildren(mobile);
+        }
       } else {
         rawChildren = await api.searchStudents();
       }
+
+      final today = DateTime.now();
+      final todayIso = '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
 
       final profiles = <ChildProfile>[];
       for (final raw in rawChildren) {
         final m = raw as Map<String, dynamic>;
         final id = (m['studentId'] ?? m['id']).toString();
+        final sectionId = (m['sectionId'] ?? '').toString();
         final name = (m['fullName'] ?? '${m['firstName'] ?? ''} ${m['lastName'] ?? ''}').toString().trim();
         final adm = (m['admissionNumber'] ?? '-').toString();
         final roll = (m['rollNumber'] ?? '-').toString();
 
         var attPct = 100.0;
         var todayStatus = 'Present';
+        var attHistory = <Map<String, dynamic>>[];
         try {
           final att = await api.getStudentAttendance(id);
           attPct = (att['attendancePercentage'] as num?)?.toDouble() ?? 100.0;
           final history = (att['recentHistory'] as List<dynamic>?) ?? [];
-          if (history.isNotEmpty) {
-            todayStatus = (history.first['status'] ?? 'Present').toString();
+          attHistory = history.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+          if (attHistory.isNotEmpty) {
+            todayStatus = (attHistory.first['status'] ?? 'Present').toString();
           }
         } catch (_) {}
 
@@ -114,8 +139,37 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
           }
         } catch (_) {}
 
+        var subjectResults = <Map<String, dynamic>>[];
+        try {
+          final rawRes = await api.getStudentResults(id);
+          subjectResults = rawRes.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        } catch (_) {}
+
+        var todaySlots = <Map<String, dynamic>>[];
+        var substitutions = <Map<String, dynamic>>[];
+        var homework = <Map<String, dynamic>>[];
+        if (sectionId.isNotEmpty) {
+          try {
+            final slotsRaw = await api.getSectionTimetable(sectionId);
+            todaySlots = slotsRaw
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .where((s) => (s['dayOfWeek'] as num?)?.toInt() == today.weekday)
+                .toList();
+          } catch (_) {}
+          try {
+            final subsRaw = await api.getSubstitutions(date: todayIso, sectionId: sectionId);
+            substitutions = subsRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+          } catch (_) {}
+          try {
+            final hwRaw = await api.getHomework(sectionId: sectionId);
+            homework = hwRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+          } catch (_) {}
+        }
+
         profiles.add(ChildProfile(
           id: id,
+          sectionId: sectionId,
           name: name.isEmpty ? 'Student' : name,
           className: (m['className'] ?? 'Enrolled Student').toString(),
           admissionNumber: adm,
@@ -123,6 +177,11 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
           todayStatus: todayStatus,
           attendancePercentage: attPct,
           latestExamGrade: latestGrade,
+          attendanceHistory: attHistory,
+          subjectResults: subjectResults,
+          todaySlots: todaySlots,
+          substitutions: substitutions,
+          homeworkAssignments: homework,
         ));
       }
 
@@ -460,7 +519,53 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                 );
               },
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
+
+            // Smart Parent Tracking Cards (Responsive 2-Col on Desktop, 1-Col on Mobile)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isTwoCol = constraints.maxWidth >= 720;
+                final cardWidth = isTwoCol ? (constraints.maxWidth - AppSpacing.lg) / 2 : constraints.maxWidth;
+                return Wrap(
+                  spacing: AppSpacing.lg,
+                  runSpacing: AppSpacing.lg,
+                  children: [
+                    SizedBox(
+                      width: cardWidth,
+                      child: SubjectPerformanceCard(
+                        results: activeChild.subjectResults,
+                        isHindi: l10n.isHindi,
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardWidth,
+                      child: AttendanceCalendarCard(
+                        history: activeChild.attendanceHistory,
+                        isHindi: l10n.isHindi,
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardWidth,
+                      child: ChildTimetableCard(
+                        todaySlots: activeChild.todaySlots,
+                        substitutions: activeChild.substitutions,
+                        isHindi: l10n.isHindi,
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardWidth,
+                      child: HomeworkStreakCard(
+                        assignments: activeChild.homeworkAssignments,
+                        studentId: activeChild.id,
+                        isHindi: l10n.isHindi,
+                        onOpenHomework: () => context.push('/homework'),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: AppSpacing.lg),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

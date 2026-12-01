@@ -31,10 +31,14 @@ services:
       ConnectionStrings__SystemScope: "Host=postgres;Port=5432;Database=vidyalaya_prod;Username=school_admin_bypass;Password=${DB_BYPASS_PASSWORD};"
       Jwt__Issuer: "${JWT_ISSUER:-https://vidyalaya.local}"
       Jwt__Audience: "${JWT_AUDIENCE:-https://vidyalaya.local}"
-      Jwt__SigningKey: "${JWT_SIGNING_KEY}"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY is required}"
+      Otp__SecretKey: "${OTP_SECRET_KEY:?OTP_SECRET_KEY is required}"
+      Fees__WebhookSecret: "${FEES_WEBHOOK_SECRET:?FEES_WEBHOOK_SECRET is required}"
+      Messaging__DlrWebhookSecret: "${SMS_DLR_WEBHOOK_SECRET:?SMS_DLR_WEBHOOK_SECRET is required}"
+      Security__EncryptionKey: "${DATA_ENCRYPTION_KEY:?DATA_ENCRYPTION_KEY is required}"
       Storage__Endpoint: "http://minio:9000"
-      Storage__AccessKey: "${MINIO_ROOT_USER}"
-      Storage__SecretKey: "${MINIO_ROOT_PASSWORD}"
+      Storage__AccessKey: "${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}"
+      Storage__SecretKey: "${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}"
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,10 +92,10 @@ services:
     restart: always
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-vidyalayaminio}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-miniopassword123}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
     ports:
-      - "9001:9001" # Web console
+      - "127.0.0.1:9001:9001" # Web console (localhost only)
     volumes:
       - minio_data:/data
     healthcheck:

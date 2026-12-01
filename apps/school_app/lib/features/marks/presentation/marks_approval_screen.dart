@@ -309,11 +309,10 @@ class _MarksApprovalScreenState extends ConsumerState<MarksApprovalScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Approval completed locally: $e'),
-          backgroundColor: AppColors.warning,
+          content: Text('Approval failed: $e'),
+          backgroundColor: AppColors.error,
         ),
       );
-      setState(() => item.status = 'Approved');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
@@ -340,11 +339,10 @@ class _MarksApprovalScreenState extends ConsumerState<MarksApprovalScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Published locally: $e'),
-          backgroundColor: AppColors.warning,
+          content: Text('Publish failed: $e'),
+          backgroundColor: AppColors.error,
         ),
       );
-      setState(() => item.status = 'Published');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
@@ -373,9 +371,11 @@ class _MarksApprovalScreenState extends ConsumerState<MarksApprovalScreen> {
         );
       } catch (e) {
         if (!mounted) return;
-        setState(() => item.status = 'Draft');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Reopened locally: $e')),
+          SnackBar(
+            content: Text('Reopen failed: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       } finally {
         if (mounted) setState(() => _isProcessing = false);

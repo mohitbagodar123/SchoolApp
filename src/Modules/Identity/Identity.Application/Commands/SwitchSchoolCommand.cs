@@ -63,8 +63,27 @@ public class SwitchSchoolCommandHandler : ICommandHandler<SwitchSchoolCommand, T
             return Result<TokenResponse>.Failure(Error.Unauthorized("USER_NOT_FOUND", "User not found."));
         }
 
-        // Create or update device session scoped to the new tenant
         var now = DateTimeOffset.UtcNow;
+        if (user.IsLockedOut(now))
+        {
+            return Result<TokenResponse>.Failure(Error.Unauthorized("ACCOUNT_LOCKED", "Account is temporarily locked."));
+        }
+
+        // Revoke current device session and link family on school switch
+        var familyId = Guid.CreateVersion7();
+        if (_currentUser.DeviceId is { } currentDeviceId)
+        {
+            var currentSession = await _dbContext.DeviceSessions
+                .FirstOrDefaultAsync(x => x.Id == currentDeviceId && x.UserId == userId, cancellationToken)
+                .ConfigureAwait(false);
+            if (currentSession is not null)
+            {
+                familyId = currentSession.FamilyId;
+                currentSession.Revoke();
+            }
+        }
+
+        // Create device session scoped to the new tenant
         var opaqueRefreshToken = _tokenService.GenerateOpaqueRefreshToken();
         var hash = _tokenService.HashRefreshToken(opaqueRefreshToken);
 
@@ -76,7 +95,7 @@ public class SwitchSchoolCommandHandler : ICommandHandler<SwitchSchoolCommand, T
             DeviceName = "School Switch",
             Platform = "App",
             RefreshTokenHash = hash,
-            FamilyId = Guid.CreateVersion7(),
+            FamilyId = familyId,
             ExpiresAt = now.AddDays(30),
             CreatedAt = now,
             UpdatedAt = now

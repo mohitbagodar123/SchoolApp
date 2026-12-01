@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:design_system/design_system.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
@@ -183,11 +184,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                     ? _buildParentTab(l10n, isLoading, isHindi)
                     : _buildStaffTab(l10n, isLoading),
               ),
-              const SizedBox(height: AppSpacing.md),
-              TextButton(
-                onPressed: isLoading ? null : () => ref.read(authProvider.notifier).enterDemoMode(),
-                child: const Text('Preview Demo Workspace (Offline)'),
-              ),
+              if (kDebugMode) ...[
+                const SizedBox(height: AppSpacing.md),
+                TextButton(
+                  onPressed: isLoading ? null : () => ref.read(authProvider.notifier).enterDemoMode(),
+                  child: const Text('Preview Demo Workspace (Offline)'),
+                ),
+              ],
             ],
           ),
         ),

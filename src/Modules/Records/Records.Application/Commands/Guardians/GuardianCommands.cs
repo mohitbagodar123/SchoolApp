@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using School.Identity.Contracts;
 using School.Records.Application.Common;
 using School.Records.Contracts.DTOs;
 using School.Records.Domain.Entities;
@@ -112,8 +113,8 @@ public class LinkGuardianCommandHandler : ICommandHandler<LinkGuardianCommand, G
             await _db.SaveChangesAsync(cancellationToken);
         }
 
-        _logger.LogInformation("Linked guardian '{GuardianName}' ({Mobile}) to student '{StudentName}' ({Relationship})",
-            guardian.FullName, guardian.Mobile, student.FullName, existingLink.Relationship);
+        _logger.LogInformation("Linked guardian {GuardianId} to student {StudentId} ({Relationship})",
+            guardian.Id, student.Id, existingLink.Relationship);
 
         return Result<GuardianLinkDto>.Success(new GuardianLinkDto(
             guardian.Id,
@@ -137,15 +138,21 @@ public class RecordConsentCommandHandler : ICommandHandler<RecordConsentCommand,
     private readonly IRecordsDbContext _db;
     private readonly ITenantContext _tenantContext;
     private readonly ILogger<RecordConsentCommandHandler> _logger;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IUserDirectory? _userDirectory;
 
     public RecordConsentCommandHandler(
         IRecordsDbContext db,
         ITenantContext tenantContext,
-        ILogger<RecordConsentCommandHandler> logger)
+        ILogger<RecordConsentCommandHandler> logger,
+        ICurrentUser? currentUser = null,
+        IUserDirectory? userDirectory = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _logger = logger;
+        _currentUser = currentUser;
+        _userDirectory = userDirectory;
     }
 
     public async Task<Result<ConsentRecordDto>> HandleAsync(RecordConsentCommand command, CancellationToken cancellationToken = default)
@@ -159,6 +166,33 @@ public class RecordConsentCommandHandler : ICommandHandler<RecordConsentCommand,
         }
 
         var currentTenantId = tenantId.Value;
+
+        if (_currentUser is { IsAuthenticated: true })
+        {
+            var isAdmin = string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase);
+            var link = await _db.GuardianStudentLinks
+                .AsNoTracking()
+                .Include(l => l.Guardian)
+                .FirstOrDefaultAsync(l => l.StudentId == command.StudentId && l.GuardianId == command.GuardianId, cancellationToken);
+
+            if (link is null || link.Guardian is null || link.Guardian.DeletedAt != null)
+            {
+                return Result<ConsentRecordDto>.Failure(Error.Forbidden("LINK_NOT_FOUND", "Guardian is not linked to the specified student."));
+            }
+
+            if (!isAdmin)
+            {
+                var callerMobile = _currentUser.UserId.HasValue && _userDirectory is not null
+                    ? await _userDirectory.GetUserMobileAsync(_currentUser.UserId.Value, cancellationToken)
+                    : null;
+
+                if (string.IsNullOrWhiteSpace(callerMobile) ||
+                    !string.Equals(callerMobile.Trim(), link.Guardian.Mobile.Trim(), StringComparison.Ordinal))
+                {
+                    return Result<ConsentRecordDto>.Failure(Error.Forbidden("ACCESS_DENIED", "You can only record consent for your own linked children."));
+                }
+            }
+        }
 
         // DPDP-001: Record verifiable consent per purpose
         var consent = new ConsentRecord
@@ -198,15 +232,21 @@ public class WithdrawConsentCommandHandler : ICommandHandler<WithdrawConsentComm
     private readonly IRecordsDbContext _db;
     private readonly ITenantContext _tenantContext;
     private readonly ILogger<WithdrawConsentCommandHandler> _logger;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IUserDirectory? _userDirectory;
 
     public WithdrawConsentCommandHandler(
         IRecordsDbContext db,
         ITenantContext tenantContext,
-        ILogger<WithdrawConsentCommandHandler> logger)
+        ILogger<WithdrawConsentCommandHandler> logger,
+        ICurrentUser? currentUser = null,
+        IUserDirectory? userDirectory = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _logger = logger;
+        _currentUser = currentUser;
+        _userDirectory = userDirectory;
     }
 
     public async Task<Result<bool>> HandleAsync(WithdrawConsentCommand command, CancellationToken cancellationToken = default)
@@ -217,6 +257,24 @@ public class WithdrawConsentCommandHandler : ICommandHandler<WithdrawConsentComm
         if (consent is null)
         {
             return Result<bool>.Failure(Error.NotFound("CONSENT_NOT_FOUND", "Consent record not found."));
+        }
+
+        if (_currentUser is { IsAuthenticated: true } &&
+            !string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase))
+        {
+            var guardian = await _db.Guardians
+                .AsNoTracking()
+                .FirstOrDefaultAsync(g => g.Id == consent.GuardianId && g.DeletedAt == null, cancellationToken);
+
+            var callerMobile = _currentUser.UserId.HasValue && _userDirectory is not null
+                ? await _userDirectory.GetUserMobileAsync(_currentUser.UserId.Value, cancellationToken)
+                : null;
+
+            if (guardian is null || string.IsNullOrWhiteSpace(callerMobile) ||
+                !string.Equals(callerMobile.Trim(), guardian.Mobile.Trim(), StringComparison.Ordinal))
+            {
+                return Result<bool>.Failure(Error.Forbidden("ACCESS_DENIED", "You can only withdraw consent recorded under your own guardian account."));
+            }
         }
 
         // STU-010: Withdraw consent

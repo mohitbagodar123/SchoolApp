@@ -114,8 +114,8 @@ public class CreateStudentCommandHandler : ICommandHandler<CreateStudentCommand,
 
         await _db.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Created student '{FullName}' ({AdmissionNo}) for tenant {TenantId}",
-            student.FullName, student.AdmissionNumber, currentTenantId);
+        _logger.LogInformation("Created student {StudentId} for tenant {TenantId}",
+            student.Id, currentTenantId);
 
         return Result<StudentSummaryDto>.Success(new StudentSummaryDto(
             student.Id,
@@ -165,7 +165,7 @@ public class SoftDeleteStudentCommandHandler : ICommandHandler<SoftDeleteStudent
         student.SoftDelete();
         await _db.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Soft-deleted student '{FullName}' ({StudentId})", student.FullName, student.Id);
+        _logger.LogInformation("Soft-deleted student {StudentId}", student.Id);
         return Result<bool>.Success(true);
     }
 }

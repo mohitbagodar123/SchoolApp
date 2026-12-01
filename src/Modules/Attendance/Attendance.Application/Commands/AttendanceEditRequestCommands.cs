@@ -68,7 +68,10 @@ public class CreateAttendanceEditRequestCommandHandler : ICommandHandler<CreateA
         }
 
         var entry = await _db.Entries.FirstOrDefaultAsync(
-            e => e.Id == command.EntryId && e.SessionId == command.SessionId && e.TenantId == tenantId.Value,
+            e => e.Id == command.EntryId &&
+                 e.SessionId == command.SessionId &&
+                 e.StudentId == command.StudentId &&
+                 e.TenantId == tenantId.Value,
             cancellationToken);
 
         if (entry == null)
@@ -162,6 +165,11 @@ public class DecideAttendanceEditRequestCommandHandler : ICommandHandler<DecideA
         if (request == null)
         {
             return Result<AttendanceEditRequestDto>.Failure(Error.NotFound("REQUEST_NOT_FOUND", "Edit request not found."));
+        }
+
+        if (request.Status != EditRequestStatus.Pending)
+        {
+            return Result<AttendanceEditRequestDto>.Failure(Error.Conflict("ALREADY_DECIDED", $"Edit request has already been {request.Status}."));
         }
 
         var adminUserId = _currentUser.UserId ?? Guid.Empty;

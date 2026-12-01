@@ -106,6 +106,6 @@ public class SensitiveDataEncryptionTests
         result.IsSuccess.Should().BeTrue();
         result.Value.MedicalNotes.Should().Be("Diabetic Type 1");
         result.Value.DisabilityDetails.Should().BeNull();
-        result.Value.GovtIdMasked.Should().Be("XXXX-XXXX-4444");
+        result.Value.GovtIdMasked.Should().Be("XXXXXXXXXX4444");
     }
 }

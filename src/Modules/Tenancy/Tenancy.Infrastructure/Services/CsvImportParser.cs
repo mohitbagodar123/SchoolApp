@@ -10,6 +10,7 @@ namespace School.Tenancy.Infrastructure.Services;
 public partial class CsvImportParser : ICsvImportParser
 {
     private const int MaxAllowedRows = 5000;
+    private const int MaxLineLength = 32_768;
     private readonly ILogger<CsvImportParser> _logger;
 
     public CsvImportParser(ILogger<CsvImportParser> logger)
@@ -31,9 +32,24 @@ public partial class CsvImportParser : ICsvImportParser
 
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
+            if (line.Length > MaxLineLength)
+            {
+                return new CsvParseResult(lines.Count, [], [
+                    CreateError(tenantId, importJobId, lines.Count + 1, "File", "LINE_TOO_LONG",
+                        $"Line {lines.Count + 1} exceeds maximum allowed length of {MaxLineLength} characters.")
+                ]);
+            }
+
             if (!string.IsNullOrWhiteSpace(line))
             {
                 lines.Add(line);
+                if (lines.Count > MaxAllowedRows + 1)
+                {
+                    return new CsvParseResult(MaxAllowedRows + 1, [], [
+                        CreateError(tenantId, importJobId, 1, "File", "MAX_ROWS_EXCEEDED",
+                            $"File exceeds maximum limit of {MaxAllowedRows} rows.")
+                    ]);
+                }
             }
         }
 

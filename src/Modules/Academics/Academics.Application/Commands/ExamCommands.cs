@@ -112,6 +112,11 @@ public class AddExamSubjectCommandValidator : AbstractValidator<AddExamSubjectCo
         RuleFor(x => x.PassingMarks).GreaterThanOrEqualTo(0)
             .LessThanOrEqualTo(x => x.MaxMarks)
             .WithMessage("Passing marks must be between 0 and max marks.");
+        RuleFor(x => x.Weightage).GreaterThan(0).LessThanOrEqualTo(100)
+            .WithMessage("Weightage must be between 1 and 100.");
+        RuleFor(x => x.StartTime).MaximumLength(20);
+        RuleFor(x => x.EndTime).MaximumLength(20);
+        RuleFor(x => x.RoomNumber).MaximumLength(50);
     }
 }
 

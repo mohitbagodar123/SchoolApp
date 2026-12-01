@@ -327,13 +327,26 @@ internal static class ParentAdmitScopeHelper
         IGuardianLinks? guardianLinks,
         CancellationToken cancellationToken)
     {
-        if (currentUser is null ||
-            !string.Equals(currentUser.Role, "Parent", StringComparison.OrdinalIgnoreCase) ||
-            !currentUser.UserId.HasValue ||
-            userDirectory is null ||
-            guardianLinks is null)
+        if (currentUser is null)
         {
             return null;
+        }
+
+        if (!currentUser.IsAuthenticated)
+        {
+            return [];
+        }
+
+        if (string.Equals(currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(currentUser.Role, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(currentUser.Role, "Teacher", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (!currentUser.UserId.HasValue || userDirectory is null || guardianLinks is null)
+        {
+            return [];
         }
 
         var mobile = await userDirectory.GetUserMobileAsync(currentUser.UserId.Value, cancellationToken).ConfigureAwait(false);

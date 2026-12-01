@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using School.Identity.Contracts;
 using School.Records.Application.Common;
 using School.Records.Contracts.DTOs;
 using School.SharedKernel.CQRS;
@@ -16,10 +17,17 @@ public record SearchStudentsQuery(
 public class SearchStudentsQueryHandler : IQueryHandler<SearchStudentsQuery, List<StudentSummaryDto>>
 {
     private readonly IRecordsDbContext _db;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IUserDirectory? _userDirectory;
 
-    public SearchStudentsQueryHandler(IRecordsDbContext db)
+    public SearchStudentsQueryHandler(
+        IRecordsDbContext db,
+        ICurrentUser? currentUser = null,
+        IUserDirectory? userDirectory = null)
     {
         _db = db;
+        _currentUser = currentUser;
+        _userDirectory = userDirectory;
     }
 
     public async Task<Result<List<StudentSummaryDto>>> HandleAsync(SearchStudentsQuery query, CancellationToken cancellationToken = default)
@@ -30,6 +38,22 @@ public class SearchStudentsQueryHandler : IQueryHandler<SearchStudentsQuery, Lis
         var pageSize = Math.Clamp(query.PageSize, 1, 100);
 
         var dbQuery = _db.Students.AsNoTracking().Where(s => s.IsActive && s.DeletedAt == null);
+
+        if (_currentUser is { IsAuthenticated: true } &&
+            (string.Equals(_currentUser.Role, "Parent", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(_currentUser.Role, "Student", StringComparison.OrdinalIgnoreCase)))
+        {
+            var mobile = _currentUser.UserId.HasValue && _userDirectory is not null
+                ? await _userDirectory.GetUserMobileAsync(_currentUser.UserId.Value, cancellationToken)
+                : null;
+            if (string.IsNullOrWhiteSpace(mobile))
+            {
+                return Result<List<StudentSummaryDto>>.Success([]);
+            }
+
+            var cleanMobile = mobile.Trim();
+            dbQuery = dbQuery.Where(s => s.GuardianLinks.Any(l => l.Guardian != null && l.Guardian.DeletedAt == null && l.Guardian.Mobile == cleanMobile));
+        }
 
         if (query.ClassRoomId.HasValue)
         {
@@ -80,10 +104,17 @@ public record GetStudentByIdQuery(Guid StudentId) : IQuery<StudentDetailDto>;
 public class GetStudentByIdQueryHandler : IQueryHandler<GetStudentByIdQuery, StudentDetailDto>
 {
     private readonly IRecordsDbContext _db;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IUserDirectory? _userDirectory;
 
-    public GetStudentByIdQueryHandler(IRecordsDbContext db)
+    public GetStudentByIdQueryHandler(
+        IRecordsDbContext db,
+        ICurrentUser? currentUser = null,
+        IUserDirectory? userDirectory = null)
     {
         _db = db;
+        _currentUser = currentUser;
+        _userDirectory = userDirectory;
     }
 
     public async Task<Result<StudentDetailDto>> HandleAsync(GetStudentByIdQuery query, CancellationToken cancellationToken = default)
@@ -99,6 +130,21 @@ public class GetStudentByIdQueryHandler : IQueryHandler<GetStudentByIdQuery, Stu
         if (student is null)
         {
             return Result<StudentDetailDto>.Failure(Error.NotFound("STUDENT_NOT_FOUND", "Student not found."));
+        }
+
+        if (_currentUser is { IsAuthenticated: true } &&
+            (string.Equals(_currentUser.Role, "Parent", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(_currentUser.Role, "Student", StringComparison.OrdinalIgnoreCase)))
+        {
+            var mobile = _currentUser.UserId.HasValue && _userDirectory is not null
+                ? await _userDirectory.GetUserMobileAsync(_currentUser.UserId.Value, cancellationToken)
+                : null;
+            var isLinked = !string.IsNullOrWhiteSpace(mobile) &&
+                           student.GuardianLinks.Any(l => l.Guardian != null && l.Guardian.DeletedAt == null && l.Guardian.Mobile == mobile.Trim());
+            if (!isLinked)
+            {
+                return Result<StudentDetailDto>.Failure(Error.Forbidden("ACCESS_DENIED", "You do not have access to this student's profile."));
+            }
         }
 
         var guardians = student.GuardianLinks
@@ -136,10 +182,17 @@ public record GetLinkedChildrenForParentQuery(string Mobile) : IQuery<List<Linke
 public class GetLinkedChildrenForParentQueryHandler : IQueryHandler<GetLinkedChildrenForParentQuery, List<LinkedStudentDto>>
 {
     private readonly IRecordsDbContext _db;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IUserDirectory? _userDirectory;
 
-    public GetLinkedChildrenForParentQueryHandler(IRecordsDbContext db)
+    public GetLinkedChildrenForParentQueryHandler(
+        IRecordsDbContext db,
+        ICurrentUser? currentUser = null,
+        IUserDirectory? userDirectory = null)
     {
         _db = db;
+        _currentUser = currentUser;
+        _userDirectory = userDirectory;
     }
 
     public async Task<Result<List<LinkedStudentDto>>> HandleAsync(GetLinkedChildrenForParentQuery query, CancellationToken cancellationToken = default)
@@ -147,6 +200,32 @@ public class GetLinkedChildrenForParentQueryHandler : IQueryHandler<GetLinkedChi
         ArgumentNullException.ThrowIfNull(query);
 
         var cleanMobile = query.Mobile.Trim().Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+
+        // Enforce caller-owned mobile lookup unless caller is SchoolAdmin or SuperAdmin
+        if (_currentUser is { IsAuthenticated: true } &&
+            !string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(_currentUser.Role, "SuperAdmin", StringComparison.OrdinalIgnoreCase))
+        {
+            var userMobile = _currentUser.UserId.HasValue && _userDirectory is not null
+                ? await _userDirectory.GetUserMobileAsync(_currentUser.UserId.Value, cancellationToken)
+                : null;
+            if (string.IsNullOrWhiteSpace(userMobile))
+            {
+                return Result<List<LinkedStudentDto>>.Success([]);
+            }
+
+            var normalizedCallerMobile = userMobile.Trim().Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+            if (!string.IsNullOrWhiteSpace(cleanMobile) && !string.Equals(cleanMobile, normalizedCallerMobile, StringComparison.Ordinal))
+            {
+                return Result<List<LinkedStudentDto>>.Failure(Error.Forbidden("ACCESS_DENIED", "Cannot query linked children for another guardian mobile."));
+            }
+            cleanMobile = normalizedCallerMobile;
+        }
+
+        if (string.IsNullOrWhiteSpace(cleanMobile))
+        {
+            return Result<List<LinkedStudentDto>>.Success([]);
+        }
 
         // STU-002, STU-003: Match guardian by mobile so parent sees all linked children
         var guardian = await _db.Guardians

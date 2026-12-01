@@ -19,16 +19,20 @@ public class StudentSensitiveInfo : TenantEntity
 
         if (!string.IsNullOrWhiteSpace(govtIdMasked))
         {
-            // Enforce masking requirement: must not be a 12-digit unmasked number
-            var digitsOnly = new string(govtIdMasked.Where(char.IsDigit).ToArray());
-            if (digitsOnly.Length == 12 && !govtIdMasked.Contains('X', StringComparison.OrdinalIgnoreCase))
+            var trimmed = govtIdMasked.Trim();
+            var digitsOnly = new string(trimmed.Where(char.IsDigit).ToArray());
+            if (digitsOnly.Length >= 12)
             {
-                // Mask all but last 4 digits automatically
+                // Always mask all but the last 4 digits for Aadhaar/12+ digit Govt IDs
                 GovtIdMasked = $"XXXX-XXXX-{digitsOnly[^4..]}";
+            }
+            else if (trimmed.Length > 4)
+            {
+                GovtIdMasked = string.Concat(new string('X', trimmed.Length - 4), trimmed.AsSpan(trimmed.Length - 4));
             }
             else
             {
-                GovtIdMasked = govtIdMasked.Trim();
+                GovtIdMasked = trimmed;
             }
         }
         else

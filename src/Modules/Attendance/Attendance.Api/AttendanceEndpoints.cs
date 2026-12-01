@@ -26,7 +26,7 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("GetOrCreateAttendanceSession");
+        }).RequireAuthorization("perm:attendance.mark").WithName("GetOrCreateAttendanceSession");
 
         // ATT-002, ATT-008, ATT-011: Submit session entries
         attendance.MapPut("/sessions/{id:guid}", async (Guid id, SubmitSessionRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -107,7 +107,7 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("GetStudentAttendanceHistory");
+        }).RequireAuthorization("perm:attendance.read").WithName("GetStudentAttendanceHistory");
 
         // ATT-015: Class attendance report
         attendance.MapGet("/reports/class", async (Guid sectionId, DateOnly startDate, DateOnly endDate, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -116,7 +116,7 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("GetClassAttendanceReport");
+        }).RequireAuthorization("perm:attendance.report").WithName("GetClassAttendanceReport");
 
         // ATT-015: Defaulters report (< 75% threshold)
         attendance.MapGet("/reports/defaulters", async (Guid? sectionId, double? threshold, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -125,7 +125,7 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("GetDefaultersReport");
+        }).RequireAuthorization("perm:attendance.report").WithName("GetDefaultersReport");
 
         // ATT-014: Missing attendance submissions
         attendance.MapGet("/missing", async (DateOnly? date, int? period, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -135,7 +135,7 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("GetMissingAttendance");
+        }).RequireAuthorization("perm:attendance.report").WithName("GetMissingAttendance");
 
         // Offline Sync Endpoints
         var sync = endpoints.MapGroup("/api/v1/sync")
@@ -159,7 +159,7 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("SyncPull");
+        }).RequireAuthorization("perm:attendance.mark").WithName("SyncPull");
 
         return endpoints;
     }

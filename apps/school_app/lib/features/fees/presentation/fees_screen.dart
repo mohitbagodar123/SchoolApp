@@ -1,4 +1,5 @@
 import 'package:design_system/design_system.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
@@ -336,25 +337,27 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
         upiUri: upiUri,
         merchantRef: merchantRef,
         amount: amount,
-        onSimulateSuccess: () async {
-          try {
-            await api.confirmDevUpiPayment(
-              tenantId: tenantId,
-              merchantTransactionRef: merchantRef,
-              amount: amount,
-            );
-            await _loadData();
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('UPI Payment succeeded and verified!'), backgroundColor: AppColors.success),
-            );
-          } catch (e) {
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Verification error: $e'), backgroundColor: AppColors.error),
-            );
-          }
-        },
+        onSimulateSuccess: kDebugMode
+            ? () async {
+                try {
+                  await api.confirmDevUpiPayment(
+                    tenantId: tenantId,
+                    merchantTransactionRef: merchantRef,
+                    amount: amount,
+                  );
+                  await _loadData();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('UPI Payment succeeded and verified!'), backgroundColor: AppColors.success),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Verification error: $e'), backgroundColor: AppColors.error),
+                  );
+                }
+              }
+            : null,
       );
     } catch (e) {
       if (!mounted) return;

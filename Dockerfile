@@ -38,10 +38,15 @@ COPY --from=build /app/worker ./worker
 
 # Entrypoint script selecting role based on App__Role environment variable
 COPY entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh && \
+    mkdir -p /var/lib/vidyalaya/uploads && \
+    chown -R $APP_UID:$APP_UID /app /var/lib/vidyalaya/uploads
+
+USER $APP_UID
 
 ENV ASPNETCORE_URLS=http://+:8080
 ENV App__Role=api
+ENV Storage__LocalUploadsPath=/var/lib/vidyalaya/uploads
 EXPOSE 8080
 
 ENTRYPOINT ["/app/entrypoint.sh"]

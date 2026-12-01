@@ -13,11 +13,12 @@ public sealed class TenantResolutionMiddleware
         _next = next;
     }
 
-    public async Task InvokeAsync(HttpContext context, TenantContext tenantContext, ITenantService tenantService)
+    public async Task InvokeAsync(HttpContext context, TenantContext tenantContext, ITenantService tenantService, IHostEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(tenantContext);
         ArgumentNullException.ThrowIfNull(tenantService);
+        ArgumentNullException.ThrowIfNull(environment);
 
         if (context.User.Identity?.IsAuthenticated == true)
         {
@@ -26,13 +27,17 @@ public sealed class TenantResolutionMiddleware
             {
                 tenantContext.SetTenantId(tenantId);
 
-                // PLT-002: Block suspended tenants except platform, auth, health, dev, and data export routes
+                // PLT-002: Block suspended tenants except platform, auth, health, dev (Development only), and admin data export routes
                 var path = context.Request.Path;
+                var isDevRoute = environment.IsDevelopment() &&
+                                 path.StartsWithSegments("/api/v1/dev", StringComparison.OrdinalIgnoreCase);
+                var isAdminExport = string.Equals(context.User.FindFirst("role")?.Value, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) &&
+                                    (path.Value?.EndsWith("/export", StringComparison.OrdinalIgnoreCase) ?? false);
                 var isExempt = path.StartsWithSegments("/api/v1/platform", StringComparison.OrdinalIgnoreCase) ||
                                path.StartsWithSegments("/api/v1/auth", StringComparison.OrdinalIgnoreCase) ||
                                path.StartsWithSegments("/api/v1/health", StringComparison.OrdinalIgnoreCase) ||
-                               path.StartsWithSegments("/api/v1/dev", StringComparison.OrdinalIgnoreCase) ||
-                               (path.Value?.EndsWith("/export", StringComparison.OrdinalIgnoreCase) ?? false);
+                               isDevRoute ||
+                               isAdminExport;
 
                 if (!isExempt && !await tenantService.IsTenantActiveAsync(tenantId, context.RequestAborted).ConfigureAwait(false))
                 {

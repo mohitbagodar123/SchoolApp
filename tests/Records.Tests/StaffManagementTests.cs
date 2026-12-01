@@ -81,7 +81,7 @@ public class StaffManagementTests
 
         // Assert
         duplicateResult.IsSuccess.Should().BeFalse();
-        duplicateResult.Error.Code.Should().Be("DUPLICATE_EMPLOYEE_CODE");
+        duplicateResult.Error.Code.Should().Be("STAFF_CODE_EXISTS");
     }
 
     [Fact]

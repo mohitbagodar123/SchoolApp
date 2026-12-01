@@ -78,9 +78,8 @@ public class StaffLoginCommandHandler : ICommandHandler<StaffLoginCommand, Token
                     Error.Conflict("ACCOUNT_LOCKED", "Account locked due to 5 consecutive failed login attempts."));
             }
 
-            var remaining = 5 - user.FailedLoginAttempts;
             return Result<TokenResponse>.Failure(
-                Error.Unauthorized("INVALID_CREDENTIALS", $"Invalid email or password. {remaining} attempts remaining."));
+                Error.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password."));
         }
 
         // Successful password verification
@@ -137,7 +136,7 @@ public class StaffLoginCommandHandler : ICommandHandler<StaffLoginCommand, Token
             RefreshToken: opaqueRefreshToken,
             ExpiresInSeconds: tokens.ExpiresInSeconds);
 
-        _logger.LogInformation("Staff user {Email} logged in successfully on {Platform}", normalizedEmail, command.Platform);
+        _logger.LogInformation("Staff user {UserId} logged in successfully on {Platform}", user.Id, command.Platform);
 
         return Result<TokenResponse>.Success(finalResponse);
     }

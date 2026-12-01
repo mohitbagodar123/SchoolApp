@@ -27,7 +27,7 @@ public static class RecordsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("SearchStudents");
+        }).RequireAuthorization("perm:students.read").WithName("SearchStudents");
 
         // STU-001: Get student profile
         students.MapGet("/{id:guid}", async (Guid id, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -36,7 +36,7 @@ public static class RecordsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("GetStudentById");
+        }).RequireAuthorization("perm:students.read").WithName("GetStudentById");
 
         // STU-001: Create student
         students.MapPost("/", async (CreateStudentCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -89,9 +89,9 @@ public static class RecordsEndpoints
             .WithTags("Records - Guardians")
             .RequireAuthorization();
 
-        guardians.MapGet("/children", async (string mobile, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        guardians.MapGet("/children", async (string? mobile, IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
-            var result = await dispatcher.QueryAsync(new GetLinkedChildrenForParentQuery(mobile), ct);
+            var result = await dispatcher.QueryAsync(new GetLinkedChildrenForParentQuery(mobile ?? string.Empty), ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
@@ -129,7 +129,7 @@ public static class RecordsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("GetStaffList");
+        }).RequireAuthorization("perm:staff.read").WithName("GetStaffList");
 
         staff.MapGet("/{id:guid}", async (Guid id, IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -137,7 +137,7 @@ public static class RecordsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("GetStaffById");
+        }).RequireAuthorization("perm:staff.read").WithName("GetStaffById");
 
         staff.MapPost("/", async (CreateStaffCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -161,7 +161,7 @@ public static class RecordsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("GetTeachingAssignments");
+        }).RequireAuthorization("perm:staff.read").WithName("GetTeachingAssignments");
 
         staff.MapPost("/{id:guid}/assignments", async (Guid id, AssignTeacherRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {

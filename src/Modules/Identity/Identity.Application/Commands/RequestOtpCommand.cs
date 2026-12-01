@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging;
 using School.Identity.Application.Common;
 using School.Identity.Domain.Entities;
 using School.SharedKernel.CQRS;
-using School.SharedKernel.Outbox;
 using School.SharedKernel.Primitives;
 
 namespace School.Identity.Application.Commands;
@@ -28,20 +27,17 @@ public class RequestOtpCommandValidator : AbstractValidator<RequestOtpCommand>
 public class RequestOtpCommandHandler : ICommandHandler<RequestOtpCommand, RequestOtpResult>
 {
     private readonly IIdentityDbContext _dbContext;
-    private readonly IOutboxWriter _outboxWriter;
     private readonly IConfiguration _configuration;
     private readonly ILogger<RequestOtpCommandHandler> _logger;
     private readonly IOtpSmsSender? _otpSmsSender;
 
     public RequestOtpCommandHandler(
         IIdentityDbContext dbContext,
-        IOutboxWriter outboxWriter,
         IConfiguration configuration,
         ILogger<RequestOtpCommandHandler> logger,
         IOtpSmsSender? otpSmsSender = null)
     {
         _dbContext = dbContext;
-        _outboxWriter = outboxWriter;
         _configuration = configuration;
         _logger = logger;
         _otpSmsSender = otpSmsSender;
@@ -54,6 +50,20 @@ public class RequestOtpCommandHandler : ICommandHandler<RequestOtpCommand, Reque
         var standardizedMobile = StandardizeMobile(command.Mobile);
         var now = DateTimeOffset.UtcNow;
         var fifteenMinutesAgo = now.AddMinutes(-15);
+
+        // Prevent SMS pumping / toll fraud by requiring a registered account while returning a generic response
+        var user = await _dbContext.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Mobile == standardizedMobile, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (user is null)
+        {
+            return Result<RequestOtpResult>.Success(new RequestOtpResult(
+                Success: true,
+                Message: "If this mobile number is registered, an OTP has been sent via SMS.",
+                CooldownSeconds: 60));
+        }
 
         // AUTH-003 Rate limiting: 3 per mobile per 15 min, 60s cooldown
         var recentChallenges = await _dbContext.OtpChallenges
@@ -81,10 +91,14 @@ public class RequestOtpCommandHandler : ICommandHandler<RequestOtpCommand, Reque
         }
 
         // Generate cryptographically secure 6-digit OTP
+        var secretKey = _configuration["Otp:SecretKey"];
+        if (string.IsNullOrWhiteSpace(secretKey))
+        {
+            throw new InvalidOperationException("Otp:SecretKey must be configured.");
+        }
+
         var otp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(System.Globalization.CultureInfo.InvariantCulture);
         var salt = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-        var secretKey = _configuration["Otp:SecretKey"] ?? "vidyalaya_otp_secure_hmac_key_2026";
-
         var otpHash = OtpChallenge.ComputeHash(otp, salt, secretKey);
 
         var challenge = new OtpChallenge
@@ -105,15 +119,6 @@ public class RequestOtpCommandHandler : ICommandHandler<RequestOtpCommand, Reque
         // Mask mobile in logs per AUTH-002
         var maskedMobile = MaskMobile(standardizedMobile);
         _logger.LogInformation("Issued 6-digit OTP challenge for {MaskedMobile}. Expires in 5 minutes.", maskedMobile);
-
-        // Enqueue SMS alert via Outbox in critical queue
-        await _outboxWriter.EnqueueAsync(new OtpRequestedIntegrationEvent(
-            standardizedMobile,
-            otp,
-            challenge.ExpiresAt),
-            tenantId: null,
-            queue: "critical",
-            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         if (_otpSmsSender is not null)
         {
@@ -147,5 +152,3 @@ public class RequestOtpCommandHandler : ICommandHandler<RequestOtpCommand, Reque
         return string.Concat(mobile.AsSpan(0, mobile.Length - 4), "****");
     }
 }
-
-public record OtpRequestedIntegrationEvent(string Mobile, string Otp, DateTimeOffset ExpiresAt);

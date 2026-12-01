@@ -87,7 +87,11 @@ public class FeesTests
         intentRes.Value.Amount.Should().Be(12500m);
 
         // FEE-003: Webhook rejects invalid signature
-        var config = new ConfigurationBuilder().Build();
+        var webhookSecret = "test_fee_webhook_secret_123456";
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Fees:WebhookSecret"] = webhookSecret
+        }).Build();
         var webhookHandler = new ProcessFeeWebhookCommandHandler(
             db, tc, outbox, config, NullLogger<ProcessFeeWebhookCommandHandler>.Instance);
 
@@ -97,7 +101,7 @@ public class FeesTests
 
         // Valid HMAC signature reconciles invoice & emits event
         var validSig = FeeWebhookCrypto.ComputeSignature(
-            FeeWebhookCrypto.DefaultSecret,
+            webhookSecret,
             intentRes.Value.MerchantTransactionRef,
             "Succeeded",
             "UTR99887766",
@@ -181,6 +185,55 @@ public class FeesTests
             res.IsSuccess.Should().BeTrue();
             invoiceNumbers.Add(res.Value.InvoiceNumber).Should().BeTrue();
         }
+    }
+
+    [Fact]
+    public async Task WebhookWithAmountMismatch_AndOfflineUpiIntent_ShouldFail()
+    {
+        // Arrange
+        var (db, tenantId, tc) = CreateInMemory();
+        var admin = new TestCurrentUser { TenantId = tenantId, Role = "SchoolAdmin" };
+        var outbox = new TestOutboxWriter();
+        var createInvoice = new CreateStudentInvoiceCommandHandler(db, tc, admin);
+        var inv = await createInvoice.HandleAsync(new CreateStudentInvoiceCommand(
+            Guid.CreateVersion7(),
+            "Riya Verma",
+            "ADM-99",
+            "Class 6",
+            "Term 1",
+            DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5)),
+            "dps@upi",
+            [new FeeHeadItemDto("Tuition", "Tuition", 5000m)]));
+        inv.IsSuccess.Should().BeTrue();
+
+        var intentHandler = new InitiateUpiPaymentCommandHandler(
+            db, tc, admin, new TestTenantService(), NullLogger<InitiateUpiPaymentCommandHandler>.Instance);
+        var intentRes = await intentHandler.HandleAsync(new InitiateUpiPaymentCommand(inv.Value.Id, 5000m));
+        intentRes.IsSuccess.Should().BeTrue();
+
+        const string secret = "test_fee_webhook_secret_123456";
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Fees:WebhookSecret"] = secret
+        }).Build();
+
+        var webhookHandler = new ProcessFeeWebhookCommandHandler(
+            db, tc, outbox, config, NullLogger<ProcessFeeWebhookCommandHandler>.Instance);
+
+        var forgedAmountSig = FeeWebhookCrypto.ComputeSignature(
+            secret, intentRes.Value.MerchantTransactionRef, "Succeeded", "UTR-TAMPERED", 1m);
+
+        var mismatchRes = await webhookHandler.HandleAsync(new ProcessFeeWebhookCommand(
+            intentRes.Value.MerchantTransactionRef, "UTR-TAMPERED", "Succeeded", 1m, forgedAmountSig));
+        mismatchRes.IsFailure.Should().BeTrue();
+        mismatchRes.Error.Code.Should().Be("AMOUNT_MISMATCH");
+
+        // Offline payment must reject UpiIntent
+        var offline = new RecordOfflineFeePaymentCommandHandler(db, tc, admin, outbox);
+        var upiOfflineRes = await offline.HandleAsync(new RecordOfflineFeePaymentCommand(
+            inv.Value.Id, 1000m, "UpiIntent", "REF-1", null));
+        upiOfflineRes.IsFailure.Should().BeTrue();
+        upiOfflineRes.Error.Code.Should().Be("INVALID_PAYMENT_METHOD");
     }
 
     private sealed class TestCurrentUser : ICurrentUser

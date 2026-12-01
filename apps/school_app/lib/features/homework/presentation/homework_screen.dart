@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -345,7 +346,7 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not publish homework: $e'), backgroundColor: AppColors.error),
+        SnackBar(content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to publish homework.')), backgroundColor: AppColors.error),
       );
     }
   }

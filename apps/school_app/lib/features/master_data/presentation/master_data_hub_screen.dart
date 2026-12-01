@@ -1,3 +1,4 @@
+import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,7 +68,7 @@ class _MasterDataHubScreenState extends ConsumerState<MasterDataHubScreen> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+          _errorMessage = ApiErrorMapper.toUserMessage(e, fallback: 'Unable to load school metadata.');
         });
       }
     }

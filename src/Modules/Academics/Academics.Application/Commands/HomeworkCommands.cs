@@ -35,6 +35,13 @@ public class PublishHomeworkCommandValidator : AbstractValidator<PublishHomework
         RuleFor(x => x.DueDate)
             .GreaterThanOrEqualTo(x => x.AssignedDate)
             .WithMessage("Due date must be on or after assigned date.");
+        RuleFor(x => x.AttachmentUrl)
+            .MaximumLength(500)
+            .Must(url => string.IsNullOrWhiteSpace(url) ||
+                         url.StartsWith("/api/v1/", StringComparison.OrdinalIgnoreCase) ||
+                         (Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+                          (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)))
+            .WithMessage("AttachmentUrl must be an HTTP(S) URL or internal API path.");
     }
 }
 

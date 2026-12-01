@@ -22,6 +22,7 @@ public class StaffDirectoryService : IStaffDirectory
         using (_systemScope.Begin($"StaffDirectoryService.GetActiveStaffAsync: tenant={tenantId}"))
         {
             var query = _db.Staff
+                .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(s => s.TenantId == tenantId && s.DeletedAt == null);
 

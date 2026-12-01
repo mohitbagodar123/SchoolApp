@@ -221,6 +221,13 @@ public class CreateStudentInvoiceCommandValidator : AbstractValidator<CreateStud
         RuleFor(x => x.StudentName).NotEmpty().MaximumLength(150);
         RuleFor(x => x.TermName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Items).NotEmpty();
+        RuleForEach(x => x.Items).ChildRules(item =>
+        {
+            item.RuleFor(i => i.HeadName).NotEmpty().MaximumLength(100);
+            item.RuleFor(i => i.Amount).GreaterThan(0);
+        });
+        RuleFor(x => x.ConcessionAmount).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.LateFeeAmount).GreaterThanOrEqualTo(0);
     }
 }
 

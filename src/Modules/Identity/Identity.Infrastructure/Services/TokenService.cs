@@ -23,7 +23,11 @@ public class TokenService : ITokenService
         _issuer = _configuration["Jwt:Issuer"] ?? "https://vidyalaya.local";
         _audience = _configuration["Jwt:Audience"] ?? "https://vidyalaya.local";
 
-        var secret = _configuration["Jwt:SigningKey"] ?? "default_development_secret_signing_key_at_least_32_chars_2026";
+        var secret = _configuration["Jwt:SigningKey"];
+        if (string.IsNullOrWhiteSpace(secret) || secret.Length < 32)
+        {
+            throw new InvalidOperationException("Jwt:SigningKey must be configured with at least 32 characters.");
+        }
         _signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
     }
 
@@ -34,7 +38,8 @@ public class TokenService : ITokenService
         ArgumentNullException.ThrowIfNull(deviceSession);
 
         var tokenHandler = new JwtSecurityTokenHandler();
-        var expiresMinutes = int.TryParse(_configuration["Jwt:AccessTokenMinutes"], out var mins) ? mins : 15;
+        var rawMinutes = int.TryParse(_configuration["Jwt:AccessTokenMinutes"], out var mins) ? mins : 15;
+        var expiresMinutes = Math.Clamp(rawMinutes, 1, 60);
         var expiresAt = DateTime.UtcNow.AddMinutes(expiresMinutes);
 
         // Claims per AUTH-005: sub, sid, role, mid, dev, ver (NO PII!)

@@ -149,11 +149,22 @@ public class GetStudentAttendanceHistoryQueryHandler : IQueryHandler<GetStudentA
 {
     private readonly IAttendanceDbContext _db;
     private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IUserDirectory? _userDirectory;
+    private readonly IGuardianLinks? _guardianLinks;
 
-    public GetStudentAttendanceHistoryQueryHandler(IAttendanceDbContext db, ITenantContext tenantContext)
+    public GetStudentAttendanceHistoryQueryHandler(
+        IAttendanceDbContext db,
+        ITenantContext tenantContext,
+        ICurrentUser? currentUser = null,
+        IUserDirectory? userDirectory = null,
+        IGuardianLinks? guardianLinks = null)
     {
         _db = db;
         _tenantContext = tenantContext;
+        _currentUser = currentUser;
+        _userDirectory = userDirectory;
+        _guardianLinks = guardianLinks;
     }
 
     public async Task<Result<StudentAttendanceSummaryDto>> HandleAsync(GetStudentAttendanceHistoryQuery query, CancellationToken cancellationToken = default)
@@ -162,6 +173,24 @@ public class GetStudentAttendanceHistoryQueryHandler : IQueryHandler<GetStudentA
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return Result<StudentAttendanceSummaryDto>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        if (_currentUser is { IsAuthenticated: true } &&
+            (string.Equals(_currentUser.Role, "Parent", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(_currentUser.Role, "Student", StringComparison.OrdinalIgnoreCase)) &&
+            _userDirectory is not null &&
+            _guardianLinks is not null)
+        {
+            var mobile = _currentUser.UserId.HasValue
+                ? await _userDirectory.GetUserMobileAsync(_currentUser.UserId.Value, cancellationToken)
+                : null;
+            var linked = !string.IsNullOrWhiteSpace(mobile)
+                ? await _guardianLinks.GetLinkedStudentsForGuardianMobileAsync(tenantId.Value, mobile, cancellationToken)
+                : [];
+            if (!linked.Any(s => s.StudentId == query.StudentId))
+            {
+                return Result<StudentAttendanceSummaryDto>.Failure(Error.Forbidden("ACCESS_DENIED", "You can only view attendance history for your own linked children."));
+            }
         }
 
         var entries = await _db.Entries

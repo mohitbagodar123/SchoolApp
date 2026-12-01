@@ -63,14 +63,38 @@ public class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCommand, T
                 {
                     _logger.LogWarning("Grace period retry detected for session {SessionId}", rotatedSession.Id);
                     var userG = await _dbContext.Users.FindAsync([rotatedSession.UserId], cancellationToken).ConfigureAwait(false);
-                    var membershipG = await _dbContext.Memberships
-                        .FirstOrDefaultAsync(x => x.UserId == rotatedSession.UserId && x.TenantId == rotatedSession.TenantId, cancellationToken)
-                        .ConfigureAwait(false);
-
-                    if (userG is not null && membershipG is not null)
+                    if (userG is not null && !userG.IsLockedOut(now))
                     {
-                        var tokensG = _tokenService.GenerateTokens(userG, membershipG, rotatedSession);
-                        return Result<TokenResponse>.Success(tokensG);
+                        var membershipG = await _dbContext.Memberships
+                            .FirstOrDefaultAsync(x => x.UserId == rotatedSession.UserId && x.TenantId == rotatedSession.TenantId && x.Status == MembershipStatus.Active, cancellationToken)
+                            .ConfigureAwait(false);
+
+                        if (membershipG is null && userG.IsSuperAdmin)
+                        {
+                            membershipG = new Membership
+                            {
+                                Id = Guid.CreateVersion7(),
+                                UserId = userG.Id,
+                                TenantId = rotatedSession.TenantId,
+                                Role = MembershipRoles.SuperAdmin,
+                                Status = MembershipStatus.Active
+                            };
+                        }
+
+                        if (membershipG is not null)
+                        {
+                            var graceOpaqueToken = _tokenService.GenerateOpaqueRefreshToken();
+                            var graceHash = _tokenService.HashRefreshToken(graceOpaqueToken);
+                            var isMobileG = string.Equals(rotatedSession.Platform, "Android", StringComparison.OrdinalIgnoreCase);
+                            rotatedSession.Rotate(graceHash, now.AddDays(isMobileG ? 90 : 30), now);
+                            await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+                            var tokensG = _tokenService.GenerateTokens(userG, membershipG, rotatedSession);
+                            return Result<TokenResponse>.Success(new TokenResponse(
+                                AccessToken: tokensG.AccessToken,
+                                RefreshToken: graceOpaqueToken,
+                                ExpiresInSeconds: tokensG.ExpiresInSeconds));
+                        }
                     }
                 }
 
@@ -111,6 +135,11 @@ public class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCommand, T
         if (user is null)
         {
             return Result<TokenResponse>.Failure(Error.Unauthorized("USER_NOT_FOUND", "User not found."));
+        }
+
+        if (user.IsLockedOut(now))
+        {
+            return Result<TokenResponse>.Failure(Error.Unauthorized("ACCOUNT_LOCKED", "Account is temporarily locked."));
         }
 
         var membership = await _dbContext.Memberships

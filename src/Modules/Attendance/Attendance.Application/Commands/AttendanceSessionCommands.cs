@@ -43,6 +43,7 @@ public class SubmitAttendanceSessionCommandHandler : ICommandHandler<SubmitAtten
     private readonly ISchoolSettingsService _settingsService;
     private readonly IOutboxWriter _outboxWriter;
     private readonly ILogger<SubmitAttendanceSessionCommandHandler> _logger;
+    private readonly ITenantService? _tenantService;
 
     public SubmitAttendanceSessionCommandHandler(
         IAttendanceDbContext db,
@@ -50,7 +51,8 @@ public class SubmitAttendanceSessionCommandHandler : ICommandHandler<SubmitAtten
         ICurrentUser currentUser,
         ISchoolSettingsService settingsService,
         IOutboxWriter outboxWriter,
-        ILogger<SubmitAttendanceSessionCommandHandler> logger)
+        ILogger<SubmitAttendanceSessionCommandHandler> logger,
+        ITenantService? tenantService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
@@ -58,6 +60,7 @@ public class SubmitAttendanceSessionCommandHandler : ICommandHandler<SubmitAtten
         _settingsService = settingsService;
         _outboxWriter = outboxWriter;
         _logger = logger;
+        _tenantService = tenantService;
     }
 
     public async Task<Result<AttendanceSessionDto>> HandleAsync(SubmitAttendanceSessionCommand command, CancellationToken cancellationToken = default)
@@ -94,7 +97,7 @@ public class SubmitAttendanceSessionCommandHandler : ICommandHandler<SubmitAtten
             var settings = await _settingsService.GetSettingsAsync(tenantId.Value, cancellationToken);
             if (settings != null && settings.CutOffTime > TimeSpan.Zero)
             {
-                var nowTime = DateTimeOffset.UtcNow.TimeOfDay;
+                var nowTime = await AttendanceCutOffHelper.GetLocalTimeOfDayAsync(_tenantService, tenantId.Value, DateTimeOffset.UtcNow, cancellationToken);
                 if (nowTime > settings.CutOffTime)
                 {
                     _logger.LogWarning("Teacher {UserId} attempted attendance submission after cut-off {CutOff}", userId, settings.CutOffTime);

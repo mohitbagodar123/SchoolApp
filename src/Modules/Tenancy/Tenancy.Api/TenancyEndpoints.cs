@@ -104,7 +104,7 @@ public static class TenancyEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/v1/schools/current/academic/years/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("CreateAcademicYear");
+        }).RequireAuthorization("perm:school.manage").WithName("CreateAcademicYear");
 
         academic.MapPut("/years/{id:guid}/current", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -112,7 +112,7 @@ public static class TenancyEndpoints
             return result.IsSuccess
                 ? Results.NoContent()
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("SetCurrentAcademicYear");
+        }).RequireAuthorization("perm:school.manage").WithName("SetCurrentAcademicYear");
 
         academic.MapGet("/classes", async (IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -128,7 +128,7 @@ public static class TenancyEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/v1/schools/current/academic/classes/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("CreateClass");
+        }).RequireAuthorization("perm:school.manage").WithName("CreateClass");
 
         academic.MapPost("/sections", async (CreateSectionCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -136,7 +136,7 @@ public static class TenancyEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/v1/schools/current/academic/sections/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("CreateSection");
+        }).RequireAuthorization("perm:school.manage").WithName("CreateSection");
 
         academic.MapGet("/subjects", async (IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -152,7 +152,7 @@ public static class TenancyEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/v1/schools/current/academic/subjects/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("CreateSubject");
+        }).RequireAuthorization("perm:school.manage").WithName("CreateSubject");
 
         // Imports
         var imports = endpoints.MapGroup("/api/v1/schools/current/imports")
@@ -161,13 +161,15 @@ public static class TenancyEndpoints
 
         imports.MapPost("/upload", async (IFormFile file, string type, bool? isDryRun, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
-            if (file is null || file.Length == 0)
+            const long maxCsvBytes = 5 * 1024 * 1024; // 5 MB limit
+            if (file is null || file.Length == 0 || file.Length > maxCsvBytes)
             {
-                return Results.BadRequest(new { error = "A valid CSV file must be provided." });
+                return Results.BadRequest(new { error = "A valid CSV file (<= 5 MB) must be provided." });
             }
 
+            var safeFileName = Path.GetFileName(file.FileName);
             await using var stream = file.OpenReadStream();
-            var command = new UploadImportFileCommand(type, file.FileName, stream, isDryRun ?? true);
+            var command = new UploadImportFileCommand(type, safeFileName, stream, isDryRun ?? true);
             var result = await dispatcher.SendAsync(command, ct);
 
             return result.IsSuccess

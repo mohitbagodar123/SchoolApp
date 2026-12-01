@@ -39,6 +39,7 @@ public class UpdateAttendanceEntryCommandHandler : ICommandHandler<UpdateAttenda
     private readonly ISchoolSettingsService _settingsService;
     private readonly IOutboxWriter _outboxWriter;
     private readonly ILogger<UpdateAttendanceEntryCommandHandler> _logger;
+    private readonly ITenantService? _tenantService;
 
     public UpdateAttendanceEntryCommandHandler(
         IAttendanceDbContext db,
@@ -46,7 +47,8 @@ public class UpdateAttendanceEntryCommandHandler : ICommandHandler<UpdateAttenda
         ICurrentUser currentUser,
         ISchoolSettingsService settingsService,
         IOutboxWriter outboxWriter,
-        ILogger<UpdateAttendanceEntryCommandHandler> logger)
+        ILogger<UpdateAttendanceEntryCommandHandler> logger,
+        ITenantService? tenantService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
@@ -54,6 +56,7 @@ public class UpdateAttendanceEntryCommandHandler : ICommandHandler<UpdateAttenda
         _settingsService = settingsService;
         _outboxWriter = outboxWriter;
         _logger = logger;
+        _tenantService = tenantService;
     }
 
     public async Task<Result<AttendanceEntryDto>> HandleAsync(UpdateAttendanceEntryCommand command, CancellationToken cancellationToken = default)
@@ -97,7 +100,7 @@ public class UpdateAttendanceEntryCommandHandler : ICommandHandler<UpdateAttenda
             var settings = await _settingsService.GetSettingsAsync(tenantId.Value, cancellationToken);
             if (settings != null && settings.CutOffTime > TimeSpan.Zero)
             {
-                var nowTime = DateTimeOffset.UtcNow.TimeOfDay;
+                var nowTime = await AttendanceCutOffHelper.GetLocalTimeOfDayAsync(_tenantService, tenantId.Value, DateTimeOffset.UtcNow, cancellationToken);
                 if (nowTime > settings.CutOffTime)
                 {
                     _logger.LogWarning("Teacher {UserId} attempted entry edit post cut-off", userId);

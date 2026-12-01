@@ -1,6 +1,9 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using School.Audit.Contracts;
+using School.Audit.Contracts.DTOs;
+using School.Identity.Contracts;
 using School.Records.Application.Common;
 using School.Records.Domain.Entities;
 using School.SharedKernel.CQRS;
@@ -21,17 +24,23 @@ public class UpdateStudentSensitiveInfoCommandHandler : ICommandHandler<UpdateSt
     private readonly ITenantContext _tenantContext;
     private readonly ISensitiveDataEncryptor _encryptor;
     private readonly ILogger<UpdateStudentSensitiveInfoCommandHandler> _logger;
+    private readonly IAuditWriter? _auditWriter;
+    private readonly ICurrentUser? _currentUser;
 
     public UpdateStudentSensitiveInfoCommandHandler(
         IRecordsDbContext db,
         ITenantContext tenantContext,
         ISensitiveDataEncryptor encryptor,
-        ILogger<UpdateStudentSensitiveInfoCommandHandler> logger)
+        ILogger<UpdateStudentSensitiveInfoCommandHandler> logger,
+        IAuditWriter? auditWriter = null,
+        ICurrentUser? currentUser = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _encryptor = encryptor;
         _logger = logger;
+        _auditWriter = auditWriter;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<bool>> HandleAsync(UpdateStudentSensitiveInfoCommand command, CancellationToken cancellationToken = default)
@@ -76,6 +85,17 @@ public class UpdateStudentSensitiveInfoCommandHandler : ICommandHandler<UpdateSt
         sensitiveInfo.Update(encryptedMedical, encryptedDisability, command.GovtIdNumber);
         await _db.SaveChangesAsync(cancellationToken);
 
+        if (_auditWriter is not null)
+        {
+            await _auditWriter.WriteAsync(new CreateAuditEntryDto(
+                currentTenantId,
+                _currentUser?.UserId ?? Guid.Empty,
+                _currentUser?.Role ?? "System",
+                "SENSITIVE_INFO_UPDATED",
+                "StudentSensitiveInfo",
+                student.Id.ToString()), cancellationToken);
+        }
+
         _logger.LogInformation("Updated encrypted sensitive info for student {StudentId}", student.Id);
         return Result<bool>.Success(true);
     }
@@ -94,15 +114,24 @@ public class GetStudentSensitiveInfoQueryHandler : IQueryHandler<GetStudentSensi
     private readonly IRecordsDbContext _db;
     private readonly ISensitiveDataEncryptor _encryptor;
     private readonly ILogger<GetStudentSensitiveInfoQueryHandler> _logger;
+    private readonly IAuditWriter? _auditWriter;
+    private readonly ICurrentUser? _currentUser;
+    private readonly ITenantContext? _tenantContext;
 
     public GetStudentSensitiveInfoQueryHandler(
         IRecordsDbContext db,
         ISensitiveDataEncryptor encryptor,
-        ILogger<GetStudentSensitiveInfoQueryHandler> logger)
+        ILogger<GetStudentSensitiveInfoQueryHandler> logger,
+        IAuditWriter? auditWriter = null,
+        ICurrentUser? currentUser = null,
+        ITenantContext? tenantContext = null)
     {
         _db = db;
         _encryptor = encryptor;
         _logger = logger;
+        _auditWriter = auditWriter;
+        _currentUser = currentUser;
+        _tenantContext = tenantContext;
     }
 
     public async Task<Result<StudentSensitiveInfoDto>> HandleAsync(GetStudentSensitiveInfoQuery query, CancellationToken cancellationToken = default)
@@ -113,9 +142,20 @@ public class GetStudentSensitiveInfoQueryHandler : IQueryHandler<GetStudentSensi
             .AsNoTracking()
             .FirstOrDefaultAsync(s => s.StudentId == query.StudentId, cancellationToken);
 
-        // STU-005: Log every read of sensitive fields in audit log
-        _logger.LogWarning("AUDIT: Sensitive medical/ID fields read for student {StudentId} at {Time}",
-            query.StudentId, DateTimeOffset.UtcNow);
+        // STU-005: Persist audit trail for every read of sensitive fields
+        if (_auditWriter is not null && _tenantContext?.TenantId is { } tid && tid != Guid.Empty)
+        {
+            await _auditWriter.WriteAsync(new CreateAuditEntryDto(
+                tid,
+                _currentUser?.UserId ?? Guid.Empty,
+                _currentUser?.Role ?? "System",
+                "SENSITIVE_INFO_READ",
+                "StudentSensitiveInfo",
+                query.StudentId.ToString()), cancellationToken);
+        }
+
+        _logger.LogWarning("AUDIT: Sensitive medical/ID fields read for student {StudentId} by actor {ActorUserId} at {Time}",
+            query.StudentId, _currentUser?.UserId, DateTimeOffset.UtcNow);
 
         if (sensitive is null)
         {

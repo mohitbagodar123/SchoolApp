@@ -89,11 +89,9 @@ public sealed class TwilioOtpSmsSender : IOtpSmsSender
             }
             else
             {
-                var errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                 _logger.LogError(
-                    "Twilio OTP SMS dispatch failed with HTTP {StatusCode}: {ErrorBody}",
-                    (int)response.StatusCode,
-                    errorBody);
+                    "Twilio OTP SMS dispatch failed with HTTP {StatusCode}.",
+                    (int)response.StatusCode);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

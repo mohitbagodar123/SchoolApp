@@ -53,7 +53,7 @@ public class SuspendSchoolCommandHandler : ICommandHandler<SuspendSchoolCommand,
             "SCHOOL_SUSPENDED",
             "School",
             command.SchoolId.ToString(),
-            AfterStateJson: $"{{\"Reason\":\"{command.Reason}\"}}"),
+            AfterStateJson: System.Text.Json.JsonSerializer.Serialize(new { command.Reason })),
             cancellationToken);
 
         return Result<bool>.Success(true);
@@ -170,7 +170,7 @@ public class UpdateSchoolLimitsCommandHandler : ICommandHandler<UpdateSchoolLimi
             "LIMITS_UPDATED",
             "SchoolLimits",
             command.SchoolId.ToString(),
-            AfterStateJson: $"{{\"MaxStudents\":{command.MaxStudents},\"SmsMonthlyCap\":{command.SmsMonthlyCap}}}"),
+            AfterStateJson: System.Text.Json.JsonSerializer.Serialize(new { command.MaxStudents, command.SmsMonthlyCap })),
             cancellationToken);
 
         return Result<bool>.Success(true);

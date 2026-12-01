@@ -239,6 +239,11 @@ public static class DatabaseInitializer
                 ALTER TABLE academics.exam_subjects ADD COLUMN IF NOT EXISTS "StartTime" character varying(20);
                 ALTER TABLE academics.exam_subjects ADD COLUMN IF NOT EXISTS "EndTime" character varying(20);
                 ALTER TABLE academics.exam_subjects ADD COLUMN IF NOT EXISTS "RoomNumber" character varying(50);
+
+                ALTER TABLE identity.otp_challenges ALTER COLUMN "RowVersion" SET DEFAULT 0;
+                ALTER TABLE identity.device_sessions ALTER COLUMN "RowVersion" SET DEFAULT 0;
+                ALTER TABLE identity.memberships ALTER COLUMN "RowVersion" SET DEFAULT 0;
+                ALTER TABLE identity.users ALTER COLUMN "RowVersion" SET DEFAULT 0;
                 CREATE INDEX IF NOT EXISTS "IX_teacher_substitutions_TenantId_Date_SubstituteTeacherStaffId_PeriodNumber"
                     ON academics.teacher_substitutions ("TenantId", "Date", "SubstituteTeacherStaffId", "PeriodNumber");
 

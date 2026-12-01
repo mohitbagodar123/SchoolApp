@@ -7,6 +7,7 @@ using School.Attendance.Contracts.Events;
 using School.Attendance.Domain.Entities;
 using School.Attendance.Domain.Enums;
 using School.Identity.Contracts;
+using School.Records.Contracts;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Outbox;
@@ -34,6 +35,13 @@ public class SubmitLeaveRequestCommandValidator : AbstractValidator<SubmitLeaveR
             .WithMessage("End date must be on or after start date.");
         RuleFor(x => x.Category).NotEmpty();
         RuleFor(x => x.Reason).NotEmpty().MaximumLength(500);
+        RuleFor(x => x.AttachmentUrl)
+            .MaximumLength(500)
+            .Must(url => string.IsNullOrWhiteSpace(url) ||
+                         url.StartsWith("/api/v1/", StringComparison.OrdinalIgnoreCase) ||
+                         (Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+                          (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)))
+            .WithMessage("AttachmentUrl must be an HTTP(S) URL or internal API path.");
     }
 }
 
@@ -44,19 +52,25 @@ public class SubmitLeaveRequestCommandHandler : ICommandHandler<SubmitLeaveReque
     private readonly ICurrentUser _currentUser;
     private readonly IOutboxWriter _outboxWriter;
     private readonly ILogger<SubmitLeaveRequestCommandHandler> _logger;
+    private readonly IUserDirectory? _userDirectory;
+    private readonly IGuardianLinks? _guardianLinks;
 
     public SubmitLeaveRequestCommandHandler(
         IAttendanceDbContext db,
         ITenantContext tenantContext,
         ICurrentUser currentUser,
         IOutboxWriter outboxWriter,
-        ILogger<SubmitLeaveRequestCommandHandler> logger)
+        ILogger<SubmitLeaveRequestCommandHandler> logger,
+        IUserDirectory? userDirectory = null,
+        IGuardianLinks? guardianLinks = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _currentUser = currentUser;
         _outboxWriter = outboxWriter;
         _logger = logger;
+        _userDirectory = userDirectory;
+        _guardianLinks = guardianLinks;
     }
 
     public async Task<Result<LeaveRequestDto>> HandleAsync(SubmitLeaveRequestCommand command, CancellationToken cancellationToken = default)
@@ -67,6 +81,24 @@ public class SubmitLeaveRequestCommandHandler : ICommandHandler<SubmitLeaveReque
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return Result<LeaveRequestDto>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        if (_currentUser.IsAuthenticated &&
+            (string.Equals(_currentUser.Role, "Parent", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(_currentUser.Role, "Student", StringComparison.OrdinalIgnoreCase)) &&
+            _userDirectory is not null &&
+            _guardianLinks is not null)
+        {
+            var mobile = _currentUser.UserId.HasValue
+                ? await _userDirectory.GetUserMobileAsync(_currentUser.UserId.Value, cancellationToken)
+                : null;
+            var linked = !string.IsNullOrWhiteSpace(mobile)
+                ? await _guardianLinks.GetLinkedStudentsForGuardianMobileAsync(tenantId.Value, mobile, cancellationToken)
+                : [];
+            if (!linked.Any(s => s.StudentId == command.StudentId))
+            {
+                return Result<LeaveRequestDto>.Failure(Error.Forbidden("ACCESS_DENIED", "You can only submit leave requests for your own linked children."));
+            }
         }
 
         if (!Enum.TryParse<LeaveCategory>(command.Category, true, out var category))
