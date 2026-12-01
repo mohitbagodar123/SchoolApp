@@ -49,10 +49,10 @@ public class OutboxProcessor : IOutboxProcessor
 
         // Fetch unprocessed rows with FOR UPDATE SKIP LOCKED
         var selectSql = @"
-            SELECT id, tenant_id, event_type, payload, retry_count
+            SELECT ""Id"", ""TenantId"", ""EventType"", ""Payload"", ""RetryCount""
             FROM platform.outbox
-            WHERE processed_at IS NULL AND queue = @queue
-            ORDER BY created_at ASC
+            WHERE ""ProcessedAt"" IS NULL AND ""Queue"" = @queue
+            ORDER BY ""CreatedAt"" ASC
             LIMIT @limit
             FOR UPDATE SKIP LOCKED;";
 
@@ -102,7 +102,7 @@ public class OutboxProcessor : IOutboxProcessor
 
                 using var updateCmd = connection.CreateCommand();
                 updateCmd.Transaction = transaction;
-                updateCmd.CommandText = "UPDATE platform.outbox SET processed_at = @now WHERE id = @id;";
+                updateCmd.CommandText = @"UPDATE platform.outbox SET ""ProcessedAt"" = @now WHERE ""Id"" = @id;";
 
                 var nowParam = updateCmd.CreateParameter();
                 nowParam.ParameterName = "@now";
@@ -122,11 +122,11 @@ public class OutboxProcessor : IOutboxProcessor
 
                 using var failCmd = connection.CreateCommand();
                 failCmd.Transaction = transaction;
-                failCmd.CommandText = "UPDATE platform.outbox SET retry_count = retry_count + 1, error = @error WHERE id = @id;";
+                failCmd.CommandText = @"UPDATE platform.outbox SET ""RetryCount"" = ""RetryCount"" + 1, ""Error"" = @error WHERE ""Id"" = @id;";
 
                 var errParam = failCmd.CreateParameter();
                 errParam.ParameterName = "@error";
-                errParam.Value = ex.Message;
+                errParam.Value = ex.Message.Length > 2048 ? ex.Message[..2048] : ex.Message;
                 failCmd.Parameters.Add(errParam);
 
                 var idParam = failCmd.CreateParameter();

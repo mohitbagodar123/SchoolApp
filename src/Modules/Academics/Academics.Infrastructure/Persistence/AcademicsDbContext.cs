@@ -24,6 +24,10 @@ public class AcademicsDbContext : DbContext, IAcademicsDbContext
     public DbSet<MarkEntry> MarkEntries => Set<MarkEntry>();
     public DbSet<MarkEntryVersion> MarkEntryVersions => Set<MarkEntryVersion>();
     public DbSet<ReportCard> ReportCards => Set<ReportCard>();
+    public DbSet<HomeworkAssignment> HomeworkAssignments => Set<HomeworkAssignment>();
+    public DbSet<HomeworkCompletion> HomeworkCompletions => Set<HomeworkCompletion>();
+    public DbSet<TimetableSlot> TimetableSlots => Set<TimetableSlot>();
+    public DbSet<TeacherSubstitution> TeacherSubstitutions => Set<TeacherSubstitution>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -129,6 +133,58 @@ public class AcademicsDbContext : DbContext, IAcademicsDbContext
             b.Property(r => r.OverallGrade).HasMaxLength(20).IsRequired();
             b.Property(r => r.PdfBlobKey).HasMaxLength(500).IsRequired();
             b.Property(r => r.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<HomeworkAssignment>(b =>
+        {
+            b.ToTable("homework_assignments");
+            b.HasKey(h => h.Id);
+            b.HasIndex(h => new { h.TenantId, h.SectionId, h.DueDate });
+            b.Property(h => h.SubjectName).HasMaxLength(100).IsRequired();
+            b.Property(h => h.Title).HasMaxLength(120).IsRequired();
+            b.Property(h => h.Instructions).HasMaxLength(1000).IsRequired();
+            b.Property(h => h.AttachmentUrl).HasMaxLength(500);
+            b.HasMany(h => h.Completions)
+                .WithOne()
+                .HasForeignKey(c => c.HomeworkAssignmentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<HomeworkCompletion>(b =>
+        {
+            b.ToTable("homework_completions");
+            b.HasKey(c => c.Id);
+            b.HasIndex(c => new { c.TenantId, c.HomeworkAssignmentId, c.StudentId }).IsUnique();
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<TimetableSlot>(b =>
+        {
+            b.ToTable("timetable_slots");
+            b.HasKey(t => t.Id);
+            b.HasIndex(t => new { t.TenantId, t.SectionId, t.DayOfWeek, t.PeriodNumber }).IsUnique();
+            b.HasIndex(t => new { t.TenantId, t.TeacherStaffId, t.DayOfWeek, t.PeriodNumber });
+            b.Property(t => t.SubjectName).HasMaxLength(100).IsRequired();
+            b.Property(t => t.SubjectCode).HasMaxLength(20);
+            b.Property(t => t.TeacherName).HasMaxLength(150).IsRequired();
+            b.Property(t => t.StartTime).HasMaxLength(10).IsRequired();
+            b.Property(t => t.EndTime).HasMaxLength(10).IsRequired();
+            b.Property(t => t.RoomNumber).HasMaxLength(50);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<TeacherSubstitution>(b =>
+        {
+            b.ToTable("teacher_substitutions");
+            b.HasKey(s => s.Id);
+            b.HasIndex(s => new { s.TenantId, s.Date, s.SubstituteTeacherStaffId, s.PeriodNumber });
+            b.Property(s => s.SubjectName).HasMaxLength(100).IsRequired();
+            b.Property(s => s.OriginalTeacherName).HasMaxLength(150).IsRequired();
+            b.Property(s => s.SubstituteTeacherName).HasMaxLength(150).IsRequired();
+            b.Property(s => s.Reason).HasMaxLength(250);
+            b.Property(s => s.Status).HasMaxLength(20).IsRequired();
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
     }

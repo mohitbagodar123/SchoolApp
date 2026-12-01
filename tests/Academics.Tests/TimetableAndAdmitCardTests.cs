@@ -1,0 +1,242 @@
+using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using School.Academics.Application.Commands.Timetable;
+using School.Academics.Application.Queries.AdmitCards;
+using School.Academics.Contracts.DTOs;
+using School.Academics.Domain.Entities;
+using School.Academics.Domain.Enums;
+using School.Records.Contracts;
+using School.Records.Contracts.DTOs;
+using School.Tenancy.Contracts;
+using School.Tenancy.Contracts.DTOs;
+using Xunit;
+
+namespace School.Academics.Tests;
+
+public class TimetableAndAdmitCardTests
+{
+    [Fact]
+    public async Task UpsertTimetableSlot_WhenTeacherHasClash_ShouldReturnConflict()
+    {
+        // Arrange
+        var (db, tenantId, tenantContext) = TestContextFactory.CreateInMemory();
+        var teacherStaffId = Guid.CreateVersion7();
+        var academicYearId = Guid.CreateVersion7();
+        var classRoomId = Guid.CreateVersion7();
+        var section1Id = Guid.CreateVersion7();
+        var section2Id = Guid.CreateVersion7();
+        var subjectId = Guid.CreateVersion7();
+
+        var handler = new UpsertTimetableSlotCommandHandler(db, tenantContext);
+
+        // 1. Create slot for Section 1, Monday Period 2
+        var firstSlotResult = await handler.HandleAsync(new UpsertTimetableSlotCommand(
+            null,
+            academicYearId,
+            classRoomId,
+            section1Id,
+            DayOfWeek.Monday,
+            2,
+            "09:15",
+            "10:00",
+            subjectId,
+            "Mathematics",
+            "041",
+            teacherStaffId,
+            "Sunita Sharma",
+            "Room 101"));
+
+        firstSlotResult.IsSuccess.Should().BeTrue();
+
+        // 2. Attempt to assign SAME teacher to Section 2 on Monday Period 2 (Clash!)
+        var clashResult = await handler.HandleAsync(new UpsertTimetableSlotCommand(
+            null,
+            academicYearId,
+            classRoomId,
+            section2Id,
+            DayOfWeek.Monday,
+            2,
+            "09:15",
+            "10:00",
+            subjectId,
+            "Mathematics",
+            "041",
+            teacherStaffId,
+            "Sunita Sharma",
+            "Room 102"));
+
+        clashResult.IsSuccess.Should().BeFalse();
+        clashResult.Error.Code.Should().Be("TEACHER_SCHEDULE_CLASH");
+    }
+
+    [Fact]
+    public async Task AssignSubstitution_ShouldSucceedAndPersist()
+    {
+        // Arrange
+        var (db, tenantId, tenantContext) = TestContextFactory.CreateInMemory();
+        var originalTeacherId = Guid.CreateVersion7();
+        var substituteTeacherId = Guid.CreateVersion7();
+        var sectionId = Guid.CreateVersion7();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var handler = new AssignTeacherSubstitutionCommandHandler(db, tenantContext);
+
+        var result = await handler.HandleAsync(new AssignTeacherSubstitutionCommand(
+            today,
+            null,
+            sectionId,
+            3,
+            "Science",
+            originalTeacherId,
+            "Rajesh Kumar",
+            substituteTeacherId,
+            "Anita Deshmukh",
+            "Medical Leave"));
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Status.Should().Be("Assigned");
+        result.Value.SubstituteTeacherName.Should().Be("Anita Deshmukh");
+    }
+
+    [Fact]
+    public async Task GetAdmitCardData_ShouldReturnStructuredAdmitCardAndSchedule()
+    {
+        // Arrange
+        var (db, tenantId, tenantContext) = TestContextFactory.CreateInMemory();
+        var academicYearId = Guid.CreateVersion7();
+        var classRoomId = Guid.CreateVersion7();
+        var sectionId = Guid.CreateVersion7();
+        var subjectId = Guid.CreateVersion7();
+        var studentId = Guid.CreateVersion7();
+
+        // Seed Exam with 1 Subject
+        var exam = Exam.Create(
+            tenantId,
+            academicYearId,
+            null,
+            "Half Yearly Examination 2026",
+            "HY2026",
+            new DateOnly(2026, 9, 15),
+            new DateOnly(2026, 9, 30));
+        exam.Publish();
+        exam.AddSubject(ExamSubject.Create(
+            tenantId,
+            exam.Id,
+            subjectId,
+            classRoomId,
+            100,
+            33,
+            1,
+            1));
+        db.Exams.Add(exam);
+        await db.SaveChangesAsync();
+
+        var studentDir = new TestStudentDirectory
+        {
+            Students =
+            [
+                new StudentSummaryDto(
+                    studentId,
+                    "DPS/2026/001",
+                    "Aarav",
+                    "Sharma",
+                    "Aarav Sharma",
+                    classRoomId,
+                    sectionId,
+                    "101",
+                    null,
+                    true)
+            ]
+        };
+
+        var subjectDir = new TestSubjectDirectory
+        {
+            Subjects =
+            [
+                new SubjectDto(subjectId, "Mathematics", "041", true)
+            ]
+        };
+
+        var tenantService = new TestTenantService();
+
+        var handler = new GetAdmitCardDataQueryHandler(
+            db,
+            tenantContext,
+            studentDir,
+            subjectDir,
+            tenantService);
+
+        // Act
+        var result = await handler.HandleAsync(new GetAdmitCardDataQuery(exam.Id, sectionId, studentId));
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle();
+        var card = result.Value[0];
+        card.StudentName.Should().Be("Aarav Sharma");
+        card.AdmissionNumber.Should().Be("DPS/2026/001");
+        card.RollNumber.Should().Be("101");
+        card.ExamTitle.Should().Be("Half Yearly Examination 2026");
+        card.ExamSchedule.Should().ContainSingle();
+        card.ExamSchedule[0].SubjectName.Should().Be("Mathematics");
+        card.ExamSchedule[0].SubjectCode.Should().Be("041");
+        card.Instructions.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task GetStudentIdCardsData_ShouldReturnFormattedIdCards()
+    {
+        // Arrange
+        var (db, tenantId, tenantContext) = TestContextFactory.CreateInMemory();
+        var sectionId = Guid.CreateVersion7();
+        var studentId = Guid.CreateVersion7();
+
+        var studentDir = new TestStudentDirectory
+        {
+            Students =
+            [
+                new StudentSummaryDto(
+                    studentId,
+                    "DPS/2026/001",
+                    "Aarav",
+                    "Sharma",
+                    "Aarav Sharma",
+                    Guid.NewGuid(),
+                    sectionId,
+                    "101",
+                    null,
+                    true)
+            ]
+        };
+
+        var tenantService = new TestTenantService();
+        var handler = new GetStudentIdCardsDataQueryHandler(tenantContext, studentDir, tenantService);
+
+        // Act
+        var result = await handler.HandleAsync(new GetStudentIdCardsDataQuery(sectionId, studentId));
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle();
+        var idCard = result.Value[0];
+        idCard.StudentName.Should().Be("Aarav Sharma");
+        idCard.AdmissionNumber.Should().Be("DPS/2026/001");
+        idCard.RollNumber.Should().Be("101");
+        idCard.SchoolName.Should().Be("Delhi Public School");
+    }
+}
+
+public class TestSubjectDirectory : ISubjectDirectory
+{
+    public List<SubjectDto> Subjects { get; set; } = [];
+
+    public Task<SubjectDto?> GetSubjectByIdAsync(Guid tenantId, Guid subjectId, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Subjects.FirstOrDefault(subject => subject.Id == subjectId));
+    }
+
+    public Task<List<SubjectDto>> GetSubjectsAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Subjects);
+    }
+}

@@ -23,6 +23,7 @@ public class AttendanceDbContext : DbContext, IAttendanceDbContext
     public DbSet<AttendanceEntry> Entries => Set<AttendanceEntry>();
     public DbSet<AttendanceAudit> Audits => Set<AttendanceAudit>();
     public DbSet<AttendanceEditRequest> EditRequests => Set<AttendanceEditRequest>();
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
     public DbSet<ProcessedSyncOp> ProcessedSyncOps => Set<ProcessedSyncOp>();
 
     public async Task<long> NextSyncSeqAsync(CancellationToken cancellationToken = default)
@@ -105,6 +106,20 @@ public class AttendanceDbContext : DbContext, IAttendanceDbContext
             b.Property(r => r.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
             b.Property(r => r.Reason).HasMaxLength(500).IsRequired();
             b.Property(r => r.DecisionNotes).HasMaxLength(500);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<LeaveRequest>(b =>
+        {
+            b.ToTable("leave_requests");
+            b.HasKey(l => l.Id);
+            b.HasIndex(l => new { l.TenantId, l.StudentId, l.StartDate, l.EndDate });
+            b.HasIndex(l => new { l.TenantId, l.SectionId, l.Status });
+            b.Property(l => l.Category).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(l => l.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(l => l.Reason).HasMaxLength(500).IsRequired();
+            b.Property(l => l.AttachmentUrl).HasMaxLength(500);
+            b.Property(l => l.DecisionNotes).HasMaxLength(500);
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
 

@@ -1,0 +1,252 @@
+using Microsoft.EntityFrameworkCore;
+using School.Records.Application.Common;
+using School.Records.Contracts;
+using School.Records.Domain.Entities;
+
+namespace School.Records.Infrastructure.Services;
+
+public class RecordsImportService : IRecordsImportService
+{
+    private readonly IRecordsDbContext _db;
+
+    public RecordsImportService(IRecordsDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<ImportApplyResultDto> ImportStudentsAsync(
+        Guid tenantId,
+        IReadOnlyList<StudentImportRowDto> rows,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        var created = 0;
+        var updated = 0;
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var row in rows)
+        {
+            var admNo = row.AdmissionNumber.Trim();
+            var student = await _db.Students
+                .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.AdmissionNumber == admNo, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (student is null)
+            {
+                student = new Student
+                {
+                    TenantId = tenantId,
+                    AdmissionNumber = admNo,
+                    FirstName = row.FirstName.Trim(),
+                    LastName = row.LastName.Trim(),
+                    DateOfBirth = row.DateOfBirth,
+                    Gender = string.IsNullOrWhiteSpace(row.Gender) ? "Other" : row.Gender.Trim(),
+                    CurrentClassRoomId = row.ClassRoomId,
+                    CurrentSectionId = row.SectionId,
+                    RollNumber = row.RollNumber?.Trim(),
+                    Address = row.Address?.Trim(),
+                    IsActive = true,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+                _db.Students.Add(student);
+                created++;
+            }
+            else
+            {
+                student.UpdateProfile(
+                    row.FirstName,
+                    row.LastName,
+                    row.DateOfBirth,
+                    string.IsNullOrWhiteSpace(row.Gender) ? student.Gender : row.Gender.Trim(),
+                    row.Address,
+                    student.PreviousSchool,
+                    student.PhotoUrl);
+                student.AssignSection(row.ClassRoomId, row.SectionId, row.RollNumber);
+                if (student.DeletedAt.HasValue)
+                {
+                    student.Restore();
+                }
+                updated++;
+            }
+
+            if (!string.IsNullOrWhiteSpace(row.GuardianMobile))
+            {
+                var mobile = NormalizeIndianMobile(row.GuardianMobile);
+                var guardian = await _db.Guardians
+                    .FirstOrDefaultAsync(g => g.TenantId == tenantId && g.Mobile == mobile && g.DeletedAt == null, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (guardian is null)
+                {
+                    var (gFirst, gLast) = SplitFullName(row.GuardianName, row.LastName);
+                    guardian = new Guardian
+                    {
+                        TenantId = tenantId,
+                        Mobile = mobile,
+                        FirstName = gFirst,
+                        LastName = gLast,
+                        Address = row.Address?.Trim(),
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    };
+                    _db.Guardians.Add(guardian);
+                }
+
+                var linkExists = await _db.GuardianStudentLinks
+                    .AnyAsync(l => l.TenantId == tenantId && l.GuardianId == guardian.Id && l.StudentId == student.Id, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (!linkExists)
+                {
+                    _db.GuardianStudentLinks.Add(new GuardianStudentLink
+                    {
+                        TenantId = tenantId,
+                        GuardianId = guardian.Id,
+                        StudentId = student.Id,
+                        Relationship = string.IsNullOrWhiteSpace(row.GuardianRelationship) ? "Parent" : row.GuardianRelationship.Trim(),
+                        IsPrimaryContact = true,
+                        CanPickUp = true,
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    });
+                }
+            }
+        }
+
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new ImportApplyResultDto(created, updated);
+    }
+
+    public async Task<ImportApplyResultDto> ImportStaffAsync(
+        Guid tenantId,
+        IReadOnlyList<StaffImportRowDto> rows,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        var created = 0;
+        var updated = 0;
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var row in rows)
+        {
+            var empCode = row.EmployeeCode.Trim();
+            var staff = await _db.Staff
+                .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.EmployeeCode == empCode, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (staff is null)
+            {
+                staff = new Staff
+                {
+                    TenantId = tenantId,
+                    EmployeeCode = empCode,
+                    FirstName = row.FirstName.Trim(),
+                    LastName = row.LastName.Trim(),
+                    Email = row.Email.Trim().ToLowerInvariant(),
+                    Mobile = NormalizeIndianMobile(row.Mobile),
+                    Role = string.IsNullOrWhiteSpace(row.Role) ? "Teacher" : row.Role.Trim(),
+                    Designation = row.Designation?.Trim(),
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+                _db.Staff.Add(staff);
+                created++;
+            }
+            else
+            {
+                staff.FirstName = row.FirstName.Trim();
+                staff.LastName = row.LastName.Trim();
+                staff.Email = row.Email.Trim().ToLowerInvariant();
+                staff.Mobile = NormalizeIndianMobile(row.Mobile);
+                staff.Role = string.IsNullOrWhiteSpace(row.Role) ? staff.Role : row.Role.Trim();
+                staff.Designation = row.Designation?.Trim();
+                staff.DeletedAt = null;
+                staff.UpdatedAt = now;
+                updated++;
+            }
+        }
+
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new ImportApplyResultDto(created, updated);
+    }
+
+    public async Task<ImportApplyResultDto> ImportGuardiansAsync(
+        Guid tenantId,
+        IReadOnlyList<GuardianImportRowDto> rows,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        var created = 0;
+        var updated = 0;
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var row in rows)
+        {
+            var mobile = NormalizeIndianMobile(row.Mobile);
+            var guardian = await _db.Guardians
+                .FirstOrDefaultAsync(g => g.TenantId == tenantId && g.Mobile == mobile, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (guardian is null)
+            {
+                guardian = new Guardian
+                {
+                    TenantId = tenantId,
+                    Mobile = mobile,
+                    FirstName = row.FirstName.Trim(),
+                    LastName = row.LastName.Trim(),
+                    Email = row.Email?.Trim().ToLowerInvariant(),
+                    Address = row.Address?.Trim(),
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+                _db.Guardians.Add(guardian);
+                created++;
+            }
+            else
+            {
+                guardian.FirstName = row.FirstName.Trim();
+                guardian.LastName = row.LastName.Trim();
+                guardian.Email = row.Email?.Trim().ToLowerInvariant();
+                guardian.Address = row.Address?.Trim();
+                guardian.DeletedAt = null;
+                guardian.UpdatedAt = now;
+                updated++;
+            }
+        }
+
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new ImportApplyResultDto(created, updated);
+    }
+
+    private static string NormalizeIndianMobile(string raw)
+    {
+        var digits = new string(raw.Where(char.IsDigit).ToArray());
+        if (digits.Length == 10)
+        {
+            return "+91" + digits;
+        }
+        if (digits.Length == 12 && digits.StartsWith("91", StringComparison.Ordinal))
+        {
+            return "+" + digits;
+        }
+        return raw.Trim();
+    }
+
+    private static (string FirstName, string LastName) SplitFullName(string? fullName, string fallbackLastName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName))
+        {
+            return ("Guardian", fallbackLastName.Trim());
+        }
+
+        var parts = fullName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 1
+            ? (parts[0], fallbackLastName.Trim())
+            : (parts[0], parts[1]);
+    }
+}

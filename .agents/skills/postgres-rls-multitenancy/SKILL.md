@@ -25,8 +25,8 @@ BEGIN
   EXECUTE format(
     'DROP POLICY IF EXISTS tenant_isolation ON %s; ' ||
     'CREATE POLICY tenant_isolation ON %s ' ||
-    '  USING (tenant_id = current_setting(''app.tenant_id'', true)::uuid) ' ||
-    '  WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true)::uuid);',
+    '  USING (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid) ' ||
+    '  WITH CHECK (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid);',
     table_name, table_name
   );
 END;

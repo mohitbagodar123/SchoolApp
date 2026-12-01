@@ -31,17 +31,20 @@ public class RequestOtpCommandHandler : ICommandHandler<RequestOtpCommand, Reque
     private readonly IOutboxWriter _outboxWriter;
     private readonly IConfiguration _configuration;
     private readonly ILogger<RequestOtpCommandHandler> _logger;
+    private readonly IOtpSmsSender? _otpSmsSender;
 
     public RequestOtpCommandHandler(
         IIdentityDbContext dbContext,
         IOutboxWriter outboxWriter,
         IConfiguration configuration,
-        ILogger<RequestOtpCommandHandler> logger)
+        ILogger<RequestOtpCommandHandler> logger,
+        IOtpSmsSender? otpSmsSender = null)
     {
         _dbContext = dbContext;
         _outboxWriter = outboxWriter;
         _configuration = configuration;
         _logger = logger;
+        _otpSmsSender = otpSmsSender;
     }
 
     public async Task<Result<RequestOtpResult>> HandleAsync(RequestOtpCommand command, CancellationToken cancellationToken = default)
@@ -111,6 +114,11 @@ public class RequestOtpCommandHandler : ICommandHandler<RequestOtpCommand, Reque
             tenantId: null,
             queue: "critical",
             cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        if (_otpSmsSender is not null)
+        {
+            await _otpSmsSender.SendOtpAsync(standardizedMobile, otp, challenge.ExpiresAt, cancellationToken).ConfigureAwait(false);
+        }
 
         // AUTH-003: Generic response shape for all requests
         return Result<RequestOtpResult>.Success(new RequestOtpResult(

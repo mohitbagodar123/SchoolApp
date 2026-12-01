@@ -394,69 +394,97 @@ Every requirement ID shall appear in at least one automated test name or manual 
 
 ---
 
-## 10. Post-MVP & Adoption Roadmap Requirements (Future Implementation)
+## 10. Post-MVP & Adoption Roadmap Requirements (Benchmarked vs. K-12 Portals)
 
-The following requirements govern Phase 2 and adoption multiplier features identified during school field feedback to maximize daily active engagement, parent retention, and administrative lock-in.
+The following requirements govern Phase 2/3 and daily-habit adoption features benchmarked against leading Indian & global K-12 portals (Edunext, MyClassboard, Teachmint, Fedena, Entab CampusCare, ClassDojo). Status badges track actual implementation in this repository: **`Implemented`** (backend + API + UI/tests complete), **`Partial`** (backend or partial UI only), **`Planned`** (not yet built).
+
+### 10.0 MVP Core Implementation Status Summary
+
+| Module Prefix | Range | Current Status | Notes |
+|---|---|---|---|
+| `TEN` | `TEN-001`..`TEN-008`, `TEN-010` | **Implemented** | Multi-tenant RLS (`school_app` + `TenantTransactionInterceptor`), onboarding, CSV dry-run/commit, settings, plan limits. (`TEN-009` Promotion is `Planned` under `PRO-001..003`). |
+| `AUTH` | `AUTH-001`..`AUTH-008`, `AUTH-010` | **Implemented** | OTP + HMAC-SHA256 + rate limit, Argon2id staff login + lockout, JWT + rotating refresh tokens, school switch, device sessions. (`AUTH-009`, `AUTH-011`, `AUTH-012` are `Partial`/`Planned`). |
+| `ATT` | `ATT-001`..`ATT-002`, `ATT-004`..`ATT-016` | **Implemented** | Sessions, 2-tap UI, Drift offline queue, `/sync/push` & `/sync/pull`, cut-off & edit requests, audit, `AbsenceRecorded` outbox + SMS fallback, reports. (`ATT-003` benchmark, `ATT-017` staff leave, `ATT-018` nightly job are `Partial`/`Planned`). |
+| `STU` | `STU-001`..`STU-007`, `STU-009`..`STU-010` | **Implemented** | Students, guardians, AES-256-GCM sensitive fields + read audit, search, soft-delete, DPDP consent & withdrawal. (`STU-008` history is `Partial`; `STU-011` binary storage is `Partial`). |
+| `ACA` | `ACA-001`..`ACA-011` | **Implemented** | Exams, subjects, grade scales, bulk marks + concurrency, workflow transitions + reopen, QuestPDF English/Devanagari report cards, publish notify, read receipt, results. (`ACA-012` `FLAG_SECURE` is `Planned`). |
+| `COM` | `COM-001`..`COM-014` | **Implemented** | Teacher/Admin composer, scheduling/outbox queues, audience dedupe, FCM/SMS fallback + DLT cap ledger, retry + dead state, DLR webhook, inbox/ack/lang. |
+| `ADM` | `ADM-001`..`ADM-006` | **Implemented** | Admin dashboard, teacher assignments, substitute grants (`API`), immutable audit log & search, CSV exports. (`ADM-007` 3-yr archive cron is `Planned`). |
+| `PLT` | `PLT-001`..`PLT-003`, `PLT-006` | **Implemented** | Platform overview/school limits, `TENANT_SUSPENDED` block, SMS cap, whitelisted `ISystemScope`. (`PLT-004` impersonation, `PLT-005` feature flags are `Planned`). |
 
 ### 10.1 Digital Homework & Daily Class Diary (`HW`)
 
-| ID | Requirement statement | Priority | Acceptance criterion (G / W / T) |
-|---|---|---|---|
-| HW-001 | The system shall allow assigned subject teachers to publish a daily homework assignment specifying subject, title, instructions, due date, and optional attachment (PDF/image up to 5 MB) | Should | G: Class 10A Math teacher. W: submits homework for tomorrow. T: homework stored with tenant and class isolation; client syncs within 60 s |
-| HW-002 | The system shall cache homework assignments offline in local encrypted SQLite and display today's and pending homework to students and parents | Should | G: parent opens app offline. W: views homework. T: cached entries for active academic week rendered with due dates |
-| HW-003 | The system shall emit a `HomeworkPublished` event on submission and dispatch a batched daily diary push notification to linked parents at 15:30 IST | Should | G: 3 teachers post homework. W: daily batch job runs. T: single consolidated "Daily Diary" notification sent to parent |
-| HW-004 | The system shall let teachers toggle a binary completion flag (`Done` / `Incomplete`) per student during class without affecting scholastic grades | Could | G: teacher opens homework tracker. W: marks 5 incomplete. T: completion status logged; visible to parent in diary |
+| ID | Requirement statement | Priority | Status | Acceptance criterion (G / W / T) |
+|---|---|---|---|---|
+| HW-001 | The system shall allow assigned subject teachers to publish a daily homework assignment specifying subject, title, instructions, due date, and optional attachment (PDF/image up to 5 MB) | Should | Implemented | G: Class 10A Math teacher. W: submits homework for tomorrow. T: homework stored with tenant and class isolation; client syncs within 60 s |
+| HW-002 | The system shall cache homework assignments offline in local encrypted SQLite and display today's and pending homework to students and parents | Should | Partial (Diary UI + `SharedPreferences` offline cache built; Drift SQLite table pending) | G: parent opens app offline. W: views homework. T: cached entries for active academic week rendered with due dates |
+| HW-003 | The system shall emit a `HomeworkPublished` event on submission and dispatch a batched daily diary push notification to linked parents at 15:30 IST | Should | Implemented | G: teachers post homework. W: 15:30 IST `DailyScheduledJobsWorker` runs. T: `DailyHomeworkDiaryDigestEvent` & `HomeworkPublishedEvent` queued in outbox |
+| HW-004 | The system shall let teachers toggle a binary completion flag (`Done` / `Incomplete`) per student during class without affecting scholastic grades | Could | Implemented | G: teacher opens homework tracker. W: marks 5 incomplete. T: completion status logged; visible to parent in diary |
 
 ### 10.2 Parent Prior Leave Request Workflow (`LV`)
 
-| ID | Requirement statement | Priority | Acceptance criterion (G / W / T) |
-|---|---|---|---|
-| LV-001 | The system shall let parents submit a student leave request specifying start date, end date, reason category (`Medical`, `Family Event`, `Other`), text note, and optional medical certificate | Should | G: parent of student. W: submits 2-day leave request. T: request stored in `attendance.leave_requests` with `Pending` status; notification sent to class teacher |
-| LV-002 | The system shall let the class teacher or School Admin approve or reject the leave request with an optional remark | Should | G: class teacher. W: approves leave request. T: status updated to `Approved`; parent notified; audit row appended |
-| LV-003 | The system shall automatically pre-populate the student's morning attendance as `Approved Leave` on approved dates, and shall suppress the automated `AbsenceRecorded` push and DLT-SMS alerts | Should | G: approved leave for today. W: morning roll call submitted with student absent. T: attendance marked `Leave`; zero absence alerts dispatched to parent |
+| ID | Requirement statement | Priority | Status | Acceptance criterion (G / W / T) |
+|---|---|---|---|---|
+| LV-001 | The system shall let parents submit a student leave request specifying start date, end date, reason category (`Medical`, `Family Event`, `Other`), text note, and optional medical certificate | Should | Implemented | G: parent of student. W: submits 2-day leave request. T: request stored in `attendance.leave_requests` with `Pending` status; notification sent to class teacher |
+| LV-002 | The system shall let the class teacher or School Admin approve or reject the leave request with an optional remark | Should | Implemented | G: class teacher. W: approves leave request. T: status updated to `Approved`; parent notified; audit row appended |
+| LV-003 | The system shall automatically pre-populate the student's morning attendance as `Approved Leave` on approved dates, and shall suppress the automated `AbsenceRecorded` push and DLT-SMS alerts | Should | Implemented | G: approved leave for today. W: morning roll call submitted with student absent. T: attendance marked `Excused` ("Approved Leave"); zero absence alerts dispatched to parent |
 
 ### 10.3 Classroom Timetable & One-Tap Substitute Coverage (`TTB`)
 
-| ID | Requirement statement | Priority | Acceptance criterion (G / W / T) |
-|---|---|---|---|
-| TTB-001 | The system shall let the School Admin configure weekly class schedules (periods 1 to 8, subject, room, teacher) with automatic double-booking conflict detection | Should | G: teacher already assigned to 9B Period 3. W: admin assigns same teacher to 10A Period 3. T: 409 `TEACHER_SCHEDULE_CONFLICT` |
-| TTB-002 | The system shall let the School Admin assign a substitute teacher for absent staff for specific dates and periods; the substitute shall automatically receive scoped roster and marks access | Should | G: teacher on sick leave. W: admin grants substitute cover to Teacher B. T: Teacher B sees class in roster; actions audited as substitute |
-| TTB-003 | The system shall display today's and tomorrow's bell schedule to students and parents with subject book packing recommendations | Could | G: student opens timetable. W: views tomorrow. T: periods and required textbooks displayed |
+| ID | Requirement statement | Priority | Status | Acceptance criterion (G / W / T) |
+|---|---|---|---|---|
+| TTB-001 | The system shall let the School Admin configure weekly class schedules (periods 1 to 8, subject, room, teacher) with automatic double-booking conflict detection | Should | Planned | G: teacher already assigned to 9B Period 3. W: admin assigns same teacher to 10A Period 3. T: 409 `TEACHER_SCHEDULE_CONFLICT` |
+| TTB-002 | The system shall let the School Admin assign a substitute teacher for absent staff for specific dates and periods; the substitute shall automatically receive scoped roster and marks access | Should | Partial (`Dashboard` `SubstituteGrant` API exists; UI & period-level timetable pending) | G: teacher on sick leave. W: admin grants substitute cover to Teacher B. T: Teacher B sees class in roster; actions audited as substitute |
+| TTB-003 | The system shall display today's and tomorrow's bell schedule to students and parents with subject book packing recommendations | Could | Planned | G: student opens timetable. W: views tomorrow. T: periods and required textbooks displayed |
 
-### 10.4 Annual Student Promotion & Section Rollover Engine (`PRO`)
+### 10.4 Annual Student Promotion, Certificates & Compliance (`PRO`, `STU`)
 
-| ID | Requirement statement | Priority | Acceptance criterion (G / W / T) |
-|---|---|---|---|
-| PRO-001 | The system shall provide an automated year-end rollover wizard to promote students from Class $N$ to Class $N+1$ into a new Academic Year | Should | G: active year 2026-2027. W: rollover executed. T: students enrolled in 2027-2028; past academic records preserved immutable |
-| PRO-002 | The system shall preserve historical enrollment links so that promoted students and parents retain lifetime read-only access to past years' QuestPDF report cards and attendance logs | Should | G: student promoted to Class 11. W: opens Grade 10 history. T: past report card PDF retrieved seamlessly |
-| PRO-003 | The system shall archive graduating Class 12 students into `records.alumni` upon graduation while terminating active daily attendance requirements | Should | G: Class 12 batch finishes. W: admin marks graduated. T: active memberships end; records retained for TC generation |
+| ID | Requirement statement | Priority | Status | Acceptance criterion (G / W / T) |
+|---|---|---|---|---|
+| PRO-001 | The system shall provide an automated year-end rollover wizard to promote students from Class $N$ to Class $N+1$ into a new Academic Year | Should | Planned | G: active year 2026-2027. W: rollover executed. T: students enrolled in 2027-2028; past academic records preserved immutable |
+| PRO-002 | The system shall preserve historical enrollment links so that promoted students and parents retain lifetime read-only access to past years' QuestPDF report cards and attendance logs | Should | Planned | G: student promoted to Class 11. W: opens Grade 10 history. T: past report card PDF retrieved seamlessly |
+| PRO-003 | The system shall archive graduating Class 12 students into `records.alumni` upon graduation while terminating active daily attendance requirements | Should | Planned | G: Class 12 batch finishes. W: admin marks graduated. T: active memberships end; records retained for TC generation |
+| PRO-004 | The system shall generate serial-numbered Transfer Certificates (TC), Bonafide Certificates, and Character Certificates via QuestPDF with school branding and audit log | Should | Planned | G: student leaves school. W: Admin issues TC. T: QuestPDF generated with unique serial no., archived in storage, audit row appended |
+| STU-012 | The system shall store and validate optional UDISE+ Permanent Education Number (PEN) and 12-digit APAAR ID per student and export UDISE+-aligned CSV files | Should | Planned | G: valid 12-digit APAAR ID entered. W: UDISE export run. T: formatted report downloadable by School Admin |
+| STU-013 | The system shall let teachers record positive behavioral/co-curricular remarks and recognition badges visible to parents without exposing notes to other students | Could | Planned | G: teacher awards "Leadership" badge. W: saved. T: parent sees badge in child feed; other parents see nothing |
+| ACA-013 | The system shall support NEP 2020 holistic / co-scholastic descriptive grading (Art, Sports, Discipline, Life Skills) on term mark sheets and QuestPDF report cards | Should | Planned | G: co-scholastic rubric configured. W: grades saved & published. T: rendered cleanly in report card PDF |
 
-### 10.5 Online UPI Fee Collection & Automated Reconciliation (`FEE`)
+### 10.5 Online UPI Fee Collection, Monthly Roster & Automated Reconciliation (`FEE`)
 
-| ID | Requirement statement | Priority | Acceptance criterion (G / W / T) |
-|---|---|---|---|
-| FEE-001 | The system shall allow the School Admin to define term-wise fee structures per grade level (Tuition, Transport, Lab, Activity) with due dates | Could | G: admin configures Term 1 fee. W: saved. T: fee schedule published to all enrolled student ledgers |
-| FEE-002 | The system shall allow parents to view outstanding fee dues and initiate payment via Indian UPI intent (GPay, PhonePe, Paytm, BHIM) or Netbanking | Could | G: parent in portal. W: clicks Pay Fee. T: UPI payment intent generated with unique merchant reference |
-| FEE-003 | The system shall verify the payment gateway webhook signature, reconcile the transaction in the tenant ledger, and generate a tamper-proof QuestPDF receipt with QR verification | Could | G: successful payment callback. W: webhook verified. T: ledger updated to `Paid`; digital receipt issued with SHA-256 QR code |
-| FEE-004 | The system shall dispatch automated gentle dues reminders via push notification 3 days prior to the quarterly deadline, subject to school settings | Could | G: unpaid ledger 3 days before due date. W: reminder cron triggers. T: push notification sent to primary guardian |
+| ID | Requirement statement | Priority | Status | Acceptance criterion (G / W / T) |
+|---|---|---|---|---|
+| FEE-001 | The system shall allow the School Admin to define monthly fee structures per grade level (Tuition, Transport, Lab, Activity) with custom monthly due dates (April to March) | Could | Implemented | G: admin configures Monthly fee (e.g., April 2026). W: saved & published to section. T: fee structure and itemized student monthly invoices persisted in `fees` schema with RLS |
+| FEE-002 | The system shall allow parents to view outstanding fee dues and initiate payment via Indian UPI intent (GPay, PhonePe, Paytm, BHIM) or Netbanking | Could | Implemented | G: parent in portal. W: clicks Pay via UPI. T: NPCI `upi://pay?...` payment intent generated with unique merchant reference (`VIDY...`); counter Cash/Cheque also supported |
+| FEE-003 | The system shall verify the payment gateway webhook signature, reconcile the transaction in the tenant ledger, and generate a tamper-proof QuestPDF receipt with QR verification | Could | Implemented | G: signed payment callback (`X-Fee-Signature` HMAC-SHA256). W: webhook verified. T: ledger reconciled to `Paid` and bilingual QuestPDF receipt issued with SHA-256 verification hash |
+| FEE-004 | The system shall dispatch automated gentle dues reminders via push notification 3 days prior to the monthly deadline, subject to school settings | Could | Implemented | G: unpaid ledger 3 days before due date. W: `DailyScheduledJobsWorker` (09:00 IST) or `/api/v1/fees/reminders/dispatch` runs. T: `FeeDueReminderEvent` queued in outbox |
+| FEE-005 | The system shall provide a Class- and Section-wise fee roster grid filterable by Class, Section, Month (April to March), Status (Paid, Partial, Overdue), and student search (Name, Roll, Admission No), accessible to both SchoolAdmin and Class Teachers (`FeesRead`) | Should | Planned | G: fee clerk or class teacher selects Class 10-A and Month April 2026. W: query evaluated. T: displays all students with Billed, Concession, Paid, Balance, Status, and action buttons |
+| FEE-006 | The system shall allow Fee Counter Operators to record offline counter payments (Cash, Cheque, DD, POS swipe) with manual late fee / waiver entry and issue consecutive bilingual printed receipts | Should | Implemented | G: parent pays cash at counter with ₹100 manual late fine or waiver. W: clerk records offline payment. T: invoice updated, payment logged, and bilingual QuestPDF receipt downloadable |
+| FEE-007 | The system shall provide an Executive Fee Dashboard aggregating collection rate, total outstanding arrears, and defaulter counts broken down class-wise for Management, Principal & Teachers | Should | Planned | G: Principal or Teacher opens Fee Analytics. W: dashboard renders. T: shows class-by-class collection percentages and aging arrears (>30d, >60d, >90d) |
+| FEE-008 | The system shall allow assigning fee concessions (RTE Act 25%, sibling discount, staff child, merit scholarship) with approval tracking | Could | Planned | G: RTE student admission. W: clerk applies 100% tuition concession. T: invoice generated with concession deducted and reason logged in audit |
 
 ### 10.6 AI Early Academic Diagnostic Warnings (`AI`)
 
-| ID | Requirement statement | Priority | Acceptance criterion (G / W / T) |
-|---|---|---|---|
-| AI-001 | The system shall analyze formative unit test scores across terms and flag students whose subject percentage declines by $\ge 15\%$ across two consecutive evaluations | Could | G: student drops from 82% to 64%. W: exam approval committed. T: student flagged in Teacher Academic Risk feed |
-| AI-002 | The system shall compute an integrated risk score combining academic drop with attendance $< 75\%$ to generate an executive counseling advisory for the Principal | Could | G: student with 72% attendance and failing marks. W: weekly analytics job runs. T: executive risk card generated in Admin Dashboard |
-| AI-003 | The system shall generate pre-formatted Parent Counseling Notes highlighting specific subject learning gaps for Parent-Teacher Meetings (PTM) | Could | G: teacher opens PTM preparation. W: selects student. T: summary of marks decline and attendance pattern exported |
+| ID | Requirement statement | Priority | Status | Acceptance criterion (G / W / T) |
+|---|---|---|---|---|
+| AI-001 | The system shall analyze formative unit test scores across terms and flag students whose subject percentage declines by $\ge 15\%$ across two consecutive evaluations | Could | Planned | G: student drops from 82% to 64%. W: exam approval committed. T: student flagged in Teacher Academic Risk feed |
+| AI-002 | The system shall compute an integrated risk score combining academic drop with attendance $< 75\%$ to generate an executive counseling advisory for the Principal | Could | Planned | G: student with 72% attendance and failing marks. W: weekly analytics job runs. T: executive risk card generated in Admin Dashboard |
+| AI-003 | The system shall generate pre-formatted Parent Counseling Notes highlighting specific subject learning gaps for Parent-Teacher Meetings (PTM) | Could | Planned | G: teacher opens PTM preparation. W: selects student. T: summary of marks decline and attendance pattern exported |
 
-### 10.7 Digital Student ID & Afternoon Gate Dispersal (`SEC-GATE`)
+### 10.7 Safety, Calendar, Two-Way Engagement & Admissions (`SEC-GATE`, `CAL`, `PTM`, `CRM`, `SUP`, `TRN`)
 
-| ID | Requirement statement | Priority | Acceptance criterion (G / W / T) |
-|---|---|---|---|
-| SEC-GATE-001 | The system shall render a digital Student ID card in the Parent App with a time-based rotating QR code pass for authorized gate pickup verification | Could | G: afternoon school dispersal. W: gate guard scans QR with staff app. T: student photo, parent details, and pickup authorization confirmed in $< 1$ s |
+| ID | Requirement statement | Priority | Status | Acceptance criterion (G / W / T) |
+|---|---|---|---|---|
+| SEC-GATE-001 | The system shall render a digital Student ID card in the Parent App with a time-based rotating QR code pass for authorized gate pickup verification | Could | Planned | G: afternoon school dispersal. W: gate guard scans QR with staff app. T: student photo, parent details, and pickup authorization confirmed in $< 1$ s |
+| CAL-001 | The system shall manage an academic holiday & event calendar per tenant, automatically suppressing pending-attendance alerts and roll calls on declared holidays | Should | Planned | G: holiday declared for today. W: 11:00 cut-off check runs. T: section not flagged as missing attendance |
+| COM-015 | The system shall provide moderated, working-hour-gated two-way messaging between parents and assigned teachers without exposing personal phone numbers, fully audited | Could | Planned | G: parent sends message at 21:00 (after hours). W: submitted. T: queued cleanly for teacher's next working window; zero phone number exposure |
+| PTM-001 | The system shall let teachers publish Parent-Teacher Meeting (PTM) time slots and let guardians book or reschedule one slot per child | Could | Planned | G: 10 slots published. W: parent books 10:15 AM. T: slot locked atomically (`409` on race); reminder queued |
+| CRM-001 | The system shall track prospective admission enquiries (child details, parent contact, source, interaction stage) and support 1-click conversion to an enrolled `Student` record | Could | Planned | G: enquiry marked Admitted. W: Convert clicked. T: student & guardian created with admission no. and carried-over consent |
+| SUP-001 | The system shall provide a tracked Parent/Staff Helpdesk for fee, transport, or certificate queries routed to School Admin with SLA status | Could | Planned | G: parent submits bonafide certificate request. W: ticket created. T: School Admin resolves and parent sees updated status |
+| TRN-001 | The system shall store bus routes, stops, vehicle/attendant metadata, and send guardian push alerts on student boarding and de-boarding | Could | Planned | G: bus attendant taps Boarded at Stop 3. W: synced. T: guardian receives push notification with timestamp |
+| TRN-002 | The system shall optionally display live bus GPS coordinates to parents of assigned students during active route trips | Could | Planned | G: trip active. W: parent opens Transport tab. T: live pin updates every 15 s for assigned route only |
 
 ### 10.8 Official WhatsApp Business Channel Integration (`WA`)
 
-| ID | Requirement statement | Priority | Acceptance criterion (G / W / T) |
-|---|---|---|---|
-| WA-001 | The system shall integrate with the Meta WhatsApp Cloud API to deliver verified green-badge critical emergency alerts and report card download links to opted-in parents | Could | G: school emergency closure. W: admin broadcasts emergency notice. T: WhatsApp template message dispatched to parents |
-| WA-002 | The system shall ensure zero promotional marketing content and strictly adhere to WhatsApp Utility and Authentication conversation categories | Could | G: message queued. W: category checked. T: non-utility content blocked; DLT and WhatsApp template compliance enforced |
+| ID | Requirement statement | Priority | Status | Acceptance criterion (G / W / T) |
+|---|---|---|---|---|
+| WA-001 | The system shall integrate with the Meta WhatsApp Cloud API to deliver verified green-badge critical emergency alerts and report card download links to opted-in parents | Could | Planned | G: school emergency closure. W: admin broadcasts emergency notice. T: WhatsApp template message dispatched to parents |
+| WA-002 | The system shall ensure zero promotional marketing content and strictly adhere to WhatsApp Utility and Authentication conversation categories | Could | Planned | G: message queued. W: category checked. T: non-utility content blocked; DLT and WhatsApp template compliance enforced |

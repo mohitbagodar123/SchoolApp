@@ -34,3 +34,30 @@ public record MarkSheetReopenedEvent(
     public Guid EventId { get; init; } = Guid.CreateVersion7();
     public DateTimeOffset OccurredOn => ReopenedAt;
 }
+
+public record HomeworkPublishedEvent(
+    Guid TenantId,
+    Guid HomeworkId,
+    Guid SectionId,
+    Guid SubjectId,
+    string SubjectName,
+    string Title,
+    DateOnly DueDate,
+    Guid PublishedByUserId,
+    DateTimeOffset PublishedAt) : IIntegrationEvent
+{
+    public Guid EventId { get; init; } = Guid.CreateVersion7();
+    public DateTimeOffset OccurredOn => PublishedAt;
+}
+
+public record DailyHomeworkDiaryDigestEvent(
+    Guid TenantId,
+    Guid SectionId,
+    DateOnly Date,
+    int AssignmentCount,
+    List<string> SubjectsSummary,
+    DateTimeOffset DispatchedAt) : IIntegrationEvent
+{
+    public Guid EventId { get; init; } = Guid.CreateVersion7();
+    public DateTimeOffset OccurredOn => DispatchedAt;
+}

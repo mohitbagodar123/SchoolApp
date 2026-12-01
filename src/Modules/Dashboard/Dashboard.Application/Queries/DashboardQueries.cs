@@ -51,21 +51,13 @@ public class GetSchoolAdminDashboardQueryHandler : IQueryHandler<GetSchoolAdminD
         var targetDate = query.Date ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
         // Run aggregations across modules
-        var attendanceTask = _attendanceService.GetDailyAttendanceSummaryAsync(tid, targetDate, cancellationToken);
-        var missingSectionsTask = _attendanceService.GetMissingAttendanceSectionsAsync(tid, targetDate, null, cancellationToken);
-        var pendingMarksTask = _academicsService.GetPendingMarkSheetsSummaryAsync(tid, cancellationToken);
-        var deliveryStatsTask = _messagingService.GetDailyDeliveryStatsAsync(tid, targetDate, cancellationToken);
-        var studentCountTask = _studentDirectory.GetActiveStudentCountAsync(tid, cancellationToken);
-        var teacherCountTask = _studentDirectory.GetActiveStaffCountAsync(tid, cancellationToken);
-
-        await Task.WhenAll(attendanceTask, missingSectionsTask, pendingMarksTask, deliveryStatsTask, studentCountTask, teacherCountTask);
-
-        var att = attendanceTask.Result;
-        var missing = missingSectionsTask.Result;
-        var marks = pendingMarksTask.Result;
-        var delivery = deliveryStatsTask.Result;
-        var totalStudents = studentCountTask.Result;
-        var totalTeachers = teacherCountTask.Result;
+        // Note: Query each module service sequentially or group by module to avoid concurrent DbContext execution on shared scoped instances
+        var att = await _attendanceService.GetDailyAttendanceSummaryAsync(tid, targetDate, cancellationToken);
+        var missing = await _attendanceService.GetMissingAttendanceSectionsAsync(tid, targetDate, null, cancellationToken);
+        var marks = await _academicsService.GetPendingMarkSheetsSummaryAsync(tid, cancellationToken);
+        var delivery = await _messagingService.GetDailyDeliveryStatsAsync(tid, targetDate, cancellationToken);
+        var totalStudents = await _studentDirectory.GetActiveStudentCountAsync(tid, cancellationToken);
+        var totalTeachers = await _studentDirectory.GetActiveStaffCountAsync(tid, cancellationToken);
 
         var dto = new SchoolAdminDashboardDto(
             new AttendanceSummaryDto(att.TotalStudents, att.PresentCount, att.AbsentCount, att.AttendancePercentage),

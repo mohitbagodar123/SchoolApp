@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/admin/presentation/csv_import_wizard_screen.dart';
 import '../../features/admin/presentation/school_onboarding_wizard_screen.dart';
@@ -7,29 +8,67 @@ import '../../features/attendance/presentation/attendance_history_screen.dart';
 import '../../features/attendance/presentation/take_attendance_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/dashboard/presentation/teacher_dashboard_screen.dart';
+import '../../features/fees/presentation/fees_screen.dart';
+import '../../features/homework/presentation/homework_screen.dart';
+import '../../features/leave/presentation/leave_requests_screen.dart';
 import '../../features/marks/presentation/marks_approval_screen.dart';
 import '../../features/marks/presentation/marks_entry_screen.dart';
+import '../../features/master_data/presentation/master_data_hub_screen.dart';
 import '../../features/messaging/presentation/circular_composer_screen.dart';
 import '../../features/messaging/presentation/inbox_screen.dart';
 import '../../features/parent_portal/presentation/child_dashboard_screen.dart';
 import '../../features/parent_portal/presentation/report_card_view_screen.dart';
+import '../../features/admit_cards/presentation/admit_cards_hub_screen.dart';
 import '../../features/shell/presentation/shell_screen.dart';
+import '../../features/students/presentation/students_directory_screen.dart';
+import '../../features/timetable/presentation/timetable_screen.dart';
+import '../state/app_providers.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> shellNavigatorKey = GlobalKey<NavigatorState>();
 
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final authState = ref.watch(authProvider);
+  return AppRouter.createRouter(
+    isAuthenticated: authState.isAuthenticated,
+    isParent: authState.isParent,
+    isTeacher: authState.isTeacher,
+  );
+});
+
 class AppRouter {
-  static GoRouter createRouter({required bool isAuthenticated}) {
+  static GoRouter createRouter({
+    required bool isAuthenticated,
+    bool isParent = false,
+    bool isTeacher = false,
+  }) {
+    final homeRoute = isParent
+        ? '/parent'
+        : (isTeacher ? '/teacher' : '/dashboard');
     return GoRouter(
       navigatorKey: rootNavigatorKey,
-      initialLocation: isAuthenticated ? '/dashboard' : '/login',
+      initialLocation: isAuthenticated ? homeRoute : '/login',
       redirect: (context, state) {
         final loggingIn = state.matchedLocation == '/login';
         if (!isAuthenticated && !loggingIn) {
           return '/login';
         }
         if (isAuthenticated && loggingIn) {
-          return '/dashboard';
+          return homeRoute;
+        }
+        final loc = state.matchedLocation;
+        if (isAuthenticated && isParent) {
+          const parentAllowed = {'/parent', '/parent/report-card', '/homework', '/leave', '/fees', '/inbox', '/settings', '/admit-cards'};
+          if (!parentAllowed.contains(loc)) {
+            return '/parent';
+          }
+        }
+        if (isAuthenticated && isTeacher) {
+          const adminOnly = {'/dashboard', '/master-data', '/admin/import', '/admin/onboard', '/marks/approval', '/fees'};
+          if (adminOnly.contains(loc)) {
+            return '/teacher';
+          }
         }
         return null;
       },
@@ -45,6 +84,10 @@ class AppRouter {
             GoRoute(
               path: '/dashboard',
               builder: (context, state) => const DashboardScreen(),
+            ),
+            GoRoute(
+              path: '/teacher',
+              builder: (context, state) => const TeacherDashboardScreen(),
             ),
             GoRoute(
               path: '/attendance',
@@ -93,7 +136,7 @@ class AppRouter {
             ),
             GoRoute(
               path: '/students',
-              builder: (context, state) => const ChildDashboardScreen(),
+              builder: (context, state) => const StudentsDirectoryScreen(),
             ),
             GoRoute(
               path: '/settings',
@@ -106,6 +149,30 @@ class AppRouter {
             GoRoute(
               path: '/admin/onboard',
               builder: (context, state) => const SchoolOnboardingWizardScreen(),
+            ),
+            GoRoute(
+              path: '/homework',
+              builder: (context, state) => const HomeworkScreen(),
+            ),
+            GoRoute(
+              path: '/leave',
+              builder: (context, state) => const LeaveRequestsScreen(),
+            ),
+            GoRoute(
+              path: '/fees',
+              builder: (context, state) => const FeesScreen(),
+            ),
+            GoRoute(
+              path: '/master-data',
+              builder: (context, state) => const MasterDataHubScreen(),
+            ),
+            GoRoute(
+              path: '/timetable',
+              builder: (context, state) => const TimetableScreen(),
+            ),
+            GoRoute(
+              path: '/admit-cards',
+              builder: (context, state) => const AdmitCardsHubScreen(),
             ),
           ],
         ),

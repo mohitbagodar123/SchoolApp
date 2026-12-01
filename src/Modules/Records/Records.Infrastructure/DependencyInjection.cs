@@ -3,8 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using School.Records.Application.Commands.Guardians;
+using School.Records.Application.Commands.Staff;
 using School.Records.Application.Commands.Students;
 using School.Records.Application.Common;
+using School.Records.Application.Queries.Staff;
 using School.Records.Application.Queries.Students;
 using School.Records.Contracts;
 using School.Records.Contracts.DTOs;
@@ -41,11 +43,15 @@ public static class DependencyInjection
         // Services
         services.AddSingleton<ISensitiveDataEncryptor, AesSensitiveDataEncryptor>();
         services.AddScoped<IStudentDirectory, StudentDirectoryService>();
+        services.AddScoped<IStaffDirectory, StaffDirectoryService>();
         services.AddScoped<IGuardianLinks, GuardianLinksService>();
+        services.AddScoped<IRecordsImportService, RecordsImportService>();
 
         // Validators
         services.AddScoped<IValidator<CreateStudentCommand>, CreateStudentCommandValidator>();
         services.AddScoped<IValidator<LinkGuardianCommand>, LinkGuardianCommandValidator>();
+        services.AddScoped<IValidator<CreateStaffCommand>, CreateStaffCommandValidator>();
+        services.AddScoped<IValidator<AssignTeacherCommand>, AssignTeacherCommandValidator>();
 
         // Command Handlers
         services.AddScoped<ICommandHandler<CreateStudentCommand, StudentSummaryDto>, CreateStudentCommandHandler>();
@@ -54,12 +60,19 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<RecordConsentCommand, ConsentRecordDto>, RecordConsentCommandHandler>();
         services.AddScoped<ICommandHandler<WithdrawConsentCommand, bool>, WithdrawConsentCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateStudentSensitiveInfoCommand, bool>, UpdateStudentSensitiveInfoCommandHandler>();
+        services.AddScoped<ICommandHandler<CreateStaffCommand, StaffDto>, CreateStaffCommandHandler>();
+        services.AddScoped<ICommandHandler<AssignTeacherCommand, TeachingAssignmentDto>, AssignTeacherCommandHandler>();
+        services.AddScoped<ICommandHandler<RemoveTeachingAssignmentCommand, bool>, RemoveTeachingAssignmentCommandHandler>();
+        services.AddScoped<ICommandHandler<SoftDeleteStaffCommand, bool>, SoftDeleteStaffCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<SearchStudentsQuery, List<StudentSummaryDto>>, SearchStudentsQueryHandler>();
         services.AddScoped<IQueryHandler<GetStudentByIdQuery, StudentDetailDto>, GetStudentByIdQueryHandler>();
         services.AddScoped<IQueryHandler<GetLinkedChildrenForParentQuery, List<LinkedStudentDto>>, GetLinkedChildrenForParentQueryHandler>();
         services.AddScoped<IQueryHandler<GetStudentSensitiveInfoQuery, StudentSensitiveInfoDto>, GetStudentSensitiveInfoQueryHandler>();
+        services.AddScoped<IQueryHandler<GetStaffListQuery, List<StaffDetailDto>>, GetStaffListQueryHandler>();
+        services.AddScoped<IQueryHandler<GetStaffByIdQuery, StaffDetailDto>, GetStaffByIdQueryHandler>();
+        services.AddScoped<IQueryHandler<GetTeachingAssignmentsQuery, List<TeachingAssignmentDto>>, GetTeachingAssignmentsQueryHandler>();
 
         return services;
     }

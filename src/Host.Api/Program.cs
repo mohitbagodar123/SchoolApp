@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using School.Identity.Api;
 using School.Identity.Infrastructure;
@@ -18,8 +19,11 @@ using School.Audit.Api;
 using School.Audit.Infrastructure;
 using School.Dashboard.Api;
 using School.Dashboard.Infrastructure;
+using School.Fees.Api;
+using School.Fees.Infrastructure;
 using School.Host.Api;
 using School.Host.Api.Middleware;
+using School.Host.Api.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -50,6 +54,9 @@ builder.Services.AddAuditModule(builder.Configuration);
 // Register Dashboard Module
 builder.Services.AddDashboardModule(builder.Configuration);
 
+// Register Fees Module
+builder.Services.AddFeesModule(builder.Configuration);
+
 // Add Authentication & JWT Bearer
 var jwtSecret = builder.Configuration["Jwt:SigningKey"] ?? "default_development_secret_signing_key_at_least_32_chars_2026";
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "https://vidyalaya.local";
@@ -72,8 +79,34 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionAuthorizationPolicyProvider>();
+builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
-// OpenAPI & ProblemDetails
+// OpenAPI, CORS & ProblemDetails
+var allowedCorsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AppCors", policy =>
+    {
+        if (builder.Environment.IsDevelopment() && allowedCorsOrigins.Length == 0)
+        {
+            policy.SetIsOriginAllowed(origin =>
+                    Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
+                    (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+                     uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)))
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+        }
+        else if (allowedCorsOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedCorsOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+        }
+    });
+});
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 
@@ -81,12 +114,16 @@ var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
+    app.UseDeveloperExceptionPage();
     app.MapOpenApi();
     app.MapDevEndpoints();
 }
+else
+{
+    app.UseExceptionHandler();
+}
 
-app.UseExceptionHandler();
-
+app.UseCors("AppCors");
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthorization();
@@ -125,6 +162,9 @@ app.MapAuditEndpoints();
 
 // Map Dashboard Module Endpoints
 app.MapDashboardEndpoints();
+
+// Map Fees Module Endpoints
+app.MapFeesEndpoints();
 
 app.Run();
 

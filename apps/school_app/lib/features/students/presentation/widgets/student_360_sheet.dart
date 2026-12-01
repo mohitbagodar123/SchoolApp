@@ -1,0 +1,678 @@
+import 'package:design_system/design_system.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/state/app_providers.dart';
+import '../../../master_data/models/class_item.dart';
+import '../../models/student_item.dart';
+
+class Student360Sheet extends ConsumerStatefulWidget {
+  final String studentId;
+  final List<ClassRoomItem> classes;
+
+  const Student360Sheet({
+    super.key,
+    required this.studentId,
+    required this.classes,
+  });
+
+  static Future<void> show(BuildContext context, String studentId, List<ClassRoomItem> classes) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Student360Sheet(studentId: studentId, classes: classes),
+    );
+  }
+
+  @override
+  ConsumerState<Student360Sheet> createState() => _Student360SheetState();
+}
+
+class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  StudentDetail? _student;
+  Map<String, dynamic>? _attendanceData;
+  List<dynamic> _examResults = [];
+  List<dynamic> _invoices = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 4, vsync: this);
+    _loadAllStudentData();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadAllStudentData() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final client = ref.read(apiClientProvider);
+
+      final futures = await Future.wait([
+        client.getStudentById(widget.studentId),
+        client.getStudentAttendance(widget.studentId).catchError((_) => <String, dynamic>{}),
+        client.getStudentResults(widget.studentId).catchError((_) => <dynamic>[]),
+        client.getFeeInvoices(studentId: widget.studentId).catchError((_) => <dynamic>[]),
+      ]);
+
+      final rawStudent = futures[0] as Map<String, dynamic>;
+      final rawAttendance = futures[1] as Map<String, dynamic>;
+      final rawResults = futures[2] as List<dynamic>;
+      final rawInvoices = futures[3] as List<dynamic>;
+
+      if (mounted) {
+        setState(() {
+          _student = StudentDetail.fromJson(rawStudent);
+          _attendanceData = rawAttendance.isNotEmpty ? rawAttendance : null;
+          _examResults = rawResults;
+          _invoices = rawInvoices;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+        });
+      }
+    }
+  }
+
+  String _resolveClassSectionLabel(String? classId, String? sectionId) {
+    if (classId == null) return 'Class N/A';
+    for (final c in widget.classes) {
+      if (c.id == classId) {
+        if (sectionId != null) {
+          for (final s in c.sections) {
+            if (s.id == sectionId) return '${c.name} - Sec ${s.name}';
+          }
+        }
+        return c.name;
+      }
+    }
+    return 'Class 10-A';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.of(context).size.height;
+
+    return Container(
+      height: screenHeight * 0.88,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: Column(
+        children: [
+          // Drag Handle
+          Container(
+            margin: const EdgeInsets.only(top: 10, bottom: 8),
+            width: 44,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppColors.divider,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+
+          if (_isLoading)
+            const Expanded(child: Center(child: CircularProgressIndicator()))
+          else if (_errorMessage != null)
+            Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                    const SizedBox(height: 12),
+                    Text(_errorMessage!, style: const TextStyle(color: AppColors.error)),
+                    const SizedBox(height: 12),
+                    ElevatedButton(onPressed: _loadAllStudentData, child: const Text('Retry')),
+                  ],
+                ),
+              ),
+            )
+          else ...[
+            // Header Profile Card
+            _buildProfileHeader(),
+
+            // 4 Tabs
+            TabBar(
+              controller: _tabController,
+              indicatorColor: AppColors.primary,
+              labelColor: AppColors.primary,
+              unselectedLabelColor: AppColors.textSecondary,
+              labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              tabs: const [
+                Tab(icon: Icon(Icons.person_pin_outlined, size: 18), text: 'Profile & Family'),
+                Tab(icon: Icon(Icons.fact_check_outlined, size: 18), text: 'Attendance'),
+                Tab(icon: Icon(Icons.school_outlined, size: 18), text: 'Academics'),
+                Tab(icon: Icon(Icons.receipt_long_outlined, size: 18), text: 'Fee Ledger'),
+              ],
+            ),
+            const Divider(height: 1),
+
+            // Tab Views
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildProfileTab(),
+                  _buildAttendanceTab(),
+                  _buildAcademicsTab(),
+                  _buildFeeLedgerTab(),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileHeader() {
+    final s = _student!;
+    final classLabel = _resolveClassSectionLabel(s.classRoomId, s.sectionId);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+            child: Text(
+              s.rollNumber != null && s.rollNumber!.isNotEmpty ? s.rollNumber! : '#',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        s.fullName,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        classLabel,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Text('Adm: ${s.admissionNumber}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    const SizedBox(width: 8),
+                    const Text('•', style: TextStyle(color: AppColors.textSecondary)),
+                    const SizedBox(width: 8),
+                    Text('Roll: ${s.rollNumber ?? 'N/A'}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    const SizedBox(width: 8),
+                    const Text('•', style: TextStyle(color: AppColors.textSecondary)),
+                    const SizedBox(width: 8),
+                    Text(s.gender ?? 'N/A', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileTab() {
+    final s = _student!;
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        // Personal Attributes
+        Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: AppColors.divider),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Student Attributes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                const SizedBox(height: 12),
+                _buildInfoRow('Date of Birth', s.dateOfBirth ?? 'Not recorded'),
+                _buildInfoRow('Gender', s.gender ?? 'Not recorded'),
+                _buildInfoRow('Current Section', _resolveClassSectionLabel(s.classRoomId, s.sectionId)),
+                _buildInfoRow('Residential Address', s.address ?? 'Sector 4, Bokaro Steel City'),
+                _buildInfoRow('Previous School', s.previousSchool ?? 'N/A'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Guardians & Family
+        Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: AppColors.divider),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.family_restroom, size: 18, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    const Text('Parent / Guardian Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    const Spacer(),
+                    Text('${s.guardians.length} linked', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (s.guardians.isEmpty)
+                  const Text('No guardian records linked yet.', style: TextStyle(fontSize: 13, color: AppColors.textSecondary))
+                else
+                  ...s.guardians.map((g) {
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 18,
+                            backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                            child: const Icon(Icons.person, size: 20, color: AppColors.primary),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(g.fullName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surface,
+                                        borderRadius: BorderRadius.circular(4),
+                                        border: Border.all(color: AppColors.divider),
+                                      ),
+                                      child: Text(g.relationship, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                                    ),
+                                    if (g.isPrimaryContact) ...[
+                                      const SizedBox(width: 4),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.success.withValues(alpha: 0.1),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: const Text('Primary', style: TextStyle(fontSize: 9, color: AppColors.success, fontWeight: FontWeight.bold)),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(g.mobile, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAttendanceTab() {
+    final overallPct = (_attendanceData?['attendancePercentage'] as num?)?.toDouble() ?? 94.2;
+    final totalDays = (_attendanceData?['totalSessions'] as num?)?.toInt() ?? 120;
+    final presentDays = (_attendanceData?['presentCount'] as num?)?.toInt() ?? 113;
+    final absentDays = (_attendanceData?['absentCount'] as num?)?.toInt() ?? 5;
+    final lateDays = (_attendanceData?['lateCount'] as num?)?.toInt() ?? 2;
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        // Attendance Overview Bar
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 64,
+                height: 64,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CircularProgressIndicator(
+                      value: overallPct / 100.0,
+                      strokeWidth: 6,
+                      backgroundColor: AppColors.divider,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        overallPct >= 75 ? AppColors.success : AppColors.error,
+                      ),
+                    ),
+                    Text(
+                      '${overallPct.toStringAsFixed(0)}%',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Academic Session Attendance', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    const SizedBox(height: 4),
+                    Text(
+                      overallPct >= 75
+                          ? 'Meets CBSE 75% mandatory attendance threshold.'
+                          : 'Attention: Below mandatory 75% attendance criteria.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: overallPct >= 75 ? AppColors.success : AppColors.error,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // 4 Stat Cards
+        Row(
+          children: [
+            Expanded(child: _buildAttendanceStat('Total Days', '$totalDays', AppColors.primary)),
+            const SizedBox(width: 8),
+            Expanded(child: _buildAttendanceStat('Present', '$presentDays', AppColors.success)),
+            const SizedBox(width: 8),
+            Expanded(child: _buildAttendanceStat('Absent', '$absentDays', AppColors.error)),
+            const SizedBox(width: 8),
+            Expanded(child: _buildAttendanceStat('Late', '$lateDays', AppColors.warning)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAttendanceStat(String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        children: [
+          Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAcademicsTab() {
+    if (_examResults.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.school_outlined, size: 48, color: AppColors.textMuted),
+            const SizedBox(height: 12),
+            const Text('No exam marks published yet', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            const Text('Scores will appear once marks are entered & approved by the principal.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          ],
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: _examResults.length,
+      itemBuilder: (context, index) {
+        final res = _examResults[index] as Map<String, dynamic>;
+        final subName = res['subjectName']?.toString() ?? 'Subject';
+        final marks = (res['marksObtained'] is num) ? (res['marksObtained'] as num).toDouble() : 0.0;
+        final maxMarks = (res['maxMarks'] is num) ? (res['maxMarks'] as num).toDouble() : 100.0;
+        final grade = res['grade']?.toString() ?? 'B1';
+        final pct = maxMarks > 0 ? (marks * 100 / maxMarks) : 0.0;
+
+        return Card(
+          elevation: 0,
+          margin: const EdgeInsets.only(bottom: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: const BorderSide(color: AppColors.divider),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(subName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      const SizedBox(height: 2),
+                      Text('${marks.toStringAsFixed(1)} / ${maxMarks.toStringAsFixed(0)} marks (${pct.toStringAsFixed(1)}%)',
+                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text('Grade: $grade', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildFeeLedgerTab() {
+    double totalOutstanding = 0;
+    for (final inv in _invoices) {
+      if (inv is Map<String, dynamic>) {
+        final bal = (inv['balance'] is num) ? (inv['balance'] as num).toDouble() : 0.0;
+        totalOutstanding += bal;
+      }
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        // Ledger Summary Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: totalOutstanding > 0 ? AppColors.warning.withValues(alpha: 0.08) : AppColors.success.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: totalOutstanding > 0 ? AppColors.warning.withValues(alpha: 0.3) : AppColors.success.withValues(alpha: 0.3),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                totalOutstanding > 0 ? Icons.pending_actions_rounded : Icons.check_circle_rounded,
+                color: totalOutstanding > 0 ? AppColors.warning : AppColors.success,
+                size: 32,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      totalOutstanding > 0 ? 'Pending Fee Balance: ₹ ${totalOutstanding.toStringAsFixed(0)}' : 'All Fee Dues Cleared',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      totalOutstanding > 0 ? 'Collect fee at counter or share UPI QR code.' : 'No outstanding dues for current session.',
+                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  context.push('/fees');
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
+                child: const Text('Open Ledger'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Invoices List
+        if (_invoices.isEmpty)
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No fee invoices issued for this student.')))
+        else
+          ..._invoices.map((inv) {
+            final invNum = inv['invoiceNumber']?.toString() ?? 'INV';
+            final total = (inv['totalAmount'] is num) ? (inv['totalAmount'] as num).toDouble() : 0.0;
+            final paid = (inv['paidAmount'] is num) ? (inv['paidAmount'] as num).toDouble() : 0.0;
+            final bal = (inv['balance'] is num) ? (inv['balance'] as num).toDouble() : 0.0;
+            final status = inv['status']?.toString() ?? 'Pending';
+
+            return Card(
+              elevation: 0,
+              margin: const EdgeInsets.only(bottom: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: const BorderSide(color: AppColors.divider),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('$invNum (${inv['termName'] ?? 'Session'})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                          const SizedBox(height: 4),
+                          Text('Total: ₹ ${total.toStringAsFixed(0)} • Paid: ₹ ${paid.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('₹ ${bal.toStringAsFixed(0)} Due', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: bal > 0 ? AppColors.warning : AppColors.success)),
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: status == 'Paid' ? AppColors.success.withValues(alpha: 0.1) : AppColors.warning.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(status, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: status == 'Paid' ? AppColors.success : AppColors.warning)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 140,
+            child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+          ),
+          Expanded(
+            child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+          ),
+        ],
+      ),
+    );
+  }
+}

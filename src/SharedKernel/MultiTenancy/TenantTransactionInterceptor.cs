@@ -1,10 +1,17 @@
+using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace School.SharedKernel.MultiTenancy;
 
-public class TenantTransactionInterceptor : DbTransactionInterceptor
+/// <summary>
+/// Ensures PostgreSQL session/transaction tenant context (<c>app.tenant_id</c>) is injected
+/// both inside explicit EF Core transactions (transaction-local) and on autocommit PostgreSQL
+/// commands (with cleanup before the connection returns to the pool).
+/// </summary>
+public class TenantTransactionInterceptor : DbTransactionInterceptor, IDbCommandInterceptor, IDbConnectionInterceptor
 {
     private readonly ITenantContext _tenantContext;
     private readonly ISystemScope _systemScope;
@@ -45,17 +52,90 @@ public class TenantTransactionInterceptor : DbTransactionInterceptor
         return await base.TransactionStartedAsync(connection, eventData, tx, cancellationToken).ConfigureAwait(false);
     }
 
+    public InterceptionResult<DbDataReader> ReaderExecuting(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ApplyCommandTenantContext(command);
+        return result;
+    }
+
+    public async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        await ApplyCommandTenantContextAsync(command, cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    public InterceptionResult<int> NonQueryExecuting(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<int> result)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ApplyCommandTenantContext(command);
+        return result;
+    }
+
+    public async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        await ApplyCommandTenantContextAsync(command, cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    public InterceptionResult<object> ScalarExecuting(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<object> result)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ApplyCommandTenantContext(command);
+        return result;
+    }
+
+    public async ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<object> result,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        await ApplyCommandTenantContextAsync(command, cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    public InterceptionResult ConnectionClosing(DbConnection connection, ConnectionEventData eventData, InterceptionResult result)
+    {
+        TryResetConnectionTenantContext(connection);
+        return result;
+    }
+
+    public async ValueTask<InterceptionResult> ConnectionClosingAsync(
+        DbConnection connection,
+        ConnectionEventData eventData,
+        InterceptionResult result)
+    {
+        await TryResetConnectionTenantContextAsync(connection).ConfigureAwait(false);
+        return result;
+    }
+
     private void ApplyTenantContext(DbTransaction? transaction)
     {
-        if (_systemScope.IsActive)
+        var tenantId = ResolveRequiredTransactionTenantId();
+        if (tenantId is null)
         {
-            _logger.LogInformation("System scope active. Bypassing tenant context injection. Reason: {Reason}", _systemScope.Reason);
             return;
-        }
-
-        if (!_tenantContext.HasTenant || _tenantContext.TenantId is null)
-        {
-            throw new TenantContextMissingException("Tenant context is required for database transactions but was not resolved.");
         }
 
         if (transaction is null)
@@ -63,35 +143,18 @@ public class TenantTransactionInterceptor : DbTransactionInterceptor
             throw new InvalidOperationException("Active DbTransaction instance was null.");
         }
 
-        using var cmd = transaction.Connection?.CreateCommand();
-        if (cmd is null)
-        {
-            throw new InvalidOperationException("Could not create database command on active transaction connection.");
-        }
+        var connection = transaction.Connection
+            ?? throw new InvalidOperationException("Could not create database command on active transaction connection.");
 
-        cmd.Transaction = transaction;
-        cmd.CommandText = "SELECT set_config('app.tenant_id', @tenant_id, true);";
-
-        var param = cmd.CreateParameter();
-        param.ParameterName = "@tenant_id";
-        param.Value = _tenantContext.TenantId.Value.ToString();
-        cmd.Parameters.Add(param);
-
-        cmd.ExecuteNonQuery();
-        _logger.LogDebug("Tenant context set to {TenantId} for transaction", _tenantContext.TenantId.Value);
+        ExecuteTenantConfig(connection, transaction, tenantId, isLocal: true);
     }
 
     private async Task ApplyTenantContextAsync(DbTransaction? transaction, CancellationToken cancellationToken)
     {
-        if (_systemScope.IsActive)
+        var tenantId = ResolveRequiredTransactionTenantId();
+        if (tenantId is null)
         {
-            _logger.LogInformation("System scope active. Bypassing tenant context injection. Reason: {Reason}", _systemScope.Reason);
             return;
-        }
-
-        if (!_tenantContext.HasTenant || _tenantContext.TenantId is null)
-        {
-            throw new TenantContextMissingException("Tenant context is required for database transactions but was not resolved.");
         }
 
         if (transaction is null)
@@ -99,21 +162,147 @@ public class TenantTransactionInterceptor : DbTransactionInterceptor
             throw new InvalidOperationException("Active DbTransaction instance was null.");
         }
 
-        using var cmd = transaction.Connection?.CreateCommand();
-        if (cmd is null)
+        var connection = transaction.Connection
+            ?? throw new InvalidOperationException("Could not create database command on active transaction connection.");
+
+        await ExecuteTenantConfigAsync(connection, transaction, tenantId, isLocal: true, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Guid? ResolveRequiredTransactionTenantId()
+    {
+        if (_systemScope.IsActive)
         {
-            throw new InvalidOperationException("Could not create database command on active transaction connection.");
+            _logger.LogInformation("System scope active. Reason: {Reason}", _systemScope.Reason);
+            return _tenantContext.HasTenant ? _tenantContext.TenantId : null;
         }
 
-        cmd.Transaction = transaction;
-        cmd.CommandText = "SELECT set_config('app.tenant_id', @tenant_id, true);";
+        if (!_tenantContext.HasTenant || _tenantContext.TenantId is null)
+        {
+            throw new TenantContextMissingException("Tenant context is required for database transactions but was not resolved.");
+        }
 
-        var param = cmd.CreateParameter();
-        param.ParameterName = "@tenant_id";
-        param.Value = _tenantContext.TenantId.Value.ToString();
-        cmd.Parameters.Add(param);
+        return _tenantContext.TenantId.Value;
+    }
 
+    private void ApplyCommandTenantContext(DbCommand command)
+    {
+        if (command.Transaction is not null || command.Connection is not NpgsqlConnection conn || conn.State != ConnectionState.Open)
+        {
+            return;
+        }
+
+        var tenantId = ResolveOptionalCommandTenantId();
+        ExecuteTenantConfig(conn, transaction: null, tenantId, isLocal: false);
+    }
+
+    private async Task ApplyCommandTenantContextAsync(DbCommand command, CancellationToken cancellationToken)
+    {
+        if (command.Transaction is not null || command.Connection is not NpgsqlConnection conn || conn.State != ConnectionState.Open)
+        {
+            return;
+        }
+
+        var tenantId = ResolveOptionalCommandTenantId();
+        await ExecuteTenantConfigAsync(conn, transaction: null, tenantId, isLocal: false, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Guid? ResolveOptionalCommandTenantId()
+    {
+        if (_tenantContext.HasTenant && _tenantContext.TenantId is { } tid)
+        {
+            return tid;
+        }
+
+        return null;
+    }
+
+    private void TryResetConnectionTenantContext(DbConnection connection)
+    {
+        if (connection is not NpgsqlConnection conn || conn.State != ConnectionState.Open)
+        {
+            return;
+        }
+
+        try
+        {
+            ExecuteTenantConfig(conn, transaction: null, tenantId: null, isLocal: false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Skipping PostgreSQL tenant context reset on connection close.");
+        }
+    }
+
+    private async Task TryResetConnectionTenantContextAsync(DbConnection connection)
+    {
+        if (connection is not NpgsqlConnection conn || conn.State != ConnectionState.Open)
+        {
+            return;
+        }
+
+        try
+        {
+            await ExecuteTenantConfigAsync(conn, transaction: null, tenantId: null, isLocal: false, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Skipping PostgreSQL tenant context reset on connection close.");
+        }
+    }
+
+    private void ExecuteTenantConfig(DbConnection connection, DbTransaction? transaction, Guid? tenantId, bool isLocal)
+    {
+        using var cmd = BuildTenantConfigCommand(connection, transaction, tenantId, isLocal);
+        cmd.ExecuteNonQuery();
+        LogTenantConfigApplied(tenantId);
+    }
+
+    private async Task ExecuteTenantConfigAsync(
+        DbConnection connection,
+        DbTransaction? transaction,
+        Guid? tenantId,
+        bool isLocal,
+        CancellationToken cancellationToken)
+    {
+        await using var cmd = BuildTenantConfigCommand(connection, transaction, tenantId, isLocal);
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        _logger.LogDebug("Tenant context set to {TenantId} for transaction", _tenantContext.TenantId.Value);
+        LogTenantConfigApplied(tenantId);
+    }
+
+    private static DbCommand BuildTenantConfigCommand(
+        DbConnection connection,
+        DbTransaction? transaction,
+        Guid? tenantId,
+        bool isLocal)
+    {
+        var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+
+        if (tenantId is { } tid)
+        {
+            cmd.CommandText = isLocal
+                ? "SELECT set_config('app.tenant_id', @tenant_id, true);"
+                : "SELECT set_config('app.tenant_id', @tenant_id, false);";
+            var param = cmd.CreateParameter();
+            param.ParameterName = "@tenant_id";
+            param.Value = tid.ToString();
+            cmd.Parameters.Add(param);
+        }
+        else
+        {
+            cmd.CommandText = isLocal
+                ? "SELECT set_config('app.tenant_id', '', true);"
+                : "SELECT set_config('app.tenant_id', '', false);";
+        }
+
+        return cmd;
+    }
+
+    private void LogTenantConfigApplied(Guid? tenantId)
+    {
+        if (tenantId is { } tid)
+        {
+            _logger.LogDebug("Tenant context set to {TenantId}", tid);
+        }
     }
 }

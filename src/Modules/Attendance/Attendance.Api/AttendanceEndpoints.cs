@@ -35,7 +35,7 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("SubmitAttendanceSession");
+        }).RequireAuthorization("perm:attendance.mark").WithName("SubmitAttendanceSession");
 
         // ATT-008, ATT-009, ATT-010: Update single entry (admin or teacher before cut-off)
         attendance.MapPatch("/entries/{id:guid}", async (Guid id, UpdateEntryRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -44,7 +44,7 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("UpdateAttendanceEntry");
+        }).RequireAuthorization("perm:attendance.mark").WithName("UpdateAttendanceEntry");
 
         // ATT-008: Request attendance edit after cut-off
         attendance.MapPost("/edit-requests", async (CreateEditRequestRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -53,7 +53,7 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/v1/attendance/edit-requests/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("CreateAttendanceEditRequest");
+        }).RequireAuthorization("perm:attendance.mark").WithName("CreateAttendanceEditRequest");
 
         // List edit requests
         attendance.MapGet("/edit-requests", async (string? status, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -62,7 +62,7 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("GetAttendanceEditRequests");
+        }).RequireAuthorization("perm:attendance.report").WithName("GetAttendanceEditRequests");
 
         // ATT-008 & ATT-009: Admin decides edit request
         attendance.MapPost("/edit-requests/{id:guid}/decision", async (Guid id, DecideEditRequestRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -71,7 +71,34 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("DecideAttendanceEditRequest");
+        }).RequireAuthorization("perm:attendance.edit.afterCutoff").WithName("DecideAttendanceEditRequest");
+
+        // LV-001 to LV-003: Parent Leave Requests
+        attendance.MapPost("/leave-requests", async (SubmitLeaveRequestRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(
+                new SubmitLeaveRequestCommand(req.StudentId, req.SectionId, req.StartDate, req.EndDate, req.Category, req.Reason, req.AttachmentUrl),
+                ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/attendance/leave-requests/{result.Value.Id}", result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:attendance.leave.request").WithName("SubmitLeaveRequest");
+
+        attendance.MapGet("/leave-requests", async (Guid? studentId, Guid? sectionId, string? status, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetLeaveRequestsQuery(studentId, sectionId, status), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:attendance.read").WithName("GetLeaveRequests");
+
+        attendance.MapPost("/leave-requests/{id:guid}/decision", async (Guid id, DecideLeaveRequestRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new DecideLeaveRequestCommand(id, req.IsApproved, req.DecisionNotes), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:attendance.leave.decide").WithName("DecideLeaveRequest");
 
         // ATT-016: Student attendance summary and recent history
         attendance.MapGet("/students/{id:guid}", async (Guid id, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -123,7 +150,7 @@ public static class AttendanceEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("SyncPush");
+        }).RequireAuthorization("perm:attendance.mark").WithName("SyncPush");
 
         // ATT-006: Sync pull change feed
         sync.MapGet("/pull", async (string? scope, long? cursor, int? limit, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -174,3 +201,16 @@ public record DecideEditRequestRequest(
     bool IsApproved,
     string? DecisionNotes,
     string? Reason);
+
+public record SubmitLeaveRequestRequest(
+    Guid StudentId,
+    Guid SectionId,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    string Category,
+    string Reason,
+    string? AttachmentUrl);
+
+public record DecideLeaveRequestRequest(
+    bool IsApproved,
+    string? DecisionNotes);

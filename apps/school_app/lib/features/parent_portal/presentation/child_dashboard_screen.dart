@@ -1,7 +1,9 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
+import '../../../core/state/app_providers.dart';
 
 class ChildProfile {
   final String id;
@@ -25,17 +27,16 @@ class ChildProfile {
   });
 }
 
-class ChildDashboardScreen extends StatefulWidget {
+class ChildDashboardScreen extends ConsumerStatefulWidget {
   const ChildDashboardScreen({super.key});
 
   @override
-  State<ChildDashboardScreen> createState() => _ChildDashboardScreenState();
+  ConsumerState<ChildDashboardScreen> createState() => _ChildDashboardScreenState();
 }
 
-class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
-  // Mock children linked to guardian
-  final List<ChildProfile> _children = [
-    const ChildProfile(
+class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
+  static const List<ChildProfile> _demoChildren = [
+    ChildProfile(
       id: 'c-1',
       name: 'Aarav Sharma',
       className: 'Class 10 - Section A',
@@ -45,7 +46,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
       attendancePercentage: 94.2,
       latestExamGrade: 'A1 (92.4%)',
     ),
-    const ChildProfile(
+    ChildProfile(
       id: 'c-2',
       name: 'Ananya Sharma',
       className: 'Class 6 - Section B',
@@ -57,30 +58,123 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
     ),
   ];
 
+  List<ChildProfile> _children = _demoChildren;
+  List<Map<String, dynamic>> _notices = [];
   int _selectedChildIndex = 0;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLiveChildren();
+  }
+
+  Future<void> _loadLiveChildren() async {
+    final auth = ref.read(authProvider);
+    if (auth.isDemoMode) return;
+
+    setState(() => _loading = true);
+    try {
+      final api = ref.read(apiClientProvider);
+      List<dynamic> rawChildren = [];
+
+      if (auth.role == 'Parent' && auth.mobile != null && auth.mobile!.isNotEmpty) {
+        rawChildren = await api.getLinkedChildren(auth.mobile!);
+      } else {
+        rawChildren = await api.searchStudents();
+      }
+
+      final profiles = <ChildProfile>[];
+      for (final raw in rawChildren) {
+        final m = raw as Map<String, dynamic>;
+        final id = (m['studentId'] ?? m['id']).toString();
+        final name = (m['fullName'] ?? '${m['firstName'] ?? ''} ${m['lastName'] ?? ''}').toString().trim();
+        final adm = (m['admissionNumber'] ?? '-').toString();
+        final roll = (m['rollNumber'] ?? '-').toString();
+
+        var attPct = 100.0;
+        var todayStatus = 'Present';
+        try {
+          final att = await api.getStudentAttendance(id);
+          attPct = (att['attendancePercentage'] as num?)?.toDouble() ?? 100.0;
+          final history = (att['recentHistory'] as List<dynamic>?) ?? [];
+          if (history.isNotEmpty) {
+            todayStatus = (history.first['status'] ?? 'Present').toString();
+          }
+        } catch (_) {}
+
+        var latestGrade = 'No results yet';
+        try {
+          final cards = await api.getReportCards(id);
+          if (cards.isNotEmpty) {
+            final first = cards.first as Map<String, dynamic>;
+            final grade = first['overallGrade']?.toString() ?? '-';
+            final pct = ((first['percentage'] as num?)?.toDouble() ?? 0).toStringAsFixed(1);
+            latestGrade = '$grade ($pct%)';
+          }
+        } catch (_) {}
+
+        profiles.add(ChildProfile(
+          id: id,
+          name: name.isEmpty ? 'Student' : name,
+          className: (m['className'] ?? 'Enrolled Student').toString(),
+          admissionNumber: adm,
+          rollNumber: roll,
+          todayStatus: todayStatus,
+          attendancePercentage: attPct,
+          latestExamGrade: latestGrade,
+        ));
+      }
+
+      List<Map<String, dynamic>> inbox = [];
+      try {
+        final rawInbox = await api.getInbox(pageSize: 3);
+        inbox = rawInbox.cast<Map<String, dynamic>>().toList();
+      } catch (_) {}
+
+      if (!mounted) return;
+      setState(() {
+        if (profiles.isNotEmpty) {
+          _children = profiles;
+          _selectedChildIndex = 0;
+        }
+        _notices = inbox;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = VidyalayaLocalizations.of(context);
-    final activeChild = _children[_selectedChildIndex];
+    final activeChild = _children[_selectedChildIndex.clamp(0, _children.length - 1)];
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(l10n.parentPortalTab, style: AppTypography.titleMedium),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined),
-            onPressed: () => context.push('/inbox'),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Multi-Child Switcher
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(l10n.parentPortalTab, style: AppTypography.displayLarge),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: _loading ? null : _loadLiveChildren,
+                    icon: _loading
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.refresh, size: 18),
+                    label: Text(l10n.isHindi ? 'रीफ़्रेश' : 'Refresh'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
             if (_children.length > 1) ...[
               SizedBox(
                 height: 48,
@@ -96,7 +190,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
                       selected: isSelected,
                       label: Text(child.name),
                       avatar: CircleAvatar(
-                        backgroundColor: isSelected ? Colors.white : AppColors.primary.withOpacity(0.1),
+                        backgroundColor: isSelected ? Colors.white : AppColors.primary.withValues(alpha: 0.1),
                         child: Text(
                           child.name[0],
                           style: TextStyle(
@@ -111,9 +205,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
                         color: isSelected ? Colors.white : AppColors.textPrimary,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                       ),
-                      onSelected: (val) {
-                        setState(() => _selectedChildIndex = index);
-                      },
+                      onSelected: (_) => setState(() => _selectedChildIndex = index),
                     );
                   },
                 ),
@@ -121,7 +213,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
               const SizedBox(height: 16),
             ],
 
-            // Child Card Header
             Card(
               elevation: 0,
               shape: RoundedRectangleBorder(
@@ -134,7 +225,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
                   children: [
                     CircleAvatar(
                       radius: 30,
-                      backgroundColor: AppColors.primary.withOpacity(0.1),
+                      backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                       child: Text(
                         activeChild.name[0],
                         style: AppTypography.headlineMedium.copyWith(color: AppColors.primary),
@@ -159,27 +250,26 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Today's Attendance Status Alert Banner
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: activeChild.todayStatus == 'Present'
-                    ? AppColors.success.withOpacity(0.08)
-                    : AppColors.error.withOpacity(0.08),
+                color: activeChild.todayStatus == 'Absent'
+                    ? AppColors.error.withValues(alpha: 0.08)
+                    : AppColors.success.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: activeChild.todayStatus == 'Present'
-                      ? AppColors.success.withOpacity(0.3)
-                      : AppColors.error.withOpacity(0.3),
+                  color: activeChild.todayStatus == 'Absent'
+                      ? AppColors.error.withValues(alpha: 0.3)
+                      : AppColors.success.withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: activeChild.todayStatus == 'Present' ? AppColors.success : AppColors.error,
+                    backgroundColor: activeChild.todayStatus == 'Absent' ? AppColors.error : AppColors.success,
                     radius: 20,
                     child: Icon(
-                      activeChild.todayStatus == 'Present' ? Icons.check : Icons.close,
+                      activeChild.todayStatus == 'Absent' ? Icons.close : Icons.check,
                       color: Colors.white,
                     ),
                   ),
@@ -190,11 +280,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
                       children: [
                         Text(l10n.todayStatus, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
                         Text(
-                          activeChild.todayStatus == 'Present'
-                              ? (l10n.isHindi ? 'आज उपस्थित (समय: 08:15 AM)' : 'Present in School (Marked 08:15 AM)')
-                              : (l10n.isHindi ? 'अनुपस्थित (Absence Alert)' : 'Marked Absent Today'),
+                          activeChild.todayStatus == 'Absent'
+                              ? (l10n.isHindi ? 'अनुपस्थित (Absence Alert)' : 'Marked Absent')
+                              : '${activeChild.todayStatus}',
                           style: AppTypography.titleMedium.copyWith(
-                            color: activeChild.todayStatus == 'Present' ? AppColors.success : AppColors.error,
+                            color: activeChild.todayStatus == 'Absent' ? AppColors.error : AppColors.success,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -202,7 +292,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => context.push('/attendance/history'),
+                    onPressed: () => context.push(
+                      '/attendance/history?name=${Uri.encodeComponent(activeChild.name)}&adm=${Uri.encodeComponent(activeChild.admissionNumber)}&roll=${Uri.encodeComponent(activeChild.rollNumber)}',
+                    ),
                     child: Text(l10n.isHindi ? 'कैलेंडर देखें' : 'View Log'),
                   ),
                 ],
@@ -210,7 +302,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Quick Stats Row
             Row(
               children: [
                 Expanded(
@@ -228,7 +319,14 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(l10n.cumulativeAttendance, style: AppTypography.bodySmall),
+                              Expanded(
+                                child: Text(
+                                  l10n.cumulativeAttendance,
+                                  style: AppTypography.bodySmall,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
                               const Icon(Icons.verified, size: 18, color: AppColors.success),
                             ],
                           ),
@@ -241,7 +339,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
                             ),
                           ),
                           Text(
-                            l10n.isHindi ? '75% सीबीएसई मानदंड पूरा' : 'Complies with 75% rule',
+                            l10n.isHindi ? '75% सीबीएसई मानदंड पूरा' : 'CBSE 75% attendance rule',
                             style: AppTypography.bodySmall.copyWith(fontSize: 11, color: AppColors.textSecondary),
                           ),
                         ],
@@ -275,7 +373,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
                             style: AppTypography.headlineMedium.copyWith(
                               color: AppColors.primary,
                               fontWeight: FontWeight.bold,
-                              fontSize: 20,
+                              fontSize: 18,
                             ),
                           ),
                           InkWell(
@@ -289,6 +387,18 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
                               ),
                             ),
                           ),
+                          const SizedBox(height: 4),
+                          InkWell(
+                            onTap: () => context.push('/admit-cards'),
+                            child: Text(
+                              l10n.isHindi ? 'प्रवेश पत्र (Hall Ticket) →' : 'Exam Admit Card →',
+                              style: AppTypography.bodySmall.copyWith(
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -296,9 +406,62 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
 
-            // Recent School Notices
+            // Quick Actions: 2-Column Responsive Grid (no mobile cramping)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cardWidth = (constraints.maxWidth - 12) / 2;
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    SizedBox(
+                      width: cardWidth,
+                      child: _QuickActionCard(
+                        icon: Icons.assessment_outlined,
+                        iconColor: AppColors.primary,
+                        title: l10n.isHindi ? 'रिपोर्ट कार्ड' : 'Report Card',
+                        subtitle: l10n.isHindi ? 'परीक्षा परिणाम देखें' : 'View exam results',
+                        onTap: () => context.push('/parent/report-card'),
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardWidth,
+                      child: _QuickActionCard(
+                        icon: Icons.badge_outlined,
+                        iconColor: AppColors.secondary,
+                        title: l10n.isHindi ? 'प्रवेश पत्र एवं आईडी' : 'Admit & ID Card',
+                        subtitle: l10n.isHindi ? 'हॉल टिकट और डिजिटल आईडी' : 'Hall ticket & digital ID',
+                        onTap: () => context.push('/admit-cards'),
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardWidth,
+                      child: _QuickActionCard(
+                        icon: Icons.menu_book,
+                        iconColor: AppColors.primary,
+                        title: l10n.homeworkTitle,
+                        subtitle: l10n.isHindi ? 'विषयवार दैनिक कार्य' : 'Daily assignments',
+                        onTap: () => context.push('/homework'),
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardWidth,
+                      child: _QuickActionCard(
+                        icon: Icons.currency_rupee,
+                        iconColor: AppColors.success,
+                        title: l10n.feesTitle,
+                        subtitle: l10n.isHindi ? 'यूपीआई भुगतान एवं रसीद' : 'UPI pay & receipts',
+                        onTap: () => context.push('/fees'),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -311,24 +474,106 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen> {
             ),
             const SizedBox(height: 8),
 
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: AppColors.border),
-              ),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.primary.withOpacity(0.1),
-                  child: const Icon(Icons.campaign, color: AppColors.primary),
+            if (_notices.isEmpty)
+              Card(
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: AppColors.border),
                 ),
-                title: const Text('Term 1 Parent-Teacher Meeting (PTM)'),
-                subtitle: const Text('Scheduled for Saturday, 10:00 AM - 1:00 PM. Report card distribution.'),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 14),
-                onTap: () => context.push('/inbox'),
-              ),
-            ),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                    child: const Icon(Icons.campaign, color: AppColors.primary),
+                  ),
+                  title: const Text('School Notice Board'),
+                  subtitle: const Text('Tap to open your full notices and circulars inbox.'),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+                  onTap: () => context.push('/inbox'),
+                ),
+              )
+            else
+              ..._notices.map((n) => Card(
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: const BorderSide(color: AppColors.border),
+                    ),
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                        child: const Icon(Icons.campaign, color: AppColors.primary),
+                      ),
+                      title: Text(n['title']?.toString() ?? 'Notice'),
+                      subtitle: Text(n['body']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+                      onTap: () => context.push('/inbox'),
+                    ),
+                  )),
           ],
+        ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionCard extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _QuickActionCard({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: AppTypography.titleSmall.copyWith(fontWeight: FontWeight.bold, fontSize: 13),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted, fontSize: 11),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       ),
     );

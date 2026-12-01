@@ -36,15 +36,16 @@ CREATE SCHEMA IF NOT EXISTS academics AUTHORIZATION school_owner;
 CREATE SCHEMA IF NOT EXISTS messaging AUTHORIZATION school_owner;
 CREATE SCHEMA IF NOT EXISTS audit AUTHORIZATION school_owner;
 CREATE SCHEMA IF NOT EXISTS dashboard AUTHORIZATION school_owner;
+CREATE SCHEMA IF NOT EXISTS fees AUTHORIZATION school_owner;
 
 -- 4. Schema Permissions
-GRANT USAGE ON SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard TO school_app, school_admin_bypass;
-GRANT CREATE ON SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard TO school_owner;
+GRANT USAGE ON SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees TO school_app, school_admin_bypass;
+GRANT CREATE ON SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees TO school_owner;
 
-ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard
+ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO school_app, school_admin_bypass;
 
-ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard
+ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees
   GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO school_app, school_admin_bypass;
 
 -- 5. RLS Helper Function
@@ -62,8 +63,8 @@ BEGIN
   EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %s', table_name);
   EXECUTE format(
     'CREATE POLICY tenant_isolation ON %s ' ||
-    '  USING (tenant_id = current_setting(''app.tenant_id'', true)::uuid) ' ||
-    '  WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true)::uuid)',
+    '  USING (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid) ' ||
+    '  WITH CHECK (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)',
     table_name
   );
 END;

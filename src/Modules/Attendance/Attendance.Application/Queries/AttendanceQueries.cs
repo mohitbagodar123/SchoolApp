@@ -85,15 +85,27 @@ public class GetOrCreateAttendanceSessionQueryHandler : IQueryHandler<GetOrCreat
         var nextSeq = await _db.NextSyncSeqAsync(cancellationToken);
         var now = DateTimeOffset.UtcNow;
 
-        // ATT-002: Default all students in roster to Present
+        // LV-003: Pre-populate students with approved leave as Leave instead of Present
+        var approvedLeaveStudentIds = await _db.LeaveRequests
+            .Where(l =>
+                l.TenantId == tenantId.Value &&
+                l.SectionId == query.SectionId &&
+                l.Status == LeaveStatus.Approved &&
+                l.StartDate <= query.Date &&
+                l.EndDate >= query.Date)
+            .Select(l => l.StudentId)
+            .ToHashSetAsync(cancellationToken);
+
+        // ATT-002: Default all students in roster to Present (or Approved Leave per LV-003)
         foreach (var student in students)
         {
+            var hasApprovedLeave = approvedLeaveStudentIds.Contains(student.Id);
             var entry = AttendanceEntry.Create(
                 tenantId.Value,
                 newSession.Id,
                 student.Id,
-                AttendanceStatus.Present,
-                null,
+                hasApprovedLeave ? AttendanceStatus.Excused : AttendanceStatus.Present,
+                hasApprovedLeave ? "Approved Leave" : null,
                 now,
                 nextSeq,
                 userId);

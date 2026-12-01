@@ -38,7 +38,7 @@ public class AuditDbContext : DbContext, IAuditDbContext
             b.HasIndex(a => new { a.TenantId, a.ActorUserId });
             b.HasIndex(a => new { a.TenantId, a.EntityName, a.EntityId });
 
-            b.HasQueryFilter(a => !_tenantContext.TenantId.HasValue || a.TenantId == _tenantContext.TenantId.Value);
+            b.HasQueryFilter(a => !_tenantContext.TenantId.HasValue || a.TenantId == _tenantContext.TenantId);
         });
     }
 }

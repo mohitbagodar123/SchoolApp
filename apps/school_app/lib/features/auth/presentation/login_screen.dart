@@ -1,24 +1,30 @@
+import 'dart:async';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
+import '../../../core/state/app_providers.dart';
 
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStateMixin {
+class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderStateMixin {
   late TabController _tabController;
+  late AnimationController _entranceController;
+  late AnimationController _floatController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
+  Timer? _cooldownTimer;
 
   // Parent OTP state
   final _mobileController = TextEditingController();
   final _otpController = TextEditingController();
   bool _otpSent = false;
   int _cooldownSeconds = 0;
-  bool _isLoading = false;
 
   // Staff Password state
   final _emailController = TextEditingController();
@@ -29,10 +35,28 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    )..forward();
+    _fadeAnimation = CurvedAnimation(parent: _entranceController, curve: Curves.easeOut);
+    _slideAnimation = Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(
+      CurvedAnimation(parent: _entranceController, curve: Curves.easeOutCubic),
+    );
+    _floatController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 3),
+    )..repeat(reverse: true);
   }
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
+    _entranceController.dispose();
+    _floatController.dispose();
     _tabController.dispose();
     _mobileController.dispose();
     _otpController.dispose();
@@ -41,214 +65,407 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     super.dispose();
   }
 
-  void _requestOtp() {
-    if (_mobileController.text.trim().isEmpty) return;
-
-    setState(() {
-      _isLoading = true;
-    });
-
-    Future.delayed(const Duration(milliseconds: 600), () {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _otpSent = true;
-        _cooldownSeconds = 60;
-      });
-    });
-  }
-
-  void _verifyOtp() {
-    if (_otpController.text.trim().isEmpty) return;
-
-    setState(() {
-      _isLoading = true;
-    });
-
-    Future.delayed(const Duration(milliseconds: 600), () {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
-      context.go('/dashboard');
+  void _startCooldown() {
+    _cooldownTimer?.cancel();
+    setState(() => _cooldownSeconds = 60);
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_cooldownSeconds <= 1) {
+        timer.cancel();
+        setState(() => _cooldownSeconds = 0);
+      } else {
+        setState(() => _cooldownSeconds--);
+      }
     });
   }
 
-  void _staffLogin() {
-    if (_emailController.text.trim().isEmpty || _passwordController.text.trim().isEmpty) return;
+  Future<void> _requestOtp() async {
+    final mobile = _mobileController.text.trim();
+    if (mobile.isEmpty) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    final ok = await ref.read(authProvider.notifier).requestOtp(mobile);
+    if (!mounted) return;
 
-    Future.delayed(const Duration(milliseconds: 600), () {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
-      context.go('/dashboard');
-    });
+    if (ok) {
+      setState(() => _otpSent = true);
+      _startCooldown();
+    } else {
+      final err = ref.read(authProvider).errorMessage ?? 'Unable to send OTP';
+      _showError(err);
+    }
+  }
+
+  Future<void> _verifyOtp() async {
+    final mobile = _mobileController.text.trim();
+    final otp = _otpController.text.trim();
+    if (mobile.isEmpty || otp.isEmpty) return;
+
+    final ok = await ref.read(authProvider.notifier).verifyOtp(mobile, otp);
+    if (!mounted || ok) return;
+
+    final err = ref.read(authProvider).errorMessage ?? 'Invalid OTP';
+    _showError(err);
+  }
+
+  Future<void> _staffLogin() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (email.isEmpty || password.isEmpty) return;
+
+    final ok = await ref.read(authProvider.notifier).staffLogin(email, password);
+    if (!mounted || ok) return;
+
+    final err = ref.read(authProvider).errorMessage ?? 'Login failed';
+    _showError(err);
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: AppColors.error),
+    );
+  }
+
+  Widget _buildAuthCard(VidyalayaLocalizations l10n, bool isLoading, bool isHindi) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 440),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xxl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: ActionChip(
+                  avatar: const Icon(Icons.translate, size: 16, color: AppColors.primary),
+                  label: Text(isHindi ? 'English' : 'हिन्दी'),
+                  onPressed: () {
+                    ref.read(localeProvider.notifier).setLanguageCode(isHindi ? 'en' : 'hi');
+                  },
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: const Icon(Icons.school, color: AppColors.primary, size: 32),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(l10n.appTitle, style: AppTypography.displayLarge),
+              const SizedBox(height: 4),
+              Text(
+                isHindi ? 'विद्यालय प्रबंधन मंच' : 'School Management Platform',
+                style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              TabBar(
+                controller: _tabController,
+                labelColor: AppColors.primary,
+                unselectedLabelColor: AppColors.textSecondary,
+                indicatorColor: AppColors.primary,
+                tabs: [
+                  Tab(text: l10n.parentLoginTab),
+                  Tab(text: l10n.staffLoginTab),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                child: _tabController.index == 0
+                    ? _buildParentTab(l10n, isLoading, isHindi)
+                    : _buildStaffTab(l10n, isLoading),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextButton(
+                onPressed: isLoading ? null : () => ref.read(authProvider.notifier).enterDemoMode(),
+                child: const Text('Preview Demo Workspace (Offline)'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildParentTab(VidyalayaLocalizations l10n, bool isLoading, bool isHindi) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _mobileController,
+          keyboardType: TextInputType.phone,
+          enabled: !_otpSent,
+          decoration: InputDecoration(
+            labelText: l10n.mobileNumberLabel,
+            prefixText: '+91 ',
+            prefixIcon: const Icon(Icons.phone_android),
+          ),
+        ),
+        if (_otpSent) ...[
+          const SizedBox(height: AppSpacing.lg),
+          TextField(
+            controller: _otpController,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            decoration: const InputDecoration(
+              labelText: '6-digit OTP',
+              prefixIcon: Icon(Icons.lock_outline),
+            ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TextButton(
+                onPressed: isLoading
+                    ? null
+                    : () {
+                        _cooldownTimer?.cancel();
+                        _otpController.clear();
+                        setState(() {
+                          _otpSent = false;
+                          _cooldownSeconds = 0;
+                        });
+                      },
+                child: Text(isHindi ? 'नंबर बदलें' : 'Change number'),
+              ),
+              TextButton(
+                onPressed: (isLoading || _cooldownSeconds > 0) ? null : _requestOtp,
+                child: Text(
+                  _cooldownSeconds > 0
+                      ? 'Resend in ${_cooldownSeconds}s'
+                      : (isHindi ? 'OTP पुनः भेजें' : 'Resend OTP'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ElevatedButton(
+            onPressed: isLoading ? null : _verifyOtp,
+            child: isLoading
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                : Text(l10n.verifyOtpButton),
+          ),
+        ] else ...[
+          const SizedBox(height: AppSpacing.xl),
+          ElevatedButton(
+            onPressed: isLoading ? null : _requestOtp,
+            child: isLoading
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                : Text(l10n.requestOtpButton),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildStaffTab(VidyalayaLocalizations l10n, bool isLoading) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _emailController,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'Email Address',
+            prefixIcon: Icon(Icons.email_outlined),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        TextField(
+          controller: _passwordController,
+          obscureText: _obscurePassword,
+          onSubmitted: (_) => isLoading ? null : _staffLogin(),
+          decoration: InputDecoration(
+            labelText: 'Password',
+            prefixIcon: const Icon(Icons.lock_outline),
+            suffixIcon: IconButton(
+              icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
+              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        ElevatedButton(
+          onPressed: isLoading ? null : _staffLogin,
+          child: isLoading
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : Text(l10n.loginTitle),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = VidyalayaLocalizations.of(context);
+    final isLoading = ref.watch(authProvider.select((s) => s.isLoading));
+    final isHindi = ref.watch(localeProvider).languageCode == 'hi';
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: AppColors.border),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Brand / Logo
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.school_rounded, color: AppColors.primary, size: 32),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(l10n.appTitle, style: AppTypography.displayLarge),
-                    const SizedBox(height: 8),
-                    Text(
-                      'School Management Platform',
-                      style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Role Tabs
-                    Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: TabBar(
-                        controller: _tabController,
-                        indicatorSize: TabBarIndicatorSize.tab,
-                        indicator: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(8),
+      body: isWide
+          ? Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    color: AppColors.primary,
+                    padding: const EdgeInsets.all(48),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(Icons.school, color: Colors.white, size: 32),
+                            ),
+                            const SizedBox(height: 18),
+                            AnimatedBuilder(
+                              animation: _floatController,
+                              builder: (context, child) {
+                                final dy = -6.0 * _floatController.value;
+                                return Transform.translate(offset: Offset(0, dy), child: child);
+                              },
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: Image.asset(
+                                  'assets/images/login_hero.jpg',
+                                  height: 220,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            const Text(
+                              'Vidyalaya',
+                              style: TextStyle(
+                                fontSize: 36,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              isHindi
+                                  ? 'भारतीय K-12 विद्यालयों के लिए ऑफ़लाइन-प्रथम डिजिटल परिसर।'
+                                  : 'Offline-first school operations, attendance, report cards, and parent communication for Indian K-12 schools.',
+                              style: TextStyle(
+                                fontSize: 16,
+                                height: 1.5,
+                                color: Colors.white.withValues(alpha: 0.9),
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            const _FeatureBullet(icon: Icons.offline_bolt_outlined, text: 'Works offline for classroom attendance & marks'),
+                            const SizedBox(height: 12),
+                            const _FeatureBullet(icon: Icons.verified_user_outlined, text: 'Role-scoped workspaces for Principal, Teacher & Parent'),
+                            const SizedBox(height: 12),
+                            const _FeatureBullet(icon: Icons.translate, text: 'Full English & हिन्दी bilingual support'),
+                          ],
                         ),
-                        labelColor: Colors.white,
-                        unselectedLabelColor: AppColors.textSecondary,
-                        tabs: [
-                          Tab(text: l10n.parentLoginTab),
-                          Tab(text: l10n.staffLoginTab),
-                        ],
                       ),
                     ),
-                    const SizedBox(height: 24),
-
-                    // Tab View
-                    SizedBox(
-                      height: 260,
-                      child: TabBarView(
-                        controller: _tabController,
-                        children: [
-                          // Tab 1: Parent OTP Login
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              TextField(
-                                controller: _mobileController,
-                                keyboardType: TextInputType.phone,
-                                decoration: InputDecoration(
-                                  labelText: l10n.mobileNumberLabel,
-                                  prefixIcon: const Icon(Icons.phone_outlined),
-                                  prefixText: '+91 ',
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              if (_otpSent) ...[
-                                TextField(
-                                  controller: _otpController,
-                                  keyboardType: TextInputType.number,
-                                  maxLength: 6,
-                                  decoration: InputDecoration(
-                                    labelText: '6-digit OTP',
-                                    prefixIcon: const Icon(Icons.lock_outline),
-                                    counterText: _cooldownSeconds > 0
-                                        ? 'Resend in ${_cooldownSeconds}s'
-                                        : null,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                ElevatedButton(
-                                  onPressed: _isLoading ? null : _verifyOtp,
-                                  child: _isLoading
-                                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                      : Text(l10n.verifyOtpButton),
-                                ),
-                              ] else ...[
-                                const Spacer(),
-                                ElevatedButton(
-                                  onPressed: _isLoading ? null : _requestOtp,
-                                  child: _isLoading
-                                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                      : Text(l10n.requestOtpButton),
-                                ),
-                              ],
-                            ],
-                          ),
-
-                          // Tab 2: Staff Password Login
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              TextField(
-                                controller: _emailController,
-                                keyboardType: TextInputType.emailAddress,
-                                decoration: const InputDecoration(
-                                  labelText: 'Email Address',
-                                  prefixIcon: Icon(Icons.email_outlined),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              TextField(
-                                controller: _passwordController,
-                                obscureText: _obscurePassword,
-                                decoration: InputDecoration(
-                                  labelText: 'Password',
-                                  prefixIcon: const Icon(Icons.lock_outline),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
-                                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                                  ),
-                                ),
-                              ),
-                              const Spacer(),
-                              ElevatedButton(
-                                onPressed: _isLoading ? null : _staffLogin,
-                                child: _isLoading
-                                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                    : Text(l10n.loginTitle),
-                              ),
-                            ],
-                          ),
-                        ],
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(AppSpacing.xl),
+                      child: FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: SlideTransition(
+                          position: _slideAnimation,
+                          child: _buildAuthCard(l10n, isLoading, isHindi),
+                        ),
                       ),
                     ),
-                  ],
+                  ),
+                ),
+              ],
+            )
+          : Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: SlideTransition(
+                    position: _slideAnimation,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.asset(
+                              'assets/images/login_hero.jpg',
+                              height: 140,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        _buildAuthCard(l10n, isLoading, isHindi),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _FeatureBullet extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _FeatureBullet({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, color: Colors.white, size: 20),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 14),
           ),
         ),
-      ),
+      ],
     );
   }
 }

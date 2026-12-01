@@ -1,0 +1,367 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using School.Academics.Infrastructure.Persistence;
+using School.Attendance.Infrastructure.Persistence;
+using School.Audit.Infrastructure.Persistence;
+using School.Dashboard.Infrastructure.Persistence;
+using School.Fees.Infrastructure.Persistence;
+using School.Identity.Infrastructure.Persistence;
+using School.Messaging.Infrastructure.Persistence;
+using School.Records.Infrastructure.Persistence;
+using School.SharedKernel.MultiTenancy;
+using School.SharedKernel.Outbox;
+using School.Tenancy.Infrastructure.Persistence;
+
+namespace School.Host.Api.Seeding;
+
+public static class DatabaseInitializer
+{
+    public static async Task<List<string>> InitializeAsync(IServiceProvider sp, IConfiguration configuration)
+    {
+        var ownerConn = configuration.GetConnectionString("Owner")
+            ?? "Host=localhost;Port=5432;Database=vidyalaya_dev;Username=school_owner;Password=school_owner_dev;";
+
+        using var scope = sp.CreateScope();
+        var tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+
+        var createdSchemas = new List<string>();
+
+        await EnsureSchemaTablesAsync("platform", () =>
+        {
+            var opts = new DbContextOptionsBuilder<PlatformOutboxDbContext>().UseNpgsql(ownerConn).Options;
+            return new PlatformOutboxDbContext(opts);
+        }, ownerConn, createdSchemas);
+
+        await EnsureSchemaTablesAsync("identity", () =>
+        {
+            var opts = new DbContextOptionsBuilder<IdentityDbContext>().UseNpgsql(ownerConn).Options;
+            return new IdentityDbContext(opts, tenantContext);
+        }, ownerConn, createdSchemas);
+
+        await EnsureSchemaTablesAsync("tenancy", () =>
+        {
+            var opts = new DbContextOptionsBuilder<TenancyDbContext>().UseNpgsql(ownerConn).Options;
+            return new TenancyDbContext(opts, tenantContext);
+        }, ownerConn, createdSchemas);
+
+        await EnsureSchemaTablesAsync("records", () =>
+        {
+            var opts = new DbContextOptionsBuilder<RecordsDbContext>().UseNpgsql(ownerConn).Options;
+            return new RecordsDbContext(opts, tenantContext);
+        }, ownerConn, createdSchemas);
+
+        await EnsureSchemaTablesAsync("attendance", () =>
+        {
+            var opts = new DbContextOptionsBuilder<AttendanceDbContext>().UseNpgsql(ownerConn).Options;
+            return new AttendanceDbContext(opts, tenantContext);
+        }, ownerConn, createdSchemas);
+
+        await EnsureSchemaTablesAsync("academics", () =>
+        {
+            var opts = new DbContextOptionsBuilder<AcademicsDbContext>().UseNpgsql(ownerConn).Options;
+            return new AcademicsDbContext(opts, tenantContext);
+        }, ownerConn, createdSchemas);
+
+        await EnsureSchemaTablesAsync("messaging", () =>
+        {
+            var opts = new DbContextOptionsBuilder<MessagingDbContext>().UseNpgsql(ownerConn).Options;
+            return new MessagingDbContext(opts, tenantContext);
+        }, ownerConn, createdSchemas);
+
+        await EnsureSchemaTablesAsync("audit", () =>
+        {
+            var opts = new DbContextOptionsBuilder<AuditDbContext>().UseNpgsql(ownerConn).Options;
+            return new AuditDbContext(opts, tenantContext);
+        }, ownerConn, createdSchemas);
+
+        await EnsureSchemaTablesAsync("dashboard", () =>
+        {
+            var opts = new DbContextOptionsBuilder<DashboardDbContext>().UseNpgsql(ownerConn).Options;
+            return new DashboardDbContext(opts, tenantContext);
+        }, ownerConn, createdSchemas);
+
+        // Sequence, fees schema grants, and tenant RLS
+        await using var conn = new NpgsqlConnection(ownerConn);
+        await conn.OpenAsync();
+
+        await using (var feesSchemaCmd = conn.CreateCommand())
+        {
+            feesSchemaCmd.CommandText = """
+                DO $$
+                BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'fees') THEN
+                    CREATE SCHEMA fees AUTHORIZATION school_owner;
+                    GRANT USAGE ON SCHEMA fees TO school_app, school_admin_bypass;
+                    GRANT CREATE ON SCHEMA fees TO school_owner;
+                    ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA fees
+                      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO school_app, school_admin_bypass;
+                    ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA fees
+                      GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO school_app, school_admin_bypass;
+                  END IF;
+                END $$;
+                """;
+            await feesSchemaCmd.ExecuteNonQueryAsync();
+        }
+
+        await EnsureSchemaTablesAsync("fees", () =>
+        {
+            var opts = new DbContextOptionsBuilder<FeesDbContext>().UseNpgsql(ownerConn).Options;
+            return new FeesDbContext(opts, tenantContext);
+        }, ownerConn, createdSchemas);
+
+        await using (var upgradeCmd = conn.CreateCommand())
+        {
+            upgradeCmd.CommandText = """
+                CREATE TABLE IF NOT EXISTS attendance.leave_requests (
+                    "Id" uuid NOT NULL,
+                    "StudentId" uuid NOT NULL,
+                    "SectionId" uuid NOT NULL,
+                    "StartDate" date NOT NULL,
+                    "EndDate" date NOT NULL,
+                    "Category" character varying(20) NOT NULL,
+                    "Reason" character varying(500) NOT NULL,
+                    "AttachmentUrl" character varying(500),
+                    "Status" character varying(20) NOT NULL,
+                    "RequestedByUserId" uuid NOT NULL,
+                    "DecidedByUserId" uuid,
+                    "DecidedAt" timestamp with time zone,
+                    "DecisionNotes" character varying(500),
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_leave_requests" PRIMARY KEY ("Id")
+                );
+                ALTER TABLE attendance.leave_requests ALTER COLUMN "CreatedBy" DROP NOT NULL;
+                CREATE INDEX IF NOT EXISTS "IX_leave_requests_TenantId_StudentId_StartDate_EndDate"
+                    ON attendance.leave_requests ("TenantId", "StudentId", "StartDate", "EndDate");
+                CREATE INDEX IF NOT EXISTS "IX_leave_requests_TenantId_SectionId_Status"
+                    ON attendance.leave_requests ("TenantId", "SectionId", "Status");
+
+                CREATE TABLE IF NOT EXISTS academics.homework_assignments (
+                    "Id" uuid NOT NULL,
+                    "SectionId" uuid NOT NULL,
+                    "SubjectId" uuid NOT NULL,
+                    "SubjectName" character varying(100) NOT NULL,
+                    "Title" character varying(120) NOT NULL,
+                    "Instructions" character varying(1000) NOT NULL,
+                    "AssignedDate" date NOT NULL,
+                    "DueDate" date NOT NULL,
+                    "AttachmentUrl" character varying(500),
+                    "PublishedByUserId" uuid NOT NULL,
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_homework_assignments" PRIMARY KEY ("Id")
+                );
+                ALTER TABLE academics.homework_assignments ALTER COLUMN "CreatedBy" DROP NOT NULL;
+                CREATE INDEX IF NOT EXISTS "IX_homework_assignments_TenantId_SectionId_DueDate"
+                    ON academics.homework_assignments ("TenantId", "SectionId", "DueDate");
+
+                CREATE TABLE IF NOT EXISTS academics.homework_completions (
+                    "Id" uuid NOT NULL,
+                    "HomeworkAssignmentId" uuid NOT NULL,
+                    "StudentId" uuid NOT NULL,
+                    "IsCompleted" boolean NOT NULL,
+                    "MarkedAt" timestamp with time zone NOT NULL,
+                    "MarkedByUserId" uuid NOT NULL,
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_homework_completions" PRIMARY KEY ("Id"),
+                    CONSTRAINT "FK_homework_completions_homework_assignments_HomeworkAssignmentId"
+                        FOREIGN KEY ("HomeworkAssignmentId") REFERENCES academics.homework_assignments ("Id") ON DELETE CASCADE
+                );
+                ALTER TABLE academics.homework_completions ALTER COLUMN "CreatedBy" DROP NOT NULL;
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_homework_completions_TenantId_HomeworkAssignmentId_StudentId"
+                    ON academics.homework_completions ("TenantId", "HomeworkAssignmentId", "StudentId");
+
+                CREATE TABLE IF NOT EXISTS academics.timetable_slots (
+                    "Id" uuid NOT NULL,
+                    "AcademicYearId" uuid NOT NULL,
+                    "ClassRoomId" uuid NOT NULL,
+                    "SectionId" uuid NOT NULL,
+                    "DayOfWeek" integer NOT NULL,
+                    "PeriodNumber" integer NOT NULL,
+                    "StartTime" character varying(10) NOT NULL,
+                    "EndTime" character varying(10) NOT NULL,
+                    "SubjectId" uuid NOT NULL,
+                    "SubjectName" character varying(100) NOT NULL,
+                    "SubjectCode" character varying(20),
+                    "TeacherStaffId" uuid NOT NULL,
+                    "TeacherName" character varying(150) NOT NULL,
+                    "RoomNumber" character varying(50),
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_timetable_slots" PRIMARY KEY ("Id")
+                );
+                ALTER TABLE academics.timetable_slots ALTER COLUMN "CreatedBy" DROP NOT NULL;
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_timetable_slots_TenantId_SectionId_DayOfWeek_PeriodNumber"
+                    ON academics.timetable_slots ("TenantId", "SectionId", "DayOfWeek", "PeriodNumber");
+                CREATE INDEX IF NOT EXISTS "IX_timetable_slots_TenantId_TeacherStaffId_DayOfWeek_PeriodNumber"
+                    ON academics.timetable_slots ("TenantId", "TeacherStaffId", "DayOfWeek", "PeriodNumber");
+
+                CREATE TABLE IF NOT EXISTS academics.teacher_substitutions (
+                    "Id" uuid NOT NULL,
+                    "Date" date NOT NULL,
+                    "TimetableSlotId" uuid,
+                    "SectionId" uuid NOT NULL,
+                    "PeriodNumber" integer NOT NULL,
+                    "SubjectName" character varying(100) NOT NULL,
+                    "OriginalTeacherStaffId" uuid NOT NULL,
+                    "OriginalTeacherName" character varying(150) NOT NULL,
+                    "SubstituteTeacherStaffId" uuid NOT NULL,
+                    "SubstituteTeacherName" character varying(150) NOT NULL,
+                    "Reason" character varying(250),
+                    "Status" character varying(20) NOT NULL,
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_teacher_substitutions" PRIMARY KEY ("Id")
+                );
+                ALTER TABLE academics.teacher_substitutions ADD COLUMN IF NOT EXISTS "TimetableSlotId" uuid;
+                ALTER TABLE academics.teacher_substitutions ALTER COLUMN "CreatedBy" DROP NOT NULL;
+                ALTER TABLE academics.exam_subjects ADD COLUMN IF NOT EXISTS "ExamDate" date;
+                ALTER TABLE academics.exam_subjects ADD COLUMN IF NOT EXISTS "StartTime" character varying(20);
+                ALTER TABLE academics.exam_subjects ADD COLUMN IF NOT EXISTS "EndTime" character varying(20);
+                ALTER TABLE academics.exam_subjects ADD COLUMN IF NOT EXISTS "RoomNumber" character varying(50);
+                CREATE INDEX IF NOT EXISTS "IX_teacher_substitutions_TenantId_Date_SubstituteTeacherStaffId_PeriodNumber"
+                    ON academics.teacher_substitutions ("TenantId", "Date", "SubstituteTeacherStaffId", "PeriodNumber");
+
+                CREATE TABLE IF NOT EXISTS records.staff (
+                    "Id" uuid NOT NULL,
+                    "EmployeeCode" character varying(50) NOT NULL,
+                    "FirstName" character varying(100) NOT NULL,
+                    "LastName" character varying(100) NOT NULL,
+                    "Email" character varying(255) NOT NULL,
+                    "Mobile" character varying(20) NOT NULL,
+                    "Role" character varying(50) NOT NULL,
+                    "Designation" character varying(100),
+                    "DeletedAt" timestamp with time zone,
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_staff" PRIMARY KEY ("Id")
+                );
+                ALTER TABLE records.staff ALTER COLUMN "CreatedBy" DROP NOT NULL;
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_staff_TenantId_EmployeeCode"
+                    ON records.staff ("TenantId", "EmployeeCode");
+
+                CREATE TABLE IF NOT EXISTS records.teaching_assignments (
+                    "Id" uuid NOT NULL,
+                    "StaffId" uuid NOT NULL,
+                    "SectionId" uuid NOT NULL,
+                    "SubjectId" uuid,
+                    "IsClassTeacher" boolean NOT NULL,
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_teaching_assignments" PRIMARY KEY ("Id"),
+                    CONSTRAINT "FK_teaching_assignments_staff_StaffId"
+                        FOREIGN KEY ("StaffId") REFERENCES records.staff ("Id") ON DELETE CASCADE
+                );
+                ALTER TABLE records.teaching_assignments ALTER COLUMN "CreatedBy" DROP NOT NULL;
+                CREATE INDEX IF NOT EXISTS "IX_teaching_assignments_TenantId_StaffId_SectionId_SubjectId"
+                    ON records.teaching_assignments ("TenantId", "StaffId", "SectionId", "SubjectId");
+                """;
+            await upgradeCmd.ExecuteNonQueryAsync();
+        }
+
+        await using (var seqCmd = conn.CreateCommand())
+        {
+            seqCmd.CommandText = """
+                CREATE SEQUENCE IF NOT EXISTS attendance.sync_seq_generator START WITH 1 INCREMENT BY 1;
+                GRANT USAGE, SELECT, UPDATE ON SEQUENCE attendance.sync_seq_generator TO school_app, school_admin_bypass;
+                """;
+            await seqCmd.ExecuteNonQueryAsync();
+        }
+
+        await using (var rlsCmd = conn.CreateCommand())
+        {
+            rlsCmd.CommandText = """
+                DO $$
+                DECLARE r record;
+                DECLARE tbl text;
+                BEGIN
+                  FOR r IN
+                    SELECT c.table_schema, c.table_name, c.column_name
+                    FROM information_schema.columns c
+                    JOIN information_schema.tables t
+                      ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+                    WHERE c.column_name IN ('tenant_id', 'TenantId')
+                      AND t.table_type = 'BASE TABLE'
+                      AND c.table_schema IN ('tenancy', 'records', 'attendance', 'academics', 'messaging', 'audit', 'dashboard', 'fees')
+                  LOOP
+                    tbl := quote_ident(r.table_schema) || '.' || quote_ident(r.table_name);
+                    IF r.column_name = 'tenant_id' THEN
+                      PERFORM platform.apply_tenant_rls(tbl);
+                    ELSE
+                      EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', tbl);
+                      EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', tbl);
+                      EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %s', tbl);
+                      EXECUTE format(
+                        'CREATE POLICY tenant_isolation ON %s ' ||
+                        '  USING (%I = nullif(current_setting(''app.tenant_id'', true), '''')::uuid) ' ||
+                        '  WITH CHECK (%I = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)',
+                        tbl, r.column_name, r.column_name
+                      );
+                    END IF;
+                  END LOOP;
+                END $$;
+                """;
+            await rlsCmd.ExecuteNonQueryAsync();
+        }
+
+        return createdSchemas;
+    }
+
+    private static async Task EnsureSchemaTablesAsync(
+        string schemaName,
+        Func<DbContext> contextFactory,
+        string ownerConnectionString,
+        List<string> createdSchemas)
+    {
+        await using var conn = new NpgsqlConnection(ownerConnectionString);
+        await conn.OpenAsync();
+
+        await using var checkCmd = conn.CreateCommand();
+        checkCmd.CommandText = """
+            SELECT EXISTS (
+                SELECT 1
+                FROM information_schema.tables
+                WHERE table_schema = @schema
+                  AND table_type = 'BASE TABLE'
+            );
+            """;
+        checkCmd.Parameters.AddWithValue("schema", schemaName);
+        var hasTables = (bool)(await checkCmd.ExecuteScalarAsync() ?? false);
+
+        if (hasTables)
+        {
+            return;
+        }
+
+        await using var db = contextFactory();
+        var creator = db.GetService<IRelationalDatabaseCreator>();
+        await creator.CreateTablesAsync();
+        createdSchemas.Add(schemaName);
+    }
+}

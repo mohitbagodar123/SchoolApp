@@ -1,7 +1,9 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
+import '../../../core/state/app_providers.dart';
 
 enum AttendanceStatusState { present, absent, late, halfDay }
 
@@ -23,7 +25,7 @@ class StudentRosterItem {
   });
 }
 
-class TakeAttendanceScreen extends StatefulWidget {
+class TakeAttendanceScreen extends ConsumerStatefulWidget {
   final String sectionName;
   final String className;
 
@@ -34,10 +36,11 @@ class TakeAttendanceScreen extends StatefulWidget {
   });
 
   @override
-  State<TakeAttendanceScreen> createState() => _TakeAttendanceScreenState();
+  ConsumerState<TakeAttendanceScreen> createState() => _TakeAttendanceScreenState();
 }
 
-class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
+class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
+  final DateTime _selectedDate = DateTime.now();
   bool _isSubmitting = false;
 
   // Mock initial roster with default all present
@@ -85,7 +88,30 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
 
   Future<void> _submitAttendance() async {
     setState(() => _isSubmitting = true);
-    await Future.delayed(const Duration(milliseconds: 600));
+
+    final syncManager = ref.read(syncManagerProvider);
+    final payload = {
+      'sectionName': widget.sectionName,
+      'className': widget.className,
+      'date': _selectedDate.toIso8601String().split('T').first,
+      'entries': _roster
+          .map((s) => {
+                'studentId': s.id,
+                'status': s.status.name,
+                if (s.remarks != null) 'remarks': s.remarks,
+              })
+          .toList(),
+    };
+
+    final op = await syncManager.enqueue('attendance_session', payload);
+
+    bool syncedNow = false;
+    try {
+      final synced = await syncManager.synchronize();
+      syncedNow = synced > 0;
+    } catch (_) {
+      syncedNow = false;
+    }
 
     if (!mounted) return;
     setState(() => _isSubmitting = false);
@@ -93,9 +119,11 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Attendance submitted for ${widget.className} - ${widget.sectionName} ($_presentCount present, $_absentCount absent)',
+          syncedNow
+              ? 'Attendance synced (${widget.className} - ${widget.sectionName}: $_presentCount P, $_absentCount A)'
+              : 'Saved offline (op ${op.opId.substring(0, 8)}): $_presentCount P, $_absentCount A — will sync automatically.',
         ),
-        backgroundColor: AppColors.success,
+        backgroundColor: syncedNow ? AppColors.success : AppColors.warning,
       ),
     );
   }

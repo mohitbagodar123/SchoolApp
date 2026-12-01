@@ -13,6 +13,10 @@ public class ExamSubject : TenantEntity
     public decimal PassingMarks { get; private set; } = 33m;
     public decimal Weightage { get; private set; } = 100m;
     public int DisplayOrder { get; private set; }
+    public DateOnly? ExamDate { get; private set; }
+    public string? StartTime { get; private set; }
+    public string? EndTime { get; private set; }
+    public string? RoomNumber { get; private set; }
 
     public Exam Exam { get; private set; } = null!;
 
@@ -24,7 +28,11 @@ public class ExamSubject : TenantEntity
         decimal maxMarks,
         decimal passingMarks,
         decimal weightage = 100m,
-        int displayOrder = 0)
+        int displayOrder = 0,
+        DateOnly? examDate = null,
+        string? startTime = null,
+        string? endTime = null,
+        string? roomNumber = null)
     {
         if (maxMarks <= 0)
         {
@@ -47,6 +55,10 @@ public class ExamSubject : TenantEntity
             PassingMarks = passingMarks,
             Weightage = weightage,
             DisplayOrder = displayOrder,
+            ExamDate = examDate,
+            StartTime = string.IsNullOrWhiteSpace(startTime) ? null : startTime.Trim(),
+            EndTime = string.IsNullOrWhiteSpace(endTime) ? null : endTime.Trim(),
+            RoomNumber = string.IsNullOrWhiteSpace(roomNumber) ? null : roomNumber.Trim(),
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         };

@@ -1,101 +1,304 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
+import '../../../core/state/app_providers.dart';
+import '../../search/presentation/omni_search_dialog.dart';
 
-class ShellScreen extends StatefulWidget {
+class ShellScreen extends ConsumerStatefulWidget {
   final Widget child;
 
   const ShellScreen({super.key, required this.child});
 
   @override
-  State<ShellScreen> createState() => _ShellScreenState();
+  ConsumerState<ShellScreen> createState() => _ShellScreenState();
 }
 
-class _ShellScreenState extends State<ShellScreen> {
-  int _currentIndex = 0;
-  final int _pendingSyncCount = 0;
-  final bool _isOffline = false;
-
-  static const List<String> _routes = [
-    '/dashboard',
-    '/attendance',
-    '/marks/entry',
-    '/parent',
-    '/inbox',
-    '/settings',
-  ];
-
-  void _onDestinationSelected(int index) {
-    setState(() => _currentIndex = index);
-    context.go(_routes[index]);
+class _ShellScreenState extends ConsumerState<ShellScreen> {
+  Future<void> _triggerSync() async {
+    final syncManager = ref.read(syncManagerProvider);
+    try {
+      final count = await syncManager.synchronize();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(count > 0 ? 'Synced $count offline record(s).' : 'All records are up to date.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Server unreachable. Changes remain safely queued offline.'),
+          backgroundColor: AppColors.warning,
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = VidyalayaLocalizations.of(context);
+    final auth = ref.watch(authProvider);
+    final isParent = auth.isParent;
+    final isTeacher = auth.isTeacher;
+    final syncManager = ref.watch(syncManagerProvider);
+    final pendingSyncCount = ref.watch(pendingSyncCountProvider).valueOrNull ?? syncManager.pendingCount;
+    final locale = ref.watch(localeProvider);
+    final isHindi = locale.languageCode == 'hi';
 
-    final destinations = [
-      const NavigationDestinationItem(
-        icon: Icons.dashboard_outlined,
-        selectedIcon: Icons.dashboard,
-        label: 'Dashboard',
-      ),
-      NavigationDestinationItem(
-        icon: Icons.fact_check_outlined,
-        selectedIcon: Icons.fact_check,
-        label: l10n.attendanceTab,
-      ),
-      NavigationDestinationItem(
-        icon: Icons.edit_note_outlined,
-        selectedIcon: Icons.edit_note,
-        label: l10n.marksTab,
-      ),
-      NavigationDestinationItem(
-        icon: Icons.family_restroom_outlined,
-        selectedIcon: Icons.family_restroom,
-        label: l10n.parentPortalTab,
-      ),
-      NavigationDestinationItem(
-        icon: Icons.inbox_outlined,
-        selectedIcon: Icons.inbox,
-        label: l10n.inboxTab,
-      ),
-      NavigationDestinationItem(
-        icon: Icons.settings_outlined,
-        selectedIcon: Icons.settings,
-        label: l10n.settingsTab,
-      ),
-    ];
+    final routes = isParent
+        ? const ['/parent', '/homework', '/leave', '/fees', '/inbox', '/settings']
+        : isTeacher
+            ? const ['/teacher', '/attendance', '/marks/entry', '/homework', '/leave', '/timetable', '/inbox']
+            : const ['/dashboard', '/students', '/master-data', '/timetable', '/marks/approval', '/fees', '/inbox', '/settings'];
 
-    return ResponsiveScaffold(
-      selectedIndex: _currentIndex,
-      onDestinationSelected: _onDestinationSelected,
-      destinations: destinations,
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const Icon(Icons.school, color: AppColors.primary, size: 24),
-            const SizedBox(width: 8),
-            Text(l10n.appTitle, style: AppTypography.titleLarge),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: OfflineBadge(
-              pendingSyncCount: _pendingSyncCount,
-              isOffline: _isOffline,
-              onSyncTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Syncing offline records...')),
-                );
-              },
+    final destinations = isParent
+        ? [
+            NavigationDestinationItem(
+              icon: Icons.family_restroom_outlined,
+              selectedIcon: Icons.family_restroom,
+              label: l10n.myChildTab,
             ),
+            NavigationDestinationItem(
+              icon: Icons.menu_book_outlined,
+              selectedIcon: Icons.menu_book,
+              label: l10n.homeworkTab,
+            ),
+            NavigationDestinationItem(
+              icon: Icons.event_busy_outlined,
+              selectedIcon: Icons.event_busy,
+              label: l10n.leaveTab,
+            ),
+            NavigationDestinationItem(
+              icon: Icons.currency_rupee,
+              selectedIcon: Icons.currency_rupee,
+              label: l10n.feesTab,
+            ),
+            NavigationDestinationItem(
+              icon: Icons.inbox_outlined,
+              selectedIcon: Icons.inbox,
+              label: l10n.inboxTab,
+            ),
+            NavigationDestinationItem(
+              icon: Icons.settings_outlined,
+              selectedIcon: Icons.settings,
+              label: l10n.settingsTab,
+            ),
+          ]
+        : isTeacher
+            ? [
+                NavigationDestinationItem(
+                  icon: Icons.class_outlined,
+                  selectedIcon: Icons.class_,
+                  label: 'My Classes',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.fact_check_outlined,
+                  selectedIcon: Icons.fact_check,
+                  label: l10n.attendanceTab,
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.edit_note_outlined,
+                  selectedIcon: Icons.edit_note,
+                  label: l10n.marksTab,
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.menu_book_outlined,
+                  selectedIcon: Icons.menu_book,
+                  label: l10n.homeworkTab,
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.event_busy_outlined,
+                  selectedIcon: Icons.event_busy,
+                  label: l10n.leaveTab,
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.table_chart_outlined,
+                  selectedIcon: Icons.table_chart,
+                  label: 'Timetable',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.inbox_outlined,
+                  selectedIcon: Icons.inbox,
+                  label: l10n.inboxTab,
+                ),
+              ]
+            : [
+                NavigationDestinationItem(
+                  icon: Icons.dashboard_outlined,
+                  selectedIcon: Icons.dashboard,
+                  label: l10n.dashboardTab,
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.people_alt_outlined,
+                  selectedIcon: Icons.people_alt,
+                  label: 'Students',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.hub_outlined,
+                  selectedIcon: Icons.hub,
+                  label: 'Master Data',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.table_chart_outlined,
+                  selectedIcon: Icons.table_chart,
+                  label: 'Timetable',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.verified_outlined,
+                  selectedIcon: Icons.verified,
+                  label: 'Approvals',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.currency_rupee,
+                  selectedIcon: Icons.currency_rupee,
+                  label: l10n.feesTab,
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.inbox_outlined,
+                  selectedIcon: Icons.inbox,
+                  label: l10n.inboxTab,
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.settings_outlined,
+                  selectedIcon: Icons.settings,
+                  label: l10n.settingsTab,
+                ),
+              ];
+
+    final location = GoRouterState.of(context).matchedLocation;
+    int selectedIndex = 0;
+    for (int i = 0; i < routes.length; i++) {
+      final r = routes[i];
+      if (location == r || (r != '/' && location.startsWith(r))) {
+        selectedIndex = i;
+        break;
+      }
+    }
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => OmniSearchDialog.show(context),
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () => OmniSearchDialog.show(context),
+      },
+      child: Focus(
+        autofocus: true,
+        child: ResponsiveScaffold(
+          selectedIndex: selectedIndex,
+          onDestinationSelected: (index) {
+            if (index >= 0 && index < routes.length) {
+              context.go(routes[index]);
+            }
+          },
+          destinations: destinations,
+          appBar: AppBar(
+            title: Row(
+              children: [
+                const Icon(Icons.school, color: AppColors.primary, size: 24),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    l10n.appTitle,
+                    style: AppTypography.titleLarge,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (MediaQuery.sizeOf(context).width >= 600) ...[
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      isParent ? 'Parent' : (isTeacher ? 'Teacher' : 'Principal'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              // Global Omni-Search Trigger (Responsive: icon on mobile, pill on tablet/desktop)
+              if (MediaQuery.sizeOf(context).width < 768)
+                IconButton(
+                  tooltip: 'Search',
+                  icon: const Icon(Icons.search),
+                  onPressed: () => OmniSearchDialog.show(context),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                  child: InkWell(
+                    onTap: () => OmniSearchDialog.show(context),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.divider),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.search, size: 18, color: AppColors.textSecondary),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Search anything...',
+                            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.background,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: const Text(
+                              'Ctrl+K',
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              TextButton(
+                onPressed: () {
+                  ref.read(localeProvider.notifier).setLanguageCode(isHindi ? 'en' : 'hi');
+                },
+                child: Text(isHindi ? 'EN' : 'हिं'),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: OfflineBadge(
+                  pendingSyncCount: pendingSyncCount,
+                  isOffline: false,
+                  onSyncTap: _triggerSync,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Sign out',
+                icon: const Icon(Icons.logout, size: 20),
+                onPressed: () => ref.read(authProvider.notifier).logout(),
+              ),
+            ],
           ),
-        ],
+          body: widget.child,
+        ),
       ),
-      body: widget.child,
     );
   }
 }

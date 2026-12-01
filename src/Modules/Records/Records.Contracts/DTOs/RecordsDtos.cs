@@ -68,6 +68,18 @@ public record StaffDto(
     string Role,
     string? Designation);
 
+public record StaffDetailDto(
+    Guid Id,
+    string EmployeeCode,
+    string FirstName,
+    string LastName,
+    string FullName,
+    string Email,
+    string Mobile,
+    string Role,
+    string? Designation,
+    List<TeachingAssignmentDto> TeachingAssignments);
+
 public record TeachingAssignmentDto(
     Guid Id,
     Guid StaffId,

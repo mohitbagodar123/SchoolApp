@@ -22,7 +22,7 @@ public static class TenancyEndpoints
         // Platform Schools
         var platform = endpoints.MapGroup("/api/v1/platform/schools")
             .WithTags("Platform - Schools")
-            .RequireAuthorization();
+            .RequireAuthorization("perm:platform.schools.manage");
 
         platform.MapPost("/", async (CreateSchoolCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -83,7 +83,7 @@ public static class TenancyEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("UpdateSchoolSettings");
+        }).RequireAuthorization("perm:school.manage").WithName("UpdateSchoolSettings");
 
         // Academic Structure
         var academic = endpoints.MapGroup("/api/v1/schools/current/academic")
@@ -157,7 +157,7 @@ public static class TenancyEndpoints
         // Imports
         var imports = endpoints.MapGroup("/api/v1/schools/current/imports")
             .WithTags("School - CSV Imports")
-            .RequireAuthorization();
+            .RequireAuthorization("perm:import.run");
 
         imports.MapPost("/upload", async (IFormFile file, string type, bool? isDryRun, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -190,6 +190,25 @@ public static class TenancyEndpoints
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).WithName("GetImportStatus");
+
+        // INT-010: Download CSV import templates
+        imports.MapGet("/templates/{type}", (string type) =>
+        {
+            var (fileName, content) = type.ToLowerInvariant() switch
+            {
+                "students" => ("students_import_template.csv", "AdmissionNumber,FirstName,LastName,RollNumber,Class,Section,DateOfBirth,Gender,GuardianName,GuardianRelationship,GuardianMobile,Address\nADM-2026-001,Aarav,Sharma,1,Class 10,A,2010-08-15,Male,Vikram Sharma,Father,+919876543210,Sector 4 Bokaro\n"),
+                "staff" => ("staff_import_template.csv", "EmployeeCode,FirstName,LastName,Email,Mobile,Role,Designation\nEMP-001,Sunita,Sharma,sunita.sharma@school.edu.in,+919876540002,Teacher,Senior Class Teacher\n"),
+                "guardians" => ("guardians_import_template.csv", "Mobile,FirstName,LastName,Email,Address\n+919876543210,Vikram,Sharma,vikram.sharma@example.com,Sector 4 Bokaro\n"),
+                _ => (string.Empty, string.Empty)
+            };
+
+            if (string.IsNullOrEmpty(fileName))
+            {
+                return Results.NotFound(new { code = "TEMPLATE_NOT_FOUND", message = "Template type must be 'students', 'staff', or 'guardians'." });
+            }
+
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(content), "text/csv", fileName);
+        }).WithName("DownloadImportTemplate");
 
         return endpoints;
     }

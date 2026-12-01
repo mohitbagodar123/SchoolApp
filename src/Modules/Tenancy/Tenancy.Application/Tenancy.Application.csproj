@@ -10,6 +10,7 @@
     <ProjectReference Include="..\Tenancy.Domain\Tenancy.Domain.csproj" />
     <ProjectReference Include="..\Tenancy.Contracts\Tenancy.Contracts.csproj" />
     <ProjectReference Include="..\..\Identity\Identity.Contracts\Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Records\Records.Contracts\Records.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

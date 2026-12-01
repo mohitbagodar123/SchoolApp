@@ -1,0 +1,501 @@
+import 'package:design_system/design_system.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/state/app_providers.dart';
+import '../../../master_data/models/class_item.dart';
+
+class StudentAdmissionDialog extends ConsumerStatefulWidget {
+  final List<ClassRoomItem> classes;
+  final String? initialClassRoomId;
+  final String? initialSectionId;
+
+  const StudentAdmissionDialog({
+    super.key,
+    required this.classes,
+    this.initialClassRoomId,
+    this.initialSectionId,
+  });
+
+  @override
+  ConsumerState<StudentAdmissionDialog> createState() => _StudentAdmissionDialogState();
+}
+
+class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog> {
+  final _formKey = GlobalKey<FormState>();
+
+  // Student fields
+  final _admNumberController = TextEditingController();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
+  final _rollNumberController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _previousSchoolController = TextEditingController();
+
+  DateTime _dateOfBirth = DateTime(2011, 1, 1);
+  String _gender = 'Male';
+  String? _selectedClassId;
+  String? _selectedSectionId;
+
+  // Guardian fields
+  final _guardianFirstNameController = TextEditingController();
+  final _guardianLastNameController = TextEditingController();
+  final _guardianMobileController = TextEditingController();
+  final _guardianEmailController = TextEditingController();
+  String _guardianRelationship = 'Father';
+
+  bool _isSubmitting = false;
+  String? _errorMessage;
+
+  final List<String> _genders = const ['Male', 'Female', 'Other'];
+  final List<String> _relationships = const ['Father', 'Mother', 'Guardian'];
+
+  @override
+  void initState() {
+    super.initState();
+    // Auto-generate suggested admission number based on timestamp
+    final randomSuffix = (DateTime.now().millisecondsSinceEpoch % 900) + 100;
+    _admNumberController.text = 'ADM-2026-$randomSuffix';
+
+    _selectedClassId = widget.initialClassRoomId ??
+        (widget.classes.isNotEmpty ? widget.classes.first.id : null);
+
+    _updateSectionsForSelectedClass();
+  }
+
+  void _updateSectionsForSelectedClass() {
+    if (_selectedClassId == null) {
+      _selectedSectionId = null;
+      return;
+    }
+
+    final currentClass = widget.classes.firstWhere(
+      (c) => c.id == _selectedClassId,
+      orElse: () => widget.classes.first,
+    );
+
+    if (currentClass.sections.isNotEmpty) {
+      if (widget.initialSectionId != null &&
+          currentClass.sections.any((s) => s.id == widget.initialSectionId)) {
+        _selectedSectionId = widget.initialSectionId;
+      } else {
+        _selectedSectionId = currentClass.sections.first.id;
+      }
+    } else {
+      _selectedSectionId = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _admNumberController.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _rollNumberController.dispose();
+    _addressController.dispose();
+    _previousSchoolController.dispose();
+    _guardianFirstNameController.dispose();
+    _guardianLastNameController.dispose();
+    _guardianMobileController.dispose();
+    _guardianEmailController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _selectDateOfBirth() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dateOfBirth,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null) {
+      setState(() => _dateOfBirth = picked);
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_selectedClassId == null || _selectedSectionId == null) {
+      setState(() => _errorMessage = 'Please select class and section');
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final client = ref.read(apiClientProvider);
+
+      final dobFormatted =
+          '${_dateOfBirth.year.toString().padLeft(4, '0')}-${_dateOfBirth.month.toString().padLeft(2, '0')}-${_dateOfBirth.day.toString().padLeft(2, '0')}';
+
+      // 1. Create Student
+      final studentRes = await client.createStudent({
+        'admissionNumber': _admNumberController.text.trim(),
+        'firstName': _firstNameController.text.trim(),
+        'lastName': _lastNameController.text.trim(),
+        'dateOfBirth': dobFormatted,
+        'gender': _gender,
+        'classRoomId': _selectedClassId,
+        'sectionId': _selectedSectionId,
+        'rollNumber': _rollNumberController.text.trim().isEmpty ? null : _rollNumberController.text.trim(),
+        'address': _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
+        'previousSchool': _previousSchoolController.text.trim().isEmpty ? null : _previousSchoolController.text.trim(),
+      });
+
+      final studentId = studentRes['id']?.toString();
+
+      // 2. Link Guardian if mobile provided
+      if (studentId != null && _guardianMobileController.text.trim().isNotEmpty) {
+        await client.linkGuardian(studentId, {
+          'mobile': _guardianMobileController.text.trim(),
+          'firstName': _guardianFirstNameController.text.trim().isNotEmpty
+              ? _guardianFirstNameController.text.trim()
+              : _lastNameController.text.trim(),
+          'lastName': _guardianLastNameController.text.trim().isNotEmpty
+              ? _guardianLastNameController.text.trim()
+              : _lastNameController.text.trim(),
+          'relationship': _guardianRelationship,
+          'email': _guardianEmailController.text.trim().isEmpty ? null : _guardianEmailController.text.trim(),
+          'address': _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
+          'isPrimaryContact': true,
+          'canPickUp': true,
+        }).catchError((_) => <String, dynamic>{}); // non-blocking
+      }
+
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentClass = widget.classes.firstWhere(
+      (c) => c.id == _selectedClassId,
+      orElse: () => widget.classes.isNotEmpty
+          ? widget.classes.first
+          : const ClassRoomItem(id: '', name: 'None'),
+    );
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: SingleChildScrollView(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Dialog Title
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.person_add_alt_1_rounded, color: AppColors.primary, size: 24),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                          'New Student Enrolment / Admission',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                        onPressed: () => Navigator.of(context).pop(false),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (_errorMessage != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                      ),
+                      child: Text(
+                        _errorMessage!,
+                        style: const TextStyle(color: AppColors.error, fontSize: 13),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Section 1: Basic Information
+                  const Text(
+                    '1. Student Information',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _admNumberController,
+                          decoration: const InputDecoration(
+                            labelText: 'Admission No *',
+                            hintText: 'ADM-2026-004',
+                            prefixIcon: Icon(Icons.badge_outlined),
+                          ),
+                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _rollNumberController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Roll Number',
+                            hintText: 'e.g. 15',
+                            prefixIcon: Icon(Icons.format_list_numbered),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _firstNameController,
+                          decoration: const InputDecoration(
+                            labelText: 'First Name *',
+                            prefixIcon: Icon(Icons.person_outline),
+                          ),
+                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _lastNameController,
+                          decoration: const InputDecoration(
+                            labelText: 'Last Name *',
+                            prefixIcon: Icon(Icons.person_outline),
+                          ),
+                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: _selectDateOfBirth,
+                          child: InputDecorator(
+                            decoration: const InputDecoration(
+                              labelText: 'Date of Birth *',
+                              prefixIcon: Icon(Icons.calendar_today_outlined),
+                            ),
+                            child: Text(
+                              '${_dateOfBirth.day}/${_dateOfBirth.month}/${_dateOfBirth.year}',
+                              style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _gender,
+                          decoration: const InputDecoration(
+                            labelText: 'Gender *',
+                            prefixIcon: Icon(Icons.wc_outlined),
+                          ),
+                          items: _genders.map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
+                          onChanged: (val) {
+                            if (val != null) setState(() => _gender = val);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Section 2: Class & Section Placement
+                  const Text(
+                    '2. Classroom Placement',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _selectedClassId,
+                          decoration: const InputDecoration(
+                            labelText: 'Academic Class *',
+                            prefixIcon: Icon(Icons.school_outlined),
+                          ),
+                          items: widget.classes.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
+                          onChanged: (val) {
+                            setState(() {
+                              _selectedClassId = val;
+                              _updateSectionsForSelectedClass();
+                            });
+                          },
+                          validator: (v) => v == null ? 'Required' : null,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _selectedSectionId,
+                          decoration: const InputDecoration(
+                            labelText: 'Section *',
+                            prefixIcon: Icon(Icons.meeting_room_outlined),
+                          ),
+                          items: currentClass.sections.map((s) {
+                            return DropdownMenuItem(
+                              value: s.id,
+                              child: Text('Section ${s.name} (${s.roomNumber})'),
+                            );
+                          }).toList(),
+                          onChanged: (val) {
+                            setState(() => _selectedSectionId = val);
+                          },
+                          validator: (v) => v == null ? 'Required' : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _addressController,
+                    decoration: const InputDecoration(
+                      labelText: 'Residential Address',
+                      hintText: 'Sector 4, Bokaro Steel City',
+                      prefixIcon: Icon(Icons.home_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Section 3: Parent / Guardian Contact
+                  const Text(
+                    '3. Primary Guardian Contact',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _guardianFirstNameController,
+                          decoration: const InputDecoration(
+                            labelText: 'Guardian Name',
+                            hintText: 'e.g. Ramesh Sharma',
+                            prefixIcon: Icon(Icons.family_restroom_outlined),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _guardianRelationship,
+                          decoration: const InputDecoration(
+                            labelText: 'Relationship',
+                            prefixIcon: Icon(Icons.favorite_outline),
+                          ),
+                          items: _relationships.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
+                          onChanged: (val) {
+                            if (val != null) setState(() => _guardianRelationship = val);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _guardianMobileController,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(
+                            labelText: 'Guardian Mobile *',
+                            hintText: '10-digit mobile number',
+                            prefixIcon: Icon(Icons.phone_outlined),
+                          ),
+                          validator: (v) {
+                            if (v != null && v.isNotEmpty) {
+                              final digits = v.replaceAll(RegExp(r'\D'), '');
+                              if (digits.length < 10) return 'Must be 10 digits';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _guardianEmailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            labelText: 'Guardian Email',
+                            prefixIcon: Icon(Icons.email_outlined),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Action Buttons
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 12),
+                      ElevatedButton(
+                        onPressed: _isSubmitting ? null : _submit,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        child: _isSubmitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Text('Complete Admission'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

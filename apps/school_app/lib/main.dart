@@ -7,7 +7,7 @@ void main() async {
 
   runApp(
     const ProviderScope(
-      child: VidyalayaApp(isAuthenticated: false),
+      child: VidyalayaApp(),
     ),
   );
 }

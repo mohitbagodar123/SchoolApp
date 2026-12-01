@@ -290,4 +290,30 @@ public class FanOutAndRetryTests
         fallbackSms!.Destination.Should().Be("+919866677788");
         fallbackSms.Status.Should().Be(DeliveryStatus.Queued);
     }
+
+    [Fact]
+    public async Task DispatchDeliveries_WhenTenantContextIsNull_ShouldNotThrowNullableException()
+    {
+        var dbName = Guid.NewGuid().ToString();
+        var options = new DbContextOptionsBuilder<School.Messaging.Infrastructure.Persistence.MessagingDbContext>()
+            .UseInMemoryDatabase(databaseName: dbName)
+            .Options;
+
+        var tenantContext = new School.SharedKernel.MultiTenancy.TenantContext(); // TenantId == null
+        await using var db = new School.Messaging.Infrastructure.Persistence.MessagingDbContext(options, tenantContext);
+
+        var handler = new DispatchDeliveriesCommandHandler(
+            db,
+            new TestPushGateway(),
+            new TestSmsGateway(),
+            new TestDeviceTokenRegistry(),
+            new TestStudentDirectory(),
+            new TestGuardianLinks(),
+            NullLogger<DispatchDeliveriesCommandHandler>.Instance);
+
+        var result = await handler.HandleAsync(new DispatchDeliveriesCommand(50), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(0);
+    }
 }

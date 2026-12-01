@@ -44,6 +44,8 @@ public static class DependencyInjection
         services.AddScoped<IValidator<SubmitAttendanceSessionCommand>, SubmitAttendanceSessionCommandValidator>();
         services.AddScoped<IValidator<UpdateAttendanceEntryCommand>, UpdateAttendanceEntryCommandValidator>();
         services.AddScoped<IValidator<CreateAttendanceEditRequestCommand>, CreateAttendanceEditRequestCommandValidator>();
+        services.AddScoped<IValidator<SubmitLeaveRequestCommand>, SubmitLeaveRequestCommandValidator>();
+        services.AddScoped<IValidator<DecideLeaveRequestCommand>, DecideLeaveRequestCommandValidator>();
         services.AddScoped<IValidator<SyncPushCommand>, SyncPushCommandValidator>();
 
         // Command Handlers
@@ -51,6 +53,8 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<UpdateAttendanceEntryCommand, AttendanceEntryDto>, UpdateAttendanceEntryCommandHandler>();
         services.AddScoped<ICommandHandler<CreateAttendanceEditRequestCommand, AttendanceEditRequestDto>, CreateAttendanceEditRequestCommandHandler>();
         services.AddScoped<ICommandHandler<DecideAttendanceEditRequestCommand, AttendanceEditRequestDto>, DecideAttendanceEditRequestCommandHandler>();
+        services.AddScoped<ICommandHandler<SubmitLeaveRequestCommand, LeaveRequestDto>, SubmitLeaveRequestCommandHandler>();
+        services.AddScoped<ICommandHandler<DecideLeaveRequestCommand, LeaveRequestDto>, DecideLeaveRequestCommandHandler>();
         services.AddScoped<ICommandHandler<SyncPushCommand, SyncPushResponseDto>, SyncPushCommandHandler>();
 
         // Query Handlers
@@ -60,6 +64,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetDefaultersReportQuery, List<DefaulterStudentDto>>, GetDefaultersReportQueryHandler>();
         services.AddScoped<IQueryHandler<GetMissingAttendanceReportQuery, List<MissingAttendanceSectionDto>>, GetMissingAttendanceReportQueryHandler>();
         services.AddScoped<IQueryHandler<GetAttendanceEditRequestsQuery, List<AttendanceEditRequestDto>>, GetAttendanceEditRequestsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetLeaveRequestsQuery, List<LeaveRequestDto>>, GetLeaveRequestsQueryHandler>();
         services.AddScoped<IQueryHandler<SyncPullQuery, SyncPullResponseDto<AttendanceEntryDto>>, SyncPullQueryHandler>();
 
         return services;

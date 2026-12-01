@@ -28,6 +28,6 @@ public static class ModelBuilderExtensions
     private static void SetTenantFilter<TEntity>(ModelBuilder modelBuilder, ITenantContext tenantContext)
         where TEntity : class, ITenantOwned
     {
-        modelBuilder.Entity<TEntity>().HasQueryFilter(e => tenantContext.TenantId.HasValue && e.TenantId == tenantContext.TenantId.Value);
+        modelBuilder.Entity<TEntity>().HasQueryFilter(e => tenantContext.TenantId.HasValue && e.TenantId == tenantContext.TenantId);
     }
 }

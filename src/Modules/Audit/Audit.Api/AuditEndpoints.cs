@@ -15,7 +15,7 @@ public static class AuditEndpoints
 
         var group = endpoints.MapGroup("/api/v1/audit-logs")
             .WithTags("Audit")
-            .RequireAuthorization();
+            .RequireAuthorization("perm:audit.read");
 
         group.MapGet("/", async (
             Guid? actorUserId,

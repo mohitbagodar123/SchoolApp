@@ -1,0 +1,393 @@
+import 'dart:convert';
+import 'package:api_client/api_client.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sync_engine/sync_engine.dart';
+
+String resolveDefaultApiBaseUrl() {
+  const configured = String.fromEnvironment('API_BASE_URL');
+  if (configured.isNotEmpty) return configured;
+
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    return 'http://10.0.2.2:5000';
+  }
+  return 'http://localhost:5000';
+}
+
+class SharedPreferencesTokenStorage implements TokenStorage {
+  static const _accessKey = 'vidyalaya_access_token';
+  static const _refreshKey = 'vidyalaya_refresh_token';
+
+  @override
+  Future<String?> getAccessToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_accessKey);
+  }
+
+  @override
+  Future<String?> getRefreshToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_refreshKey);
+  }
+
+  @override
+  Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_accessKey, accessToken);
+    await prefs.setString(_refreshKey, refreshToken);
+  }
+
+  @override
+  Future<void> clearTokens() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_accessKey);
+    await prefs.remove(_refreshKey);
+  }
+}
+
+class SharedPreferencesSyncQueueStore implements SyncQueueStore {
+  static const _queueKey = 'vidyalaya_sync_queue';
+
+  @override
+  Future<List<SyncOperation>> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_queueKey);
+    if (raw == null || raw.isEmpty) return [];
+
+    final decoded = jsonDecode(raw) as List<dynamic>;
+    return decoded
+        .map((item) => SyncOperation.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<void> save(List<SyncOperation> operations) async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = jsonEncode(operations.map((op) => op.toJson()).toList());
+    await prefs.setString(_queueKey, encoded);
+  }
+}
+
+class ApiSyncTransport implements SyncTransport {
+  final VidyalayaApiClient apiClient;
+
+  ApiSyncTransport(this.apiClient);
+
+  @override
+  Future<List<String>> pushOperations(List<SyncOperation> operations) async {
+    final payloadOps = operations.map((op) {
+      return {
+        'opId': op.opId,
+        'entityType': op.type,
+        'action': 'submit',
+        'clientTimestamp': op.createdAt.toUtc().toIso8601String(),
+        'payload': op.payload,
+      };
+    }).toList();
+
+    final response = await apiClient.syncPush(
+      clientVersion: '1.0.0',
+      operations: payloadOps,
+    );
+
+    final results = (response['results'] as List<dynamic>?) ?? [];
+    final confirmedIds = <String>[];
+    for (final item in results) {
+      final map = item as Map<String, dynamic>;
+      final status = (map['status'] as String? ?? '').toLowerCase();
+      if (status == 'applied' || status == 'duplicate') {
+        final opId = map['opId'] as String?;
+        if (opId != null) confirmedIds.add(opId);
+      }
+    }
+    return confirmedIds;
+  }
+
+  @override
+  Future<void> pullUpdates(String cursor) async {
+    final seq = int.tryParse(cursor) ?? 0;
+    await apiClient.syncPull(cursor: seq);
+  }
+}
+
+class AuthState {
+  final bool isAuthenticated;
+  final bool isDemoMode;
+  final bool isLoading;
+  final String? role;
+  final String? tenantId;
+  final String? userId;
+  final String? mobile;
+  final String? identifier;
+  final String? errorMessage;
+
+  const AuthState({
+    this.isAuthenticated = false,
+    this.isDemoMode = false,
+    this.isLoading = false,
+    this.role,
+    this.tenantId,
+    this.userId,
+    this.mobile,
+    this.identifier,
+    this.errorMessage,
+  });
+
+  bool get isParent => role?.toLowerCase() == 'parent';
+  bool get isTeacher => role?.toLowerCase() == 'teacher';
+  bool get isAdmin =>
+      role == null ||
+      role!.toLowerCase() == 'schooladmin' ||
+      role!.toLowerCase() == 'principal' ||
+      role!.toLowerCase() == 'superadmin';
+
+  AuthState copyWith({
+    bool? isAuthenticated,
+    bool? isDemoMode,
+    bool? isLoading,
+    String? role,
+    String? tenantId,
+    String? userId,
+    String? mobile,
+    String? identifier,
+    String? errorMessage,
+  }) {
+    return AuthState(
+      isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+      isDemoMode: isDemoMode ?? this.isDemoMode,
+      isLoading: isLoading ?? this.isLoading,
+      role: role ?? this.role,
+      tenantId: tenantId ?? this.tenantId,
+      userId: userId ?? this.userId,
+      mobile: mobile ?? this.mobile,
+      identifier: identifier ?? this.identifier,
+      errorMessage: errorMessage,
+    );
+  }
+}
+
+class AuthNotifier extends StateNotifier<AuthState> {
+  final VidyalayaApiClient _apiClient;
+  final TokenStorage _tokenStorage;
+
+  AuthNotifier(this._apiClient, this._tokenStorage) : super(const AuthState()) {
+    _restoreSession();
+  }
+
+  String get _platformName =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows ? 'Windows' : 'Android';
+
+  Future<void> _restoreSession() async {
+    final token = await _tokenStorage.getAccessToken();
+    if (token == null || token.isEmpty) return;
+
+    try {
+      final me = await _apiClient.getMe();
+      state = AuthState(
+        isAuthenticated: true,
+        role: me['role'] as String?,
+        tenantId: me['tenantId']?.toString(),
+        userId: me['id']?.toString(),
+        mobile: me['mobile'] as String?,
+        identifier: (me['email'] as String?) ?? (me['mobile'] as String?),
+      );
+    } catch (_) {
+      await _tokenStorage.clearTokens();
+    }
+  }
+
+  Future<bool> requestOtp(String mobile) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      await _apiClient.requestOtp(mobile.trim());
+      state = state.copyWith(isLoading: false);
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      return false;
+    }
+  }
+
+  Future<bool> verifyOtp(String mobile, String otp) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final res = await _apiClient.verifyOtp(
+        mobile: mobile.trim(),
+        otp: otp.trim(),
+        deviceName: '$_platformName Device',
+        platform: _platformName,
+      );
+      await _saveTokenResponse(res, identifier: mobile.trim());
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      return false;
+    }
+  }
+
+  Future<bool> staffLogin(String email, String password) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final res = await _apiClient.staffLogin(
+        email: email.trim(),
+        password: password,
+        deviceName: '$_platformName Workstation',
+        platform: _platformName,
+      );
+      await _saveTokenResponse(res, identifier: email.trim());
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      return false;
+    }
+  }
+
+  Future<void> _saveTokenResponse(Map<String, dynamic> res, {required String identifier}) async {
+    final accessToken = res['accessToken'] as String;
+    final refreshToken = res['refreshToken'] as String;
+    await _tokenStorage.saveTokens(accessToken: accessToken, refreshToken: refreshToken);
+
+    String? role;
+    String? tenantId;
+    String? userId;
+    String? mobile;
+    try {
+      final me = await _apiClient.getMe();
+      role = me['role'] as String?;
+      tenantId = me['tenantId']?.toString();
+      userId = me['id']?.toString();
+      mobile = me['mobile'] as String?;
+    } catch (_) {
+      // Fallback: decode role and user claims directly from JWT payload
+      final claims = _decodeJwtPayload(accessToken);
+      role = (claims['role'] ?? claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'])?.toString();
+      tenantId = claims['tenant_id']?.toString();
+      userId = (claims['sub'] ?? claims['nameid'])?.toString();
+      mobile = claims['mobile']?.toString();
+    }
+
+    state = AuthState(
+      isAuthenticated: true,
+      isDemoMode: false,
+      isLoading: false,
+      role: role,
+      tenantId: tenantId,
+      userId: userId,
+      mobile: mobile,
+      identifier: identifier,
+    );
+  }
+
+  Map<String, dynamic> _decodeJwtPayload(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return const {};
+      final normalized = base64Url.normalize(parts[1]);
+      final decoded = utf8.decode(base64Url.decode(normalized));
+      final map = jsonDecode(decoded);
+      return map is Map<String, dynamic> ? map : const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  void enterDemoMode({String role = 'SchoolAdmin'}) {
+    state = AuthState(
+      isAuthenticated: true,
+      isDemoMode: true,
+      role: role,
+      identifier: 'demo@dpsbokaro.com',
+    );
+  }
+
+  Future<void> logout() async {
+    await _tokenStorage.clearTokens();
+    state = const AuthState();
+  }
+}
+
+class LocaleNotifier extends StateNotifier<Locale> {
+  static const _localeKey = 'vidyalaya_locale';
+
+  LocaleNotifier() : super(const Locale('en', 'US')) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final code = prefs.getString(_localeKey);
+    if (code == 'hi') {
+      state = const Locale('hi', 'IN');
+    }
+  }
+
+  Future<void> setLanguageCode(String code) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_localeKey, code);
+    state = code == 'hi' ? const Locale('hi', 'IN') : const Locale('en', 'US');
+  }
+}
+
+final tokenStorageProvider = Provider<TokenStorage>((ref) => SharedPreferencesTokenStorage());
+
+final apiClientProvider = Provider<VidyalayaApiClient>((ref) {
+  final storage = ref.watch(tokenStorageProvider);
+  return VidyalayaApiClient(
+    baseUrl: resolveDefaultApiBaseUrl(),
+    tokenStorage: storage,
+  );
+});
+
+final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  final storage = ref.watch(tokenStorageProvider);
+  return AuthNotifier(apiClient, storage);
+});
+
+final localeProvider = StateNotifierProvider<LocaleNotifier, Locale>((ref) => LocaleNotifier());
+
+final syncManagerProvider = Provider<OfflineSyncManager>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  final manager = OfflineSyncManager(
+    ApiSyncTransport(apiClient),
+    store: SharedPreferencesSyncQueueStore(),
+  );
+  manager.initialize();
+  ref.onDispose(manager.dispose);
+  return manager;
+});
+
+final pendingSyncCountProvider = StreamProvider<int>((ref) {
+  final manager = ref.watch(syncManagerProvider);
+  return manager.pendingCountStream;
+});
+
+final linkedChildrenProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final auth = ref.watch(authProvider);
+  if (!auth.isAuthenticated || !auth.isParent) return const [];
+
+  if (auth.isDemoMode) {
+    return const [
+      {
+        'studentId': '01918342-1234-7000-8000-000000000040',
+        'id': '01918342-1234-7000-8000-000000000040',
+        'firstName': 'Aarav',
+        'lastName': 'Sharma',
+        'admissionNumber': 'ADM-2026-001',
+        'className': 'Class 10',
+        'sectionName': 'A',
+        'sectionId': '01918342-1234-7000-8000-000000000004',
+        'rollNumber': '1',
+      }
+    ];
+  }
+
+  final mobile = auth.mobile ?? auth.identifier;
+  if (mobile == null || mobile.isEmpty) return const [];
+
+  final api = ref.read(apiClientProvider);
+  final raw = await api.getLinkedChildren(mobile);
+  return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+});

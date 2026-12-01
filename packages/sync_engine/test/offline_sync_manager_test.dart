@@ -1,0 +1,67 @@
+import 'package:sync_engine/sync_engine.dart';
+import 'package:test/test.dart';
+
+class _FakeTransport implements SyncTransport {
+  bool shouldFail = false;
+  final List<List<SyncOperation>> pushedBatches = [];
+
+  @override
+  Future<List<String>> pushOperations(List<SyncOperation> operations) async {
+    if (shouldFail) {
+      throw Exception('Network offline');
+    }
+    pushedBatches.add(operations);
+    return operations.map((o) => o.opId).toList();
+  }
+
+  @override
+  Future<void> pullUpdates(String cursor) async {}
+}
+
+class _InMemoryQueueStore implements SyncQueueStore {
+  List<SyncOperation> stored = [];
+
+  @override
+  Future<List<SyncOperation>> load() async => List.of(stored);
+
+  @override
+  Future<void> save(List<SyncOperation> operations) async {
+    stored = List.of(operations);
+  }
+}
+
+void main() {
+  test('OfflineSyncManager persists queued ops and clears after sync', () async {
+    final transport = _FakeTransport();
+    final store = _InMemoryQueueStore();
+    final manager = OfflineSyncManager(transport, store: store);
+
+    final op = await manager.enqueue('attendance_session', {'sectionId': 'sec-1'});
+    expect(manager.pendingCount, equals(1));
+    expect(store.stored, hasLength(1));
+
+    // Rehydrate in a new manager instance to verify persistence
+    final restored = OfflineSyncManager(transport, store: store);
+    await restored.initialize();
+    expect(restored.pendingCount, equals(1));
+    expect(restored.queuedOperations.first.opId, equals(op.opId));
+
+    final syncedCount = await restored.synchronize();
+    expect(syncedCount, equals(1));
+    expect(restored.pendingCount, equals(0));
+    expect(store.stored, isEmpty);
+  });
+
+  test('OfflineSyncManager increments retryCount on failure', () async {
+    final transport = _FakeTransport()..shouldFail = true;
+    final store = _InMemoryQueueStore();
+    final manager = OfflineSyncManager(transport, store: store);
+
+    await manager.enqueue('attendance_entry', {'studentId': 's-1'});
+
+    await expectLater(manager.synchronize(), throwsException);
+    expect(manager.pendingCount, equals(1));
+    expect(manager.queuedOperations.first.retryCount, equals(1));
+    expect(store.stored.first.retryCount, equals(1));
+  });
+}

@@ -41,6 +41,7 @@ public static class MessagingEndpoints
                 ? Results.Created($"/api/v1/notifications/{result.Value.Id}", result.Value)
                 : Results.BadRequest(new { error = result.Error.Code, message = result.Error.Description });
         })
+        .RequireAuthorization("perm:messages.send.section")
         .WithName("SendNotification");
 
         group.MapGet("/notifications/{id:guid}/stats", async (
@@ -53,6 +54,7 @@ public static class MessagingEndpoints
                 ? Results.Ok(result.Value)
                 : Results.NotFound(new { error = result.Error.Code, message = result.Error.Description });
         })
+        .RequireAuthorization("perm:messages.stats")
         .WithName("GetNotificationStats");
 
         // Inbox

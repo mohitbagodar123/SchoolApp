@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using School.Records.Application.Commands.Guardians;
+using School.Records.Application.Commands.Staff;
 using School.Records.Application.Commands.Students;
+using School.Records.Application.Queries.Staff;
 using School.Records.Application.Queries.Students;
 using School.SharedKernel.CQRS;
 
@@ -43,7 +45,7 @@ public static class RecordsEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/v1/students/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("CreateStudent");
+        }).RequireAuthorization("perm:students.write").WithName("CreateStudent");
 
         // STU-007: Soft delete
         students.MapDelete("/{id:guid}", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -52,7 +54,7 @@ public static class RecordsEndpoints
             return result.IsSuccess
                 ? Results.NoContent()
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("SoftDeleteStudent");
+        }).RequireAuthorization("perm:students.write").WithName("SoftDeleteStudent");
 
         // STU-002: Link guardian
         students.MapPost("/{id:guid}/guardians", async (Guid id, LinkGuardianRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -62,7 +64,7 @@ public static class RecordsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("LinkGuardian");
+        }).RequireAuthorization("perm:students.write").WithName("LinkGuardian");
 
         // STU-004, STU-005: Sensitive info read & update
         students.MapGet("/{id:guid}/sensitive", async (Guid id, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -71,7 +73,7 @@ public static class RecordsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("GetStudentSensitiveInfo");
+        }).RequireAuthorization("perm:records.sensitive.read").WithName("GetStudentSensitiveInfo");
 
         students.MapPut("/{id:guid}/sensitive", async (Guid id, UpdateSensitiveInfoRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -80,7 +82,7 @@ public static class RecordsEndpoints
             return result.IsSuccess
                 ? Results.NoContent()
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("UpdateStudentSensitiveInfo");
+        }).RequireAuthorization("perm:students.write").WithName("UpdateStudentSensitiveInfo");
 
         // STU-002, STU-003: Guardian's linked children
         var guardians = endpoints.MapGroup("/api/v1/guardians")
@@ -116,6 +118,68 @@ public static class RecordsEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).WithName("WithdrawConsent");
 
+        // Staff & Teacher Management
+        var staff = endpoints.MapGroup("/api/v1/staff")
+            .WithTags("Records - Staff")
+            .RequireAuthorization();
+
+        staff.MapGet("/", async (string? role, string? q, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetStaffListQuery(role, q), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("GetStaffList");
+
+        staff.MapGet("/{id:guid}", async (Guid id, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetStaffByIdQuery(id), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("GetStaffById");
+
+        staff.MapPost("/", async (CreateStaffCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/staff/{result.Value.Id}", result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:staff.manage").WithName("CreateStaff");
+
+        staff.MapDelete("/{id:guid}", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new SoftDeleteStaffCommand(id), ct);
+            return result.IsSuccess
+                ? Results.NoContent()
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:staff.manage").WithName("SoftDeleteStaff");
+
+        staff.MapGet("/assignments", async (Guid? sectionId, Guid? staffId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetTeachingAssignmentsQuery(sectionId, staffId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("GetTeachingAssignments");
+
+        staff.MapPost("/{id:guid}/assignments", async (Guid id, AssignTeacherRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var command = new AssignTeacherCommand(id, req.SectionId, req.SubjectId, req.IsClassTeacher);
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/staff/{id}/assignments/{result.Value.Id}", result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:staff.manage").WithName("AssignTeacher");
+
+        staff.MapDelete("/assignments/{assignmentId:guid}", async (Guid assignmentId, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new RemoveTeachingAssignmentCommand(assignmentId), ct);
+            return result.IsSuccess
+                ? Results.NoContent()
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:staff.manage").WithName("RemoveTeachingAssignment");
+
         return endpoints;
     }
 
@@ -144,3 +208,8 @@ public record UpdateSensitiveInfoRequest(
     string? MedicalNotes,
     string? DisabilityDetails,
     string? GovtIdNumber);
+
+public record AssignTeacherRequest(
+    Guid SectionId,
+    Guid? SubjectId = null,
+    bool IsClassTeacher = false);

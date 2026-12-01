@@ -129,29 +129,35 @@ Priority: P0 = MVP must-have, P1 = MVP should-have, P2 = Phase 2+.
 
 ### 4.6 Timetable, homework and leave (Adoption Drivers)
 
-| ID | Requirement | Pri | SRD Ref |
-| --- | --- | --- | --- |
-| TTB-1 | Admin builds weekly timetable per class and teacher; conflict detection | P1 | `TTB-001` |
-| TTB-2 | Students and parents view today's and weekly timetable; changes notify instantly | P1 | `TTB-003` |
-| TTB-3 | 1-tap substitute teacher coverage when staff is on leave | P1 | `TTB-002` |
-| HW-1 | Teacher posts homework with due date and attachment; students and parents see it in daily diary | P1 | `HW-001` to `HW-004` |
-| LV-1 | Parent submits student leave request; class teacher approves; attendance auto-marks as leave | P1 | `LV-001` to `LV-003` |
+| ID | Requirement | Pri | SRD Ref | Status |
+| --- | --- | --- | --- | --- |
+| TTB-1 | Admin builds weekly timetable per class and teacher; conflict detection | P1 | `TTB-001` | Planned |
+| TTB-2 | Students and parents view today's and weekly timetable; changes notify instantly | P1 | `TTB-003` | Planned |
+| TTB-3 | 1-tap substitute teacher coverage when staff is on leave | P1 | `TTB-002` | Partial (`SubstituteGrant` API ready) |
+| HW-1 | Teacher posts homework with due date and attachment; students and parents see it in daily diary | P1 | `HW-001` to `HW-004` | Implemented (`HW-001`, `HW-003`, `HW-004`; `HW-002` Partial) |
+| LV-1 | Parent submits student leave request; class teacher approves; attendance auto-marks as leave | P1 | `LV-001` to `LV-003` | Implemented |
 
 ### 4.7 Administration, Commercial & Platform Multipliers
 
-| ID | Requirement | Pri | SRD Ref |
-| --- | --- | --- | --- |
-| ADM-1 | Admin dashboard: today's attendance, absentees, unpublished marks, message delivery stats | P0 | `ADM-001` |
-| ADM-2 | Manage classes, sections, subjects, teacher assignments, academic years | P0 | `TEN-002` |
-| ADM-3 | Audit trail of who changed attendance, marks, and student data | P0 | `AUD-001` |
-| ADM-4 | Data export and school-level backup/restore request | P1 | `DAT-001` |
-| PRO-1 | Annual student promotion and rollover wizard (Class N to Class N+1) preserving history | P1 | `PRO-001` to `PRO-003` |
-| PLT-1 | Super-admin console: tenants, plan limits, usage, SMS credits, feature flags per school | P0 | `PLT-001` |
-| PLT-2 | In-app feedback and support ticket link | P2 | `PLT-006` |
-| FEE-1 | Fee structure, invoices, UPI/online payment, receipts, dues reminders | P2 | `FEE-001` to `FEE-005` |
-| AI-1 | AI Early Academic Risk Warning (flags score decline >= 15% across tests) | P2 | `AI-001` to `AI-003` |
-| SEC-1 | Digital Student ID with dynamic QR code for afternoon school gate dispersal | P2 | `SEC-GATE-001` |
-| WA-1 | Official Meta WhatsApp Cloud API gateway for verified alerts and report cards | P2 | `WA-001` to `WA-002` |
+| ID | Requirement | Pri | SRD Ref | Status |
+| --- | --- | --- | --- | --- |
+| ADM-1 | Admin dashboard: today's attendance, absentees, unpublished marks, message delivery stats | P0 | `ADM-001` | Implemented |
+| ADM-2 | Manage classes, sections, subjects, teacher assignments, academic years | P0 | `TEN-002` | Implemented |
+| ADM-3 | Audit trail of who changed attendance, marks, and student data | P0 | `AUD-001` | Implemented |
+| ADM-4 | Data export and school-level backup/restore request | P1 | `DAT-001` | Implemented |
+| PRO-1 | Annual student promotion and rollover wizard (Class N to Class N+1) preserving history | P1 | `PRO-001` to `PRO-003` | Planned |
+| CER-1 | Serial-numbered Transfer Certificate (TC), Bonafide, and Character Certificate QuestPDF generation | P1 | `PRO-004` | Planned |
+| CMP-1 | UDISE+ PEN & APAAR ID ("One Nation, One Student ID") student fields and compliance export | P1 | `STU-012` | Planned |
+| CAL-1 | School holiday calendar & events manager (auto-skip attendance & notify parents) | P1 | `CAL-001` | Planned |
+| PLT-1 | Super-admin console: tenants, plan limits, usage, SMS credits, feature flags per school | P0 | `PLT-001` | Implemented |
+| PLT-2 | In-app feedback, parent helpdesk tickets, and support ticket link | P2 | `SUP-001` | Planned |
+| PTM-1 | Two-way moderated teacher-parent chat (no phone number exposure) & PTM slot booking | P2 | `COM-015`, `PTM-001` | Planned |
+| CRM-1 | Admissions enquiry CRM, document checklist, and 1-click convert to enrolled student | P2 | `CRM-001` to `CRM-002` | Planned |
+| FEE-1 | Fee structure, class-wise student fee roster, UPI & counter collection, receipts, dues reminders | P2 | `FEE-001` to `FEE-008` | Partial |
+| AI-1 | AI Early Academic Risk Warning (flags score decline >= 15% across tests) | P2 | `AI-001` to `AI-003` | Planned |
+| SEC-1 | Digital Student ID with dynamic QR code for afternoon school gate dispersal | P2 | `SEC-GATE-001` | Planned |
+| TRN-1 | School bus routes, boarding/de-boarding pickup alerts, and live GPS tracking | P2 | `TRN-001` to `TRN-002` | Planned |
+| WA-1 | Official Meta WhatsApp Cloud API gateway for verified alerts and report cards | P2 | `WA-001` to `WA-002` | Planned |
 
 ## 5. Real-world scenarios
 

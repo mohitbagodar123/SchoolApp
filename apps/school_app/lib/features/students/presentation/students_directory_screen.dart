@@ -1,0 +1,339 @@
+import 'package:design_system/design_system.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
+import '../../../core/state/app_providers.dart';
+import '../../master_data/models/class_item.dart';
+import '../models/student_item.dart';
+import 'widgets/student_360_sheet.dart';
+import 'widgets/student_admission_dialog.dart';
+import 'widgets/student_card.dart';
+
+class StudentsDirectoryScreen extends ConsumerStatefulWidget {
+  const StudentsDirectoryScreen({super.key});
+
+  @override
+  ConsumerState<StudentsDirectoryScreen> createState() => _StudentsDirectoryScreenState();
+}
+
+class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScreen> {
+  final _searchController = TextEditingController();
+
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  List<ClassRoomItem> _classes = [];
+  List<StudentDirectoryItem> _students = [];
+
+  String? _selectedClassId; // null = all
+  String? _selectedSectionId; // null = all
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadData() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final client = ref.read(apiClientProvider);
+
+      final futures = await Future.wait([
+        client.getAcademicClasses(),
+        client.searchStudents(
+          query: _searchController.text.trim().isEmpty ? null : _searchController.text.trim(),
+          classId: _selectedClassId,
+          sectionId: _selectedSectionId,
+        ),
+      ]);
+
+      final rawClasses = futures[0] as List<dynamic>;
+      final rawStudents = futures[1] as List<dynamic>;
+
+      final classes = rawClasses
+          .whereType<Map<String, dynamic>>()
+          .map((c) => ClassRoomItem.fromJson(c))
+          .toList();
+
+      final students = rawStudents
+          .whereType<Map<String, dynamic>>()
+          .map((s) => StudentDirectoryItem.fromJson(s))
+          .toList();
+
+      if (mounted) {
+        setState(() {
+          _classes = classes;
+          _students = students;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+        });
+      }
+    }
+  }
+
+  Future<void> _openAdmissionDialog() async {
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StudentAdmissionDialog(
+        classes: _classes,
+        initialClassRoomId: _selectedClassId,
+        initialSectionId: _selectedSectionId,
+      ),
+    );
+
+    if (created == true) {
+      _loadData();
+    }
+  }
+
+  String _resolveClassSectionLabel(String? classId, String? sectionId) {
+    if (classId == null) return 'Class 10-A';
+    for (final c in _classes) {
+      if (c.id == classId) {
+        if (sectionId != null) {
+          for (final s in c.sections) {
+            if (s.id == sectionId) return '${c.name} - Sec ${s.name}';
+          }
+        }
+        return c.name;
+      }
+    }
+    return 'Class 10-A';
+  }
+
+  List<SectionItem> get _availableSections {
+    if (_selectedClassId == null) return [];
+    final c = _classes.firstWhere(
+      (cls) => cls.id == _selectedClassId,
+      orElse: () => const ClassRoomItem(id: '', name: ''),
+    );
+    return c.sections;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = VidyalayaLocalizations.of(context);
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(
+          l10n.isHindi ? 'विद्यार्थी निर्देशिका एवं प्रवेश' : 'Student Directory & Admissions',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
+            onPressed: _loadData,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Filter & Search Controls Header
+          Container(
+            color: AppColors.surface,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        decoration: InputDecoration(
+                          hintText: 'Search by student name, admission number, roll no...',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    _loadData();
+                                  },
+                                )
+                              : null,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          filled: true,
+                          fillColor: AppColors.background,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: AppColors.divider),
+                          ),
+                        ),
+                        onSubmitted: (_) => _loadData(),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ElevatedButton.icon(
+                      onPressed: _openAdmissionDialog,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      icon: const Icon(Icons.person_add_rounded, size: 20),
+                      label: const Text('New Admission', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // Class and Section Dropdowns Row
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String?>(
+                        value: _selectedClassId,
+                        decoration: const InputDecoration(
+                          labelText: 'Filter by Class',
+                          prefixIcon: Icon(Icons.school_outlined, size: 20),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          isDense: true,
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('All Classes'),
+                          ),
+                          ..._classes.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))),
+                        ],
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedClassId = val;
+                            _selectedSectionId = null;
+                          });
+                          _loadData();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonFormField<String?>(
+                        value: _selectedSectionId,
+                        decoration: const InputDecoration(
+                          labelText: 'Filter by Section',
+                          prefixIcon: Icon(Icons.meeting_room_outlined, size: 20),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          isDense: true,
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('All Sections'),
+                          ),
+                          ..._availableSections.map((s) => DropdownMenuItem(value: s.id, child: Text('Section ${s.name}'))),
+                        ],
+                        onChanged: _selectedClassId == null
+                            ? null
+                            : (val) {
+                                setState(() => _selectedSectionId = val);
+                                _loadData();
+                              },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+
+          // Quick Count Bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            child: Row(
+              children: [
+                Text(
+                  '${_students.length} Enrolled Student(s)',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                ),
+                const Spacer(),
+                const Text(
+                  'Tap any student to view 360° Profile',
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+
+          // Students List
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _errorMessage != null
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                            const SizedBox(height: 12),
+                            Text(_errorMessage!, style: const TextStyle(color: AppColors.error)),
+                            const SizedBox(height: 12),
+                            ElevatedButton(onPressed: _loadData, child: const Text('Retry')),
+                          ],
+                        ),
+                      )
+                    : _students.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.people_outline, size: 56, color: AppColors.textMuted),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'No students found',
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Enrol new students or adjust the class/section filters.',
+                                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                                ),
+                                const SizedBox(height: 16),
+                                ElevatedButton.icon(
+                                  onPressed: _openAdmissionDialog,
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('Enrol New Student'),
+                                ),
+                              ],
+                            ),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                            itemCount: _students.length,
+                            itemBuilder: (context, index) {
+                              final student = _students[index];
+                              final label = _resolveClassSectionLabel(student.classRoomId, student.sectionId);
+                              return StudentCard(
+                                student: student,
+                                classSectionLabel: label,
+                                onTap: () => Student360Sheet.show(context, student.id, _classes),
+                              );
+                            },
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
+}

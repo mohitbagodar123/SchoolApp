@@ -12,6 +12,7 @@ public class ImportJob : TenantEntity
     public int SuccessRows { get; set; }
     public int ErrorRows { get; set; }
     public bool IsDryRun { get; set; } = true;
+    public string? ParsedRowsJson { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
 
     public ICollection<ImportRowError> Errors { get; set; } = new List<ImportRowError>();

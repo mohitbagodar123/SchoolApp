@@ -41,14 +41,16 @@ public class SearchStudentsQueryHandler : IQueryHandler<SearchStudentsQuery, Lis
             dbQuery = dbQuery.Where(s => s.CurrentSectionId == query.SectionId.Value);
         }
 
-        // Fast prefix search per STU-006 (admission number, first name, last name)
+        // Fast search per STU-006 (admission number, first name, last name, roll number)
         if (!string.IsNullOrWhiteSpace(query.SearchTerm))
         {
-            var term = query.SearchTerm.Trim().ToUpperInvariant();
+            var term = query.SearchTerm.Trim();
+            var upperTerm = term.ToUpperInvariant();
             dbQuery = dbQuery.Where(s =>
-                s.AdmissionNumber.StartsWith(term) ||
-                s.FirstName.ToUpper().StartsWith(term) ||
-                s.LastName.ToUpper().StartsWith(term));
+                s.AdmissionNumber.ToUpper().Contains(upperTerm) ||
+                s.FirstName.ToUpper().Contains(upperTerm) ||
+                s.LastName.ToUpper().Contains(upperTerm) ||
+                s.RollNumber == term);
         }
 
         var students = await dbQuery

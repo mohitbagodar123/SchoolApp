@@ -2,6 +2,7 @@ using System.Text;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using School.Records.Contracts;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Outbox;
 using School.Tenancy.Application.Commands.Imports;
@@ -221,6 +222,66 @@ public class CsvImportValidationTests
         domainEvent!.TenantId.Should().Be(tenantId);
         domainEvent.ImportJobId.Should().Be(job.Id);
         domainEvent.TotalRows.Should().Be(100);
+    }
+
+    [Fact]
+    public async Task UploadAndCommit_StudentsCsv_ShouldCreateClassSectionAndUpsertStudentsViaContract()
+    {
+        // Arrange
+        var (db, tenantId) = CreateDbContext();
+        var tenantContext = new TenantContext();
+        tenantContext.SetTenantId(tenantId);
+        var outbox = new FakeOutboxWriter();
+        var parser = new CsvImportParser(NullLogger<CsvImportParser>.Instance);
+        var fakeRecordsImport = new FakeRecordsImportService();
+
+        var csv = """
+                  AdmissionNumber,FirstName,LastName,RollNumber,Class,Section,DateOfBirth,Gender,GuardianName,GuardianRelationship,GuardianMobile,Address
+                  ADM-001,Aarav,Sharma,1,Class 10,A,2010-08-15,Male,Vikram Sharma,Father,+919876543210,Bokaro
+                  """;
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+        var uploadHandler = new UploadImportFileCommandHandler(db, tenantContext, parser, NullLogger<UploadImportFileCommandHandler>.Instance);
+        var uploadResult = await uploadHandler.HandleAsync(new UploadImportFileCommand("Students", "students.csv", stream, IsDryRun: true));
+        uploadResult.IsSuccess.Should().BeTrue();
+
+        var commitHandler = new CommitImportCommandHandler(db, tenantContext, outbox, NullLogger<CommitImportCommandHandler>.Instance, fakeRecordsImport);
+
+        // Act
+        var commitResult = await commitHandler.HandleAsync(new CommitImportCommand(uploadResult.Value.Id));
+
+        // Assert
+        commitResult.IsSuccess.Should().BeTrue();
+        fakeRecordsImport.ImportedStudents.Should().HaveCount(1);
+        fakeRecordsImport.ImportedStudents[0].AdmissionNumber.Should().Be("ADM-001");
+        fakeRecordsImport.ImportedStudents[0].GuardianMobile.Should().Be("+919876543210");
+        (await db.ClassRooms.CountAsync()).Should().Be(1);
+        (await db.Sections.CountAsync()).Should().Be(1);
+    }
+
+    private sealed class FakeRecordsImportService : IRecordsImportService
+    {
+        public List<StudentImportRowDto> ImportedStudents { get; } = [];
+        public List<StaffImportRowDto> ImportedStaff { get; } = [];
+        public List<GuardianImportRowDto> ImportedGuardians { get; } = [];
+
+        public Task<ImportApplyResultDto> ImportStudentsAsync(Guid tenantId, IReadOnlyList<StudentImportRowDto> rows, CancellationToken cancellationToken = default)
+        {
+            ImportedStudents.AddRange(rows);
+            return Task.FromResult(new ImportApplyResultDto(rows.Count, 0));
+        }
+
+        public Task<ImportApplyResultDto> ImportStaffAsync(Guid tenantId, IReadOnlyList<StaffImportRowDto> rows, CancellationToken cancellationToken = default)
+        {
+            ImportedStaff.AddRange(rows);
+            return Task.FromResult(new ImportApplyResultDto(rows.Count, 0));
+        }
+
+        public Task<ImportApplyResultDto> ImportGuardiansAsync(Guid tenantId, IReadOnlyList<GuardianImportRowDto> rows, CancellationToken cancellationToken = default)
+        {
+            ImportedGuardians.AddRange(rows);
+            return Task.FromResult(new ImportApplyResultDto(rows.Count, 0));
+        }
     }
 
     private sealed class FakeOutboxWriter : IOutboxWriter

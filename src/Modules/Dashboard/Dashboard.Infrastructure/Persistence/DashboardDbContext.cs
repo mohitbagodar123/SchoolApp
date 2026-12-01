@@ -31,7 +31,7 @@ public class DashboardDbContext : DbContext, IDashboardDbContext
             b.HasIndex(x => new { x.TenantId, x.TeacherUserId });
             b.HasIndex(x => new { x.TenantId, x.SectionId, x.IsClassTeacher });
 
-            b.HasQueryFilter(x => !_tenantContext.TenantId.HasValue || x.TenantId == _tenantContext.TenantId.Value);
+            b.HasQueryFilter(x => !_tenantContext.TenantId.HasValue || x.TenantId == _tenantContext.TenantId);
         });
 
         modelBuilder.Entity<SubstituteGrant>(b =>
@@ -43,7 +43,7 @@ public class DashboardDbContext : DbContext, IDashboardDbContext
             b.HasIndex(x => new { x.TenantId, x.SubstituteTeacherUserId });
             b.HasIndex(x => new { x.TenantId, x.StartDate, x.EndDate });
 
-            b.HasQueryFilter(x => !_tenantContext.TenantId.HasValue || x.TenantId == _tenantContext.TenantId.Value);
+            b.HasQueryFilter(x => !_tenantContext.TenantId.HasValue || x.TenantId == _tenantContext.TenantId);
         });
     }
 }

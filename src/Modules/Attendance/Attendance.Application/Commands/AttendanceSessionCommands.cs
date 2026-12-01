@@ -109,6 +109,17 @@ public class SubmitAttendanceSessionCommandHandler : ICommandHandler<SubmitAtten
         var absenceEvents = new List<AbsenceRecordedEvent>();
         var nextSyncSeq = await _db.NextSyncSeqAsync(cancellationToken);
 
+        // LV-003: Check approved leave requests covering session.Date to mark Leave and suppress absence alerts
+        var approvedLeaveStudentIds = await _db.LeaveRequests
+            .Where(l =>
+                l.TenantId == tenantId.Value &&
+                l.SectionId == session.SectionId &&
+                l.Status == LeaveStatus.Approved &&
+                l.StartDate <= session.Date &&
+                l.EndDate >= session.Date)
+            .Select(l => l.StudentId)
+            .ToHashSetAsync(cancellationToken);
+
         int presentCount = 0;
         int absentCount = 0;
         int lateCount = 0;
@@ -120,6 +131,16 @@ public class SubmitAttendanceSessionCommandHandler : ICommandHandler<SubmitAtten
             {
                 newStatus = AttendanceStatus.Present;
             }
+
+            var hasApprovedLeave = approvedLeaveStudentIds.Contains(item.StudentId);
+            if (hasApprovedLeave && newStatus == AttendanceStatus.Absent)
+            {
+                newStatus = AttendanceStatus.Excused;
+            }
+
+            var effectiveRemarks = hasApprovedLeave && newStatus == AttendanceStatus.Excused && string.IsNullOrWhiteSpace(item.Remarks)
+                ? "Approved Leave"
+                : item.Remarks;
 
             switch (newStatus)
             {
@@ -142,9 +163,9 @@ public class SubmitAttendanceSessionCommandHandler : ICommandHandler<SubmitAtten
             if (existingEntries.TryGetValue(item.StudentId, out var existing))
             {
                 var oldStatusStr = existing.Status.ToString();
-                if (existing.Status != newStatus || existing.Remarks != item.Remarks)
+                if (existing.Status != newStatus || existing.Remarks != effectiveRemarks)
                 {
-                    existing.UpdateStatus(newStatus, item.Remarks, markedAt, nextSyncSeq, userId);
+                    existing.UpdateStatus(newStatus, effectiveRemarks, markedAt, nextSyncSeq, userId);
 
                     // Audit change
                     var audit = AttendanceAudit.Create(
@@ -169,7 +190,7 @@ public class SubmitAttendanceSessionCommandHandler : ICommandHandler<SubmitAtten
                     session.Id,
                     item.StudentId,
                     newStatus,
-                    item.Remarks,
+                    effectiveRemarks,
                     markedAt,
                     nextSyncSeq,
                     userId);

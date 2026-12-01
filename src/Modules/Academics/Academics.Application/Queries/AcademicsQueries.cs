@@ -19,11 +19,13 @@ public class GetExamsQueryHandler : IQueryHandler<GetExamsQuery, List<ExamDto>>
 {
     private readonly IAcademicsDbContext _db;
     private readonly ITenantContext _tenantContext;
+    private readonly ISubjectDirectory _subjectDirectory;
 
-    public GetExamsQueryHandler(IAcademicsDbContext db, ITenantContext tenantContext)
+    public GetExamsQueryHandler(IAcademicsDbContext db, ITenantContext tenantContext, ISubjectDirectory subjectDirectory)
     {
         _db = db;
         _tenantContext = tenantContext;
+        _subjectDirectory = subjectDirectory;
     }
 
     public async Task<Result<List<ExamDto>>> HandleAsync(GetExamsQuery query, CancellationToken cancellationToken = default)
@@ -44,6 +46,8 @@ public class GetExamsQueryHandler : IQueryHandler<GetExamsQuery, List<ExamDto>>
         }
 
         var exams = await dbQuery.OrderByDescending(e => e.StartDate).ToListAsync(cancellationToken);
+        var subjects = await _subjectDirectory.GetSubjectsAsync(tenantId.Value, cancellationToken);
+        var subjectMap = subjects.ToDictionary(s => s.Id);
 
         var list = exams.Select(e => new ExamDto(
             e.Id,
@@ -54,17 +58,26 @@ public class GetExamsQueryHandler : IQueryHandler<GetExamsQuery, List<ExamDto>>
             e.StartDate,
             e.EndDate,
             e.Status.ToString(),
-            e.Subjects.Select(s => new ExamSubjectDto(
-                s.Id,
-                s.ExamId,
-                s.SubjectId,
-                $"Subject-{s.SubjectId.ToString()[..6]}",
-                "SUB",
-                s.ClassRoomId,
-                s.MaxMarks,
-                s.PassingMarks,
-                s.Weightage,
-                s.DisplayOrder)).ToList())).ToList();
+            e.Subjects.Select(s =>
+            {
+                var subjectName = subjectMap.TryGetValue(s.SubjectId, out var sub) ? sub.Name : $"Subject-{s.SubjectId.ToString()[..6]}";
+                var subjectCode = sub?.Code ?? "SUB";
+                return new ExamSubjectDto(
+                    s.Id,
+                    s.ExamId,
+                    s.SubjectId,
+                    subjectName,
+                    subjectCode,
+                    s.ClassRoomId,
+                    s.MaxMarks,
+                    s.PassingMarks,
+                    s.Weightage,
+                    s.DisplayOrder,
+                    s.ExamDate,
+                    s.StartTime,
+                    s.EndTime,
+                    s.RoomNumber);
+            }).ToList())).ToList();
 
         return Result<List<ExamDto>>.Success(list);
     }

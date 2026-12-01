@@ -63,6 +63,7 @@ public class MockMessagingService : IMessagingService
     public DailyDeliveryStatsDto DeliveryStats { get; set; } = new(480, 475, 5, 25);
 
     public Task<NotificationDto?> SendDirectAlertAsync(Guid tenantId, string recipientType, Guid recipientId, string title, string body, string templateKey, Dictionary<string, string> variables, bool isCritical = false, CancellationToken cancellationToken = default) => Task.FromResult<NotificationDto?>(null);
+    public Task<NotificationDto?> SendSectionNotificationAsync(Guid tenantId, Guid sectionId, string title, string body, List<string>? attachments = null, CancellationToken cancellationToken = default) => Task.FromResult<NotificationDto?>(null);
     public Task<List<InboxItemDto>> GetInboxAsync(Guid tenantId, Guid userId, int page = 1, int pageSize = 50, CancellationToken cancellationToken = default) => Task.FromResult(new List<InboxItemDto>());
     public Task<NotificationStatsDto?> GetNotificationStatsAsync(Guid tenantId, Guid notificationId, CancellationToken cancellationToken = default) => Task.FromResult<NotificationStatsDto?>(null);
     public Task<SmsUsageDto> GetSmsUsageAsync(Guid tenantId, string? yearMonth = null, CancellationToken cancellationToken = default) => Task.FromResult(new SmsUsageDto(tenantId, yearMonth ?? "", 5000, 100, 4900, 500, 2.0, false));

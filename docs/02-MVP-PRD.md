@@ -42,22 +42,22 @@ The MVP gives Indian K-12 schools a single digital system for the daily loop: wh
 
 ## 3. MVP scope
 
-| Module | In MVP | Deferred (later releases) |
+| Module | In MVP | Deferred / Post-MVP Roadmap |
 | --- | --- | --- |
-| Tenancy and onboarding | School creation by Super-Admin, academic year, classes, sections, subjects, settings, CSV import with dry-run | Self-serve signup, plans and billing, SSO, white-label |
-| Identity and access | Mobile OTP login (parents, students), email and password (staff), roles, device sessions, school switching | TOTP 2FA, custom roles, biometric unlock |
-| Attendance | Daily and period-wise marking, offline, cut-off, audited corrections, parent absence alerts, reports and export | QR or biometric check-in, staff attendance, bus attendance |
-| Student records | Profiles, guardians and linking, enrolment history, sensitive-data protection, documents list, consent records | Year-end promotion (`PRO-001`), TC generator, health records, alumni |
-| Academics | Exams, subjects, grading scales, marks entry and approval workflow, report card PDF, parent notification | AI early risk flags (`AI-001`), trend analytics, board templates |
-| Communication | Teacher reminders, admin circulars, scheduling, audience targeting, push with SMS fallback, delivery and read tracking | WhatsApp Business gateway (`WA-001`), two-way moderated chat |
-| Daily Operations | Classroom morning roll call, cut-off governance, DLT absentee fallback | Digital homework diary (`HW-001`), parent leave requests (`LV-001`), class timetable & substitute cover (`TTB-001`) |
-| Admin & Commercial | Dashboard, audit log, data export, CSV onboarding engine | UPI fee collection & auto-reconciliation (`FEE-001`), digital gate pass (`SEC-GATE-001`), transport |
-| Platform | Super-admin console for tenants, limits, SMS budgets, health | Billing automation, usage analytics warehouse |
+| Tenancy and onboarding | School creation by Super-Admin, academic year, classes, sections, subjects, settings, CSV import with dry-run (`Implemented`) | Self-serve signup, plans and billing, SSO, white-label (`Planned`) |
+| Identity and access | Mobile OTP login (parents, students), email and password (staff), roles, device sessions, school switching (`Implemented`) | TOTP 2FA, custom roles, biometric/PIN app unlock (`Planned`) |
+| Attendance | Daily and period-wise marking, offline, cut-off, audited corrections, parent absence alerts, reports and export (`Implemented`) | Parent prior leave requests (`LV-001..003`, `Implemented`), QR or biometric check-in, staff attendance (`ATT-017`) |
+| Student records | Profiles, guardians and linking, enrolment history, sensitive-data protection, documents list, consent records (`Implemented`) | Year-end promotion (`PRO-001`), TC/Bonafide PDFs (`PRO-004`), UDISE+/APAAR ID (`STU-012`), behavior/achievement badges (`STU-013`) |
+| Academics | Exams, subjects, grading scales, marks entry and approval workflow, report card PDF, parent notification (`Implemented`) | Digital Homework & Class Diary (`HW-001..004`, `Implemented` core + 15:30 IST worker; `HW-002` Drift table `Partial`), co-scholastic NEP holistic grades (`ACA-013`), AI early risk flags (`AI-001`) |
+| Communication | Teacher reminders, admin circulars, scheduling, audience targeting, push with SMS fallback, delivery and read tracking (`Implemented`) | WhatsApp Business gateway (`WA-001`), two-way moderated chat (`COM-015`), PTM slot booking (`PTM-001`) |
+| Daily Operations | Classroom morning roll call, cut-off governance, DLT absentee fallback (`Implemented`) | Class timetable & substitute UI (`TTB-001..003`), Holiday calendar (`CAL-001`), parent helpdesk tickets (`SUP-001`) |
+| Admin & Commercial | Dashboard, audit log, data export, CSV onboarding engine (`Implemented`) | Monthly class-wise student fee roster, UPI fee collection & auto-reconciliation (`FEE-001..008` `In Progress`), Admissions CRM (`CRM-001`), digital gate pass (`SEC-GATE-001`), bus GPS tracking (`TRN-001`) |
+| Platform | Super-admin console for tenants, limits, SMS budgets, health (`Implemented`) | Billing automation, usage analytics warehouse (`Planned`) |
 
-**Post-MVP & Adoption Roadmap (Documented in SRD Section 10):**
-1. **Daily Habit Drivers**: Digital Homework & Class Diary (`HW-001` to `HW-004`) and Parent Prior Leave Requests (`LV-001` to `LV-003`).
-2. **Operations & Continuity**: Timetable & 1-Tap Substitute Coverage (`TTB-001` to `TTB-003`) and Annual Student Promotion Engine (`PRO-001` to `PRO-003`).
-3. **Revenue & Safety Multipliers**: Online UPI Fee Collection (`FEE-001` to `FEE-005`), AI Early Academic Risk Flags (`AI-001` to `AI-003`), Digital Student ID Gate Pass (`SEC-GATE-001`), and WhatsApp Business Gateway (`WA-001` to `WA-002`).
+**Post-MVP & Adoption Roadmap (Documented in SRD Section 10 — Benchmarked vs. Indian & Global K-12 Portals):**
+1. **Tier 1 — Daily Habit & Classroom Loops**: Digital Homework & Class Diary (`HW-001` to `HW-004`), Parent Prior Leave Requests (`LV-001` to `LV-003`), Class Timetable & Substitute View (`TTB-001` to `TTB-003`), and School Holiday Calendar (`CAL-001`).
+2. **Tier 2 — Indian K-12 Compliance & Certificates**: Transfer Certificate / Bonafide QuestPDF Generator (`PRO-004`), Annual Promotion Engine (`PRO-001` to `PRO-003`), UDISE+ PEN & APAAR ID Export (`STU-012`), Co-Scholastic & Behavior Notes (`ACA-013` / `STU-013`), and WhatsApp Business Cloud API (`WA-001` to `WA-002`).
+3. **Tier 3 — Commercial, Engagement & Safety Multipliers**: Online UPI Fee Collection & Receipts (`FEE-001` to `FEE-004`), Two-Way Moderated Chat & PTM Slot Booking (`COM-015`, `PTM-001`), Admissions Enquiry CRM (`CRM-001` to `CRM-002`), Parent Helpdesk (`SUP-001`), AI Early Academic Risk Flags (`AI-001` to `AI-003`), Digital Student ID Gate Pass (`SEC-GATE-001`), and Bus Transport Tracking (`TRN-001` to `TRN-002`).
 
 **Hard constraints:** India-region data residency; children's data handled under the DPDP Act 2023; SMS only through DLT-registered templates; Android 8.0+ and Windows 10/11; English and Hindi at launch.
 

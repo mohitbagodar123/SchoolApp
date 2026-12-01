@@ -49,7 +49,9 @@ public class QuestPdfReportCardGenerator : IReportCardPdfGenerator
                 page.Size(PageSizes.A4);
                 page.Margin(2, Unit.Centimetre);
                 page.PageColor(Colors.White);
-                page.DefaultTextStyle(x => x.FontSize(10).FontFamily("Arial"));
+                var fontFamily = isHindi ? "Noto Sans Devanagari" : "Noto Sans";
+                var fallbackFamily = isHindi ? "Noto Sans" : "Noto Sans Devanagari";
+                page.DefaultTextStyle(x => x.FontSize(10).FontFamily(fontFamily, fallbackFamily, "Arial"));
 
                 // Header
                 page.Header().Column(col =>

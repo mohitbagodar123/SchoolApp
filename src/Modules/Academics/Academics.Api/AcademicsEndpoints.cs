@@ -2,9 +2,13 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using School.Academics.Application.Commands;
+using School.Academics.Application.Commands.Timetable;
 using School.Academics.Application.Queries;
+using School.Academics.Application.Queries.AdmitCards;
+using School.Academics.Application.Queries.Timetable;
 using School.Academics.Contracts.DTOs;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
 
 namespace School.Academics.Api;
@@ -34,16 +38,16 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/v1/exams/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("CreateExam");
+        }).RequireAuthorization("perm:exams.manage").WithName("CreateExam");
 
         academics.MapPost("/exams/{id:guid}/subjects", async (Guid id, AddSubjectRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
-            var command = new AddExamSubjectCommand(id, req.SubjectId, req.ClassRoomId, req.MaxMarks, req.PassingMarks, req.Weightage, req.DisplayOrder);
+            var command = new AddExamSubjectCommand(id, req.SubjectId, req.ClassRoomId, req.MaxMarks, req.PassingMarks, req.Weightage, req.DisplayOrder, req.ExamDate, req.StartTime, req.EndTime, req.RoomNumber);
             var result = await dispatcher.SendAsync(command, ct);
             return result.IsSuccess
                 ? Results.Created($"/api/v1/exams/{id}/subjects/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("AddExamSubject");
+        }).RequireAuthorization("perm:exams.manage").WithName("AddExamSubject");
 
         // Grade Scales
         academics.MapPost("/grade-scales", async (CreateOrUpdateGradeScaleCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -52,7 +56,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("CreateOrUpdateGradeScale");
+        }).RequireAuthorization("perm:exams.manage").WithName("CreateOrUpdateGradeScale");
 
         // Mark Sheets
         academics.MapGet("/mark-sheets", async (Guid examSubjectId, Guid sectionId, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -83,7 +87,7 @@ public static class AcademicsEndpoints
             }
 
             return Results.Ok(result.Value);
-        }).WithName("UpdateMarkSheetEntries");
+        }).RequireAuthorization("perm:marks.enter").WithName("UpdateMarkSheetEntries");
 
         // ACA-004: Workflow transitions
         academics.MapPost("/mark-sheets/{id:guid}/submit", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -92,7 +96,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("SubmitMarkSheet");
+        }).RequireAuthorization("perm:marks.submit").WithName("SubmitMarkSheet");
 
         academics.MapPost("/mark-sheets/{id:guid}/approve", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -100,7 +104,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("ApproveMarkSheet");
+        }).RequireAuthorization("perm:marks.approve").WithName("ApproveMarkSheet");
 
         academics.MapPost("/mark-sheets/{id:guid}/publish", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -108,7 +112,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("PublishMarkSheet");
+        }).RequireAuthorization("perm:marks.publish").WithName("PublishMarkSheet");
 
         // ACA-005: Admin reopen
         academics.MapPost("/mark-sheets/{id:guid}/reopen", async (Guid id, ReopenMarkSheetRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
@@ -117,7 +121,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).WithName("ReopenMarkSheet");
+        }).RequireAuthorization("perm:marks.reopen").WithName("ReopenMarkSheet");
 
         // Student results & trends (ACA-011)
         academics.MapGet("/students/{id:guid}/results", async (Guid id, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -161,6 +165,211 @@ public static class AcademicsEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
         }).WithName("MarkReportCardRead");
 
+        // HW-001 to HW-004: Digital Homework & Daily Class Diary
+        academics.MapPost("/homework", async (PublishHomeworkRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(
+                new PublishHomeworkCommand(req.SectionId, req.SubjectId, req.SubjectName, req.Title, req.Instructions, req.AssignedDate, req.DueDate, req.AttachmentUrl),
+                ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/homework/{result.Value.Id}", result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:academics.homework.publish").WithName("PublishHomework");
+
+        academics.MapGet("/homework", async (Guid? sectionId, Guid? subjectId, DateOnly? fromDate, DateOnly? toDate, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetHomeworkQuery(sectionId, subjectId, fromDate, toDate), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:academics.homework.read").WithName("GetHomework");
+
+        academics.MapPut("/homework/{id:guid}/completions", async (Guid id, MarkHomeworkCompletionRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new MarkHomeworkCompletionCommand(id, req.Completions), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:academics.homework.publish").WithName("MarkHomeworkCompletions");
+
+        academics.MapPost("/homework/attachments", async (IFormFile file, ITenantContext tenantContext, CancellationToken ct) =>
+        {
+            var tenantId = tenantContext.TenantId;
+            if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+            {
+                return Results.Problem("Tenant context missing.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            if (file is null || file.Length == 0)
+            {
+                return Results.Problem("File is empty.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            if (file.Length > 10 * 1024 * 1024)
+            {
+                return Results.Problem("File exceeds 10 MB limit.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+            var allowedExts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".pdf", ".png", ".jpg", ".jpeg", ".doc", ".docx" };
+            if (!allowedExts.Contains(ext))
+            {
+                return Results.Problem("Unsupported file type. Allowed: PDF, PNG, JPG, DOC, DOCX.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            var folder = Path.Combine(AppContext.BaseDirectory, "uploads", "homework", tenantId.Value.ToString("N"));
+            Directory.CreateDirectory(folder);
+            var storedName = $"{Guid.CreateVersion7():N}{ext}";
+            var fullPath = Path.Combine(folder, storedName);
+
+            await using var stream = File.Create(fullPath);
+            await file.CopyToAsync(stream, ct).ConfigureAwait(false);
+
+            var url = $"/api/v1/homework/attachments/{tenantId.Value}/{storedName}";
+            return Results.Ok(new { url, fileName = file.FileName, size = file.Length });
+        })
+        .DisableAntiforgery()
+        .RequireAuthorization("perm:academics.homework.publish")
+        .WithName("UploadHomeworkAttachment");
+
+        academics.MapGet("/homework/attachments/{tenantId:guid}/{fileName}", (Guid tenantId, string fileName, ITenantContext tenantContext) =>
+        {
+            if (tenantContext.TenantId.HasValue && tenantContext.TenantId.Value != tenantId)
+            {
+                return Results.Forbid();
+            }
+
+            var safeName = Path.GetFileName(fileName);
+            var fullPath = Path.Combine(AppContext.BaseDirectory, "uploads", "homework", tenantId.ToString("N"), safeName);
+            if (!File.Exists(fullPath))
+            {
+                return Results.NotFound();
+            }
+
+            var contentType = Path.GetExtension(safeName).ToLowerInvariant() switch
+            {
+                ".pdf" => "application/pdf",
+                ".png" => "image/png",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".doc" => "application/msword",
+                ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                _ => "application/octet-stream"
+            };
+            return Results.File(fullPath, contentType, safeName);
+        })
+        .RequireAuthorization("perm:academics.homework.read")
+        .WithName("DownloadHomeworkAttachment");
+
+        // Timetable & Substitution
+        var timetable = endpoints.MapGroup("/api/v1/academics/timetable")
+            .WithTags("Academics - Timetable & Proxy Substitution")
+            .RequireAuthorization();
+
+        timetable.MapGet("/sections/{sectionId:guid}", async (Guid sectionId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetSectionTimetableQuery(sectionId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("GetSectionTimetable");
+
+        timetable.MapPost("/slots", async (UpsertTimetableSlotCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:school.manage").WithName("UpsertTimetableSlot");
+
+        timetable.MapDelete("/slots/{id:guid}", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new DeleteTimetableSlotCommand(id), ct);
+            return result.IsSuccess
+                ? Results.NoContent()
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:school.manage").WithName("DeleteTimetableSlot");
+
+        timetable.MapGet("/teachers/{staffId:guid}", async (Guid staffId, DayOfWeek? dayOfWeek, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetTeacherScheduleQuery(staffId, dayOfWeek), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("GetTeacherSchedule");
+
+        timetable.MapGet("/substitutes/available", async (DateOnly date, int periodNumber, Guid sectionId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetAvailableSubstitutesQuery(date, periodNumber, sectionId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("GetAvailableSubstitutes");
+
+        timetable.MapGet("/substitutions", async (DateOnly? date, Guid? sectionId, Guid? staffId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetSubstitutionsQuery(date, sectionId, staffId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("GetSubstitutions");
+
+        timetable.MapPost("/substitutions", async (AssignTeacherSubstitutionCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/academics/timetable/substitutions/{result.Value.Id}", result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:school.manage").WithName("AssignTeacherSubstitution");
+
+        timetable.MapPost("/substitutions/{id:guid}/cancel", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new CancelTeacherSubstitutionCommand(id), ct);
+            return result.IsSuccess
+                ? Results.NoContent()
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:school.manage").WithName("CancelTeacherSubstitution");
+
+        // Admit Cards & Student ID Cards
+        var admitCards = endpoints.MapGroup("/api/v1/academics/admit-cards")
+            .WithTags("AdmitCards")
+            .RequireAuthorization();
+
+        admitCards.MapGet("/data", async (Guid examId, Guid sectionId, Guid? studentId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetAdmitCardDataQuery(examId, sectionId, studentId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("GetAdmitCardData");
+
+        admitCards.MapGet("/download", async (Guid examId, Guid sectionId, Guid? studentId, string? lang, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new DownloadAdmitCardsPdfQuery(examId, sectionId, studentId, lang ?? "en"), ct);
+            return result.IsSuccess
+                ? Results.File(result.Value.FileBytes, "application/pdf", result.Value.FileName)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("DownloadAdmitCardsPdf");
+
+        var idCards = endpoints.MapGroup("/api/v1/academics/id-cards")
+            .WithTags("StudentIdCards")
+            .RequireAuthorization();
+
+        idCards.MapGet("/data", async (Guid sectionId, Guid? studentId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetStudentIdCardsDataQuery(sectionId, studentId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("GetStudentIdCardsData");
+
+        idCards.MapGet("/download", async (Guid sectionId, Guid? studentId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new DownloadStudentIdCardsPdfQuery(sectionId, studentId), ct);
+            return result.IsSuccess
+                ? Results.File(result.Value.FileBytes, "application/pdf", result.Value.FileName)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("DownloadStudentIdCardsPdf");
+
         return endpoints;
     }
 
@@ -188,7 +397,11 @@ public record AddSubjectRequest(
     decimal MaxMarks,
     decimal PassingMarks,
     decimal Weightage,
-    int DisplayOrder = 0);
+    int DisplayOrder = 0,
+    DateOnly? ExamDate = null,
+    string? StartTime = null,
+    string? EndTime = null,
+    string? RoomNumber = null);
 
 public record UpdateEntriesRequest(
     List<MarksBulkUpdateItemDto> Entries);
@@ -200,3 +413,16 @@ public record GenerateReportCardsRequest(
     Guid ExamId,
     Guid SectionId,
     string? Language);
+
+public record PublishHomeworkRequest(
+    Guid SectionId,
+    Guid SubjectId,
+    string SubjectName,
+    string Title,
+    string Instructions,
+    DateOnly AssignedDate,
+    DateOnly DueDate,
+    string? AttachmentUrl);
+
+public record MarkHomeworkCompletionRequest(
+    List<HomeworkCompletionItemDto> Completions);

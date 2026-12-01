@@ -9,6 +9,7 @@ public interface IAttendanceDbContext
     DbSet<AttendanceEntry> Entries { get; }
     DbSet<AttendanceAudit> Audits { get; }
     DbSet<AttendanceEditRequest> EditRequests { get; }
+    DbSet<LeaveRequest> LeaveRequests { get; }
     DbSet<ProcessedSyncOp> ProcessedSyncOps { get; }
 
     Task<long> NextSyncSeqAsync(CancellationToken cancellationToken = default);

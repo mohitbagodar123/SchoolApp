@@ -144,3 +144,19 @@ public record SyncPullResponseDto<T>(
     bool FullResyncRequired,
     DateTimeOffset ServerTime,
     List<T> Items);
+
+public record LeaveRequestDto(
+    Guid Id,
+    Guid StudentId,
+    Guid SectionId,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    string Category,
+    string Reason,
+    string? AttachmentUrl,
+    string Status,
+    Guid RequestedByUserId,
+    Guid? DecidedByUserId,
+    DateTimeOffset? DecidedAt,
+    string? DecisionNotes,
+    DateTimeOffset CreatedAt);

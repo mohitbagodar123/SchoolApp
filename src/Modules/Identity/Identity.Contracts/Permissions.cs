@@ -15,6 +15,8 @@ public static class Permissions
     // Student & Staff Records
     public const string StudentsRead = "students.read";
     public const string StudentsWrite = "students.write";
+    public const string StaffRead = "staff.read";
+    public const string StaffManage = "staff.manage";
     public const string SensitiveRead = "records.sensitive.read";
 
     // Attendance
@@ -22,6 +24,8 @@ public static class Permissions
     public const string AttendanceEditAfterCutoff = "attendance.edit.afterCutoff";
     public const string AttendanceRead = "attendance.read";
     public const string AttendanceReport = "attendance.report";
+    public const string LeaveRequest = "attendance.leave.request";
+    public const string LeaveDecide = "attendance.leave.decide";
 
     // Academics & Marks
     public const string ExamsManage = "exams.manage";
@@ -31,6 +35,8 @@ public static class Permissions
     public const string MarksPublish = "marks.publish";
     public const string MarksReopen = "marks.reopen";
     public const string ReportCardsRead = "reportcards.read";
+    public const string HomeworkPublish = "academics.homework.publish";
+    public const string HomeworkRead = "academics.homework.read";
 
     // Messaging & Notifications
     public const string MessagesSendSection = "messages.send.section";
@@ -42,6 +48,11 @@ public static class Permissions
     public const string AuditRead = "audit.read";
     public const string DashboardRead = "dashboard.read";
 
+    // Fees & Payments
+    public const string FeesManage = "fees.manage";
+    public const string FeesRead = "fees.read";
+    public const string FeesPay = "fees.pay";
+
     // Platform SuperAdmin
     public const string PlatformSchoolsManage = "platform.schools.manage";
     public const string PlatformSmsManage = "platform.sms.manage";
@@ -50,25 +61,25 @@ public static class Permissions
     {
         ["SchoolAdmin"] =
         [
-            SchoolManage, ImportRun, StudentsRead, StudentsWrite, SensitiveRead,
-            AttendanceMark, AttendanceEditAfterCutoff, AttendanceRead, AttendanceReport,
-            ExamsManage, MarksApprove, MarksPublish, MarksReopen, ReportCardsRead,
+            SchoolManage, ImportRun, StudentsRead, StudentsWrite, StaffRead, StaffManage, SensitiveRead,
+            AttendanceMark, AttendanceEditAfterCutoff, AttendanceRead, AttendanceReport, LeaveRequest, LeaveDecide,
+            ExamsManage, MarksApprove, MarksPublish, MarksReopen, ReportCardsRead, HomeworkPublish, HomeworkRead,
             MessagesSendSection, MessagesSendSchool, MessagesStats, InboxRead,
-            AuditRead, DashboardRead
+            AuditRead, DashboardRead, FeesManage, FeesRead, FeesPay
         ],
         ["Teacher"] =
         [
-            StudentsRead, AttendanceMark, AttendanceRead, AttendanceReport,
-            MarksEnter, MarksSubmit, MarksApprove, ReportCardsRead,
-            MessagesSendSection, MessagesStats, InboxRead, DashboardRead
+            StudentsRead, StaffRead, AttendanceMark, AttendanceRead, AttendanceReport, LeaveRequest, LeaveDecide,
+            MarksEnter, MarksSubmit, MarksApprove, ReportCardsRead, HomeworkPublish, HomeworkRead,
+            MessagesSendSection, MessagesStats, InboxRead, DashboardRead, FeesRead
         ],
         ["Parent"] =
         [
-            StudentsRead, AttendanceRead, ReportCardsRead, InboxRead
+            StudentsRead, AttendanceRead, LeaveRequest, ReportCardsRead, HomeworkRead, InboxRead, FeesRead, FeesPay
         ],
         ["Student"] =
         [
-            StudentsRead, AttendanceRead, ReportCardsRead, InboxRead
+            StudentsRead, AttendanceRead, ReportCardsRead, HomeworkRead, InboxRead, FeesRead
         ],
         ["SuperAdmin"] =
         [

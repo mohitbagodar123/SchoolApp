@@ -3,8 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using School.Academics.Application.Commands;
+using School.Academics.Application.Commands.Timetable;
 using School.Academics.Application.Common;
 using School.Academics.Application.Queries;
+using School.Academics.Application.Queries.AdmitCards;
+using School.Academics.Application.Queries.Timetable;
 using School.Academics.Contracts;
 using School.Academics.Contracts.DTOs;
 using School.Academics.Infrastructure.Persistence;
@@ -39,11 +42,15 @@ public static class DependencyInjection
 
         // PDF Generator & External Service
         services.AddSingleton<IReportCardPdfGenerator, QuestPdfReportCardGenerator>();
+        services.AddSingleton<IAdmitCardPdfGenerator, QuestPdfAdmitCardGenerator>();
         services.AddScoped<IAcademicsService, AcademicsService>();
 
         // Validators
         services.AddScoped<IValidator<CreateExamCommand>, CreateExamCommandValidator>();
         services.AddScoped<IValidator<AddExamSubjectCommand>, AddExamSubjectCommandValidator>();
+        services.AddScoped<IValidator<PublishHomeworkCommand>, PublishHomeworkCommandValidator>();
+        services.AddScoped<IValidator<UpsertTimetableSlotCommand>, UpsertTimetableSlotCommandValidator>();
+        services.AddScoped<IValidator<AssignTeacherSubstitutionCommand>, AssignTeacherSubstitutionCommandValidator>();
 
         // Command Handlers
         services.AddScoped<ICommandHandler<CreateExamCommand, ExamDto>, CreateExamCommandHandler>();
@@ -56,6 +63,13 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<ReopenMarkSheetCommand, MarkSheetDto>, ReopenMarkSheetCommandHandler>();
         services.AddScoped<ICommandHandler<GenerateReportCardsCommand, List<ReportCardSummaryDto>>, GenerateReportCardsCommandHandler>();
         services.AddScoped<ICommandHandler<MarkReportCardReadCommand, bool>, MarkReportCardReadCommandHandler>();
+        services.AddScoped<ICommandHandler<PublishHomeworkCommand, HomeworkAssignmentDto>, PublishHomeworkCommandHandler>();
+        services.AddScoped<ICommandHandler<MarkHomeworkCompletionCommand, HomeworkAssignmentDto>, MarkHomeworkCompletionCommandHandler>();
+        services.AddScoped<ICommandHandler<DispatchHomeworkDiaryDigestCommand, int>, DispatchHomeworkDiaryDigestCommandHandler>();
+        services.AddScoped<ICommandHandler<UpsertTimetableSlotCommand, TimetableSlotDto>, UpsertTimetableSlotCommandHandler>();
+        services.AddScoped<ICommandHandler<DeleteTimetableSlotCommand, bool>, DeleteTimetableSlotCommandHandler>();
+        services.AddScoped<ICommandHandler<AssignTeacherSubstitutionCommand, TeacherSubstitutionDto>, AssignTeacherSubstitutionCommandHandler>();
+        services.AddScoped<ICommandHandler<CancelTeacherSubstitutionCommand, bool>, CancelTeacherSubstitutionCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<GetExamsQuery, List<ExamDto>>, GetExamsQueryHandler>();
@@ -63,6 +77,15 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetStudentResultsQuery, List<StudentSubjectResultDto>>, GetStudentResultsQueryHandler>();
         services.AddScoped<IQueryHandler<GetReportCardsQuery, List<ReportCardSummaryDto>>, GetReportCardsQueryHandler>();
         services.AddScoped<IQueryHandler<GetReportCardDownloadQuery, (byte[] FileBytes, string FileName)>, GetReportCardDownloadQueryHandler>();
+        services.AddScoped<IQueryHandler<GetHomeworkQuery, List<HomeworkAssignmentDto>>, GetHomeworkQueryHandler>();
+        services.AddScoped<IQueryHandler<GetSectionTimetableQuery, List<TimetableSlotDto>>, GetSectionTimetableQueryHandler>();
+        services.AddScoped<IQueryHandler<GetTeacherScheduleQuery, List<TimetableSlotDto>>, GetTeacherScheduleQueryHandler>();
+        services.AddScoped<IQueryHandler<GetSubstitutionsQuery, List<TeacherSubstitutionDto>>, GetSubstitutionsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetAvailableSubstitutesQuery, List<AvailableSubstituteTeacherDto>>, GetAvailableSubstitutesQueryHandler>();
+        services.AddScoped<IQueryHandler<GetAdmitCardDataQuery, List<StudentAdmitCardDto>>, GetAdmitCardDataQueryHandler>();
+        services.AddScoped<IQueryHandler<DownloadAdmitCardsPdfQuery, (byte[] FileBytes, string FileName)>, DownloadAdmitCardsPdfQueryHandler>();
+        services.AddScoped<IQueryHandler<GetStudentIdCardsDataQuery, List<StudentIdCardDto>>, GetStudentIdCardsDataQueryHandler>();
+        services.AddScoped<IQueryHandler<DownloadStudentIdCardsPdfQuery, (byte[] FileBytes, string FileName)>, DownloadStudentIdCardsPdfQueryHandler>();
 
         return services;
     }

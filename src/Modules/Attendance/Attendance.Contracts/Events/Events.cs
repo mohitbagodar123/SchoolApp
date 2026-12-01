@@ -47,3 +47,31 @@ public record AbsenceCorrectedEvent(
     public Guid EventId { get; init; } = Guid.CreateVersion7();
     public DateTimeOffset OccurredOn => CorrectedAt;
 }
+
+public record LeaveRequestedEvent(
+    Guid TenantId,
+    Guid LeaveRequestId,
+    Guid StudentId,
+    Guid SectionId,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    string Category,
+    DateTimeOffset RequestedAt) : IIntegrationEvent
+{
+    public Guid EventId { get; init; } = Guid.CreateVersion7();
+    public DateTimeOffset OccurredOn => RequestedAt;
+}
+
+public record LeaveDecidedEvent(
+    Guid TenantId,
+    Guid LeaveRequestId,
+    Guid StudentId,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    string Decision,
+    Guid DecidedByUserId,
+    DateTimeOffset DecidedAt) : IIntegrationEvent
+{
+    public Guid EventId { get; init; } = Guid.CreateVersion7();
+    public DateTimeOffset OccurredOn => DecidedAt;
+}

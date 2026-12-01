@@ -12,6 +12,10 @@ public interface IAcademicsDbContext
     DbSet<MarkEntry> MarkEntries { get; }
     DbSet<MarkEntryVersion> MarkEntryVersions { get; }
     DbSet<ReportCard> ReportCards { get; }
+    DbSet<HomeworkAssignment> HomeworkAssignments { get; }
+    DbSet<HomeworkCompletion> HomeworkCompletions { get; }
+    DbSet<TimetableSlot> TimetableSlots { get; }
+    DbSet<TeacherSubstitution> TeacherSubstitutions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

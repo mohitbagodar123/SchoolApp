@@ -45,6 +45,27 @@ public class MessagingService : IMessagingService
         _smsUsageHandler = smsUsageHandler;
     }
 
+    public async Task<NotificationDto?> SendSectionNotificationAsync(
+        Guid tenantId,
+        Guid sectionId,
+        string title,
+        string body,
+        List<string>? attachments = null,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new SendNotificationCommand(
+            Title: title.Length > 80 ? title[..80] : title,
+            Body: body.Length > 500 ? body[..500] : body,
+            Type: "Announcement",
+            Priority: "Default",
+            AudienceType: "Section",
+            TargetId: sectionId,
+            Attachments: attachments);
+
+        var result = await _sendHandler.HandleAsync(command, cancellationToken).ConfigureAwait(false);
+        return result.IsSuccess ? result.Value : null;
+    }
+
     public async Task<NotificationDto?> SendDirectAlertAsync(
         Guid tenantId,
         string recipientType,

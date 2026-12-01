@@ -24,7 +24,11 @@ public record ExamSubjectDto(
     decimal MaxMarks,
     decimal PassingMarks,
     decimal Weightage,
-    int DisplayOrder);
+    int DisplayOrder,
+    DateOnly? ExamDate = null,
+    string? StartTime = null,
+    string? EndTime = null,
+    string? RoomNumber = null);
 
 public record ExamDto(
     Guid Id,
@@ -161,3 +165,26 @@ public record PendingMarkSheetsDto(
     int DraftCount,
     int SubmittedCount,
     int ApprovedCount);
+
+public record HomeworkCompletionDto(
+    Guid StudentId,
+    bool IsCompleted,
+    DateTimeOffset MarkedAt);
+
+public record HomeworkAssignmentDto(
+    Guid Id,
+    Guid SectionId,
+    Guid SubjectId,
+    string SubjectName,
+    string Title,
+    string Instructions,
+    DateOnly AssignedDate,
+    DateOnly DueDate,
+    string? AttachmentUrl,
+    Guid PublishedByUserId,
+    DateTimeOffset CreatedAt,
+    List<HomeworkCompletionDto> Completions);
+
+public record HomeworkCompletionItemDto(
+    Guid StudentId,
+    bool IsCompleted);

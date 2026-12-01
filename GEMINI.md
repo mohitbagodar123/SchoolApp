@@ -64,3 +64,22 @@ Each module follows clean architecture layering:
 - RLS leak test verifies zero cross-tenant data leakage.
 - OpenAPI contract updated without unapproved breaking changes.
 - Zero PII (passwords, OTPs, mobile numbers, child details) logged in plain text.
+
+---
+
+## 6. Senior Engineering, Design Patterns & No-Refactoring Policy
+
+- **No Unsolicited Refactoring**: Refactoring existing working code is **strictly not allowed** unless explicitly requested by the user. Keep all edits strictly scoped to the task; preserve existing class structures, naming, comments, and unrelated modules.
+- **Senior Coding Practices**:
+  - Write cohesive, single-purpose classes and small methods with shallow nesting and early returns.
+  - Validate inputs explicitly (`FluentValidation` for commands, `ArgumentNullException.ThrowIfNull` / guard clauses), return `Result<T>`/`Error` for domain/application failures, propagate `CancellationToken`, and avoid duplicating logic within newly written code.
+  - Never call `.Value` on nullable `_tenantContext.TenantId` inside EF Core `HasQueryFilter` expressions (use `e.TenantId == _tenantContext.TenantId` so unset contexts fail closed without throwing).
+  - Respect `TreatWarningsAsErrors=true` and `EnforceCodeStyleInBuild=true` on backend, and `flutter analyze --no-fatal-infos` (zero warnings/errors) on Flutter.
+- **Design Patterns by Scenario** (apply only where they fit the scenario; do not over-engineer):
+  - **Domain Invariants**: Rich domain entities with private setters, factory `Create(...)` methods, and domain exceptions/results in `Mod.Domain`.
+  - **Use Cases & Cross-Cutting**: Pure `ICommandHandler<,>` / `IQueryHandler<,>` + `FluentValidation` + `IIdempotentCommand<,>` (no MediatR).
+  - **External Services & Cross-Module**: Ports in `Mod.Application`, adapters in `Mod.Infrastructure`, and DTOs/interfaces/integration events in `Mod.Contracts`.
+  - **Extensible Variants** (e.g., gateways, report formats, fee/grading rules, import types): Strategy / Factory / Registry mappings instead of sprawling `if/else` or `switch` chains.
+  - **Async Side Effects**: Transactional Outbox (`IOutboxWriter`) rather than in-request blocking external calls.
+  - **Flutter Client**: Feature-first structure, Riverpod state, `Drift` offline-first queue with UUIDv7 `op_id`, `design_system` tokens (`AppColors`, `AppTypography`), and `l10n` (`en`/`hi`).
+- **Guardian Skill & Agent**: Activate `.agents/skills/senior-code-guardian/SKILL.md` or invoke the `senior-code-guardian` subagent for design-pattern selection, architecture compliance checks, and pre-completion review of new code.

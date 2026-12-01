@@ -1,15 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using School.Identity.Application.Common;
 using School.Identity.Domain.Entities;
-using School.SharedKernel.Data;
 using School.SharedKernel.MultiTenancy;
 
 namespace School.Identity.Infrastructure.Persistence;
 
 public class IdentityDbContext : DbContext, IIdentityDbContext
 {
-    private readonly ITenantContext? _tenantContext;
-
     public IdentityDbContext(DbContextOptions<IdentityDbContext> options)
         : base(options)
     {
@@ -18,7 +15,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
     public IdentityDbContext(DbContextOptions<IdentityDbContext> options, ITenantContext tenantContext)
         : base(options)
     {
-        _tenantContext = tenantContext;
+        _ = tenantContext;
     }
 
     public DbSet<User> Users => Set<User>();
@@ -42,7 +39,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
             b.Property(x => x.Mobile).HasMaxLength(32).IsRequired();
             b.HasIndex(x => x.Mobile).IsUnique();
             b.Property(x => x.Email).HasMaxLength(256);
-            b.HasIndex(x => x.Email).IsUnique().HasFilter("email IS NOT NULL");
+            b.HasIndex(x => x.Email).IsUnique().HasFilter("\"Email\" IS NOT NULL");
             b.Property(x => x.PasswordHash).HasMaxLength(512);
         });
 
@@ -83,10 +80,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
             b.HasIndex(x => new { x.Mobile, x.ExpiresAt });
         });
 
-        // Apply tenant query filter on Membership if tenantContext is active
-        if (_tenantContext is not null)
-        {
-            modelBuilder.ApplyTenantQueryFilters(_tenantContext);
-        }
+        // Identity lookup spans pre-login, token refresh, and school-switching across tenants,
+        // so individual handlers filter explicitly by UserId / TenantId rather than a global TenantContext filter.
     }
 }

@@ -12,8 +12,13 @@
     <ProjectReference Include="..\Modules\Records\Records.Infrastructure\Records.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Messaging\Messaging.Infrastructure\Messaging.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Messaging\Messaging.Application\Messaging.Application.csproj" />
+    <ProjectReference Include="..\Modules\Academics\Academics.Infrastructure\Academics.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Academics\Academics.Application\Academics.Application.csproj" />
+    <ProjectReference Include="..\Modules\Fees\Fees.Infrastructure\Fees.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Fees\Fees.Application\Fees.Application.csproj" />
     <ProjectReference Include="..\Modules\Attendance\Attendance.Contracts\Attendance.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Academics\Academics.Contracts\Academics.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\Fees\Fees.Contracts\Fees.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Records\Records.Contracts\Records.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Tenancy\Tenancy.Contracts\Tenancy.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Identity\Identity.Contracts\Identity.Contracts.csproj" />

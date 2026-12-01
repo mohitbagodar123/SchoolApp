@@ -95,7 +95,11 @@ public record AddExamSubjectCommand(
     decimal MaxMarks,
     decimal PassingMarks,
     decimal Weightage,
-    int DisplayOrder = 0) : ICommand<ExamSubjectDto>;
+    int DisplayOrder = 0,
+    DateOnly? ExamDate = null,
+    string? StartTime = null,
+    string? EndTime = null,
+    string? RoomNumber = null) : ICommand<ExamSubjectDto>;
 
 public class AddExamSubjectCommandValidator : AbstractValidator<AddExamSubjectCommand>
 {
@@ -151,7 +155,11 @@ public class AddExamSubjectCommandHandler : ICommandHandler<AddExamSubjectComman
             command.MaxMarks,
             command.PassingMarks,
             command.Weightage,
-            command.DisplayOrder);
+            command.DisplayOrder,
+            command.ExamDate,
+            command.StartTime,
+            command.EndTime,
+            command.RoomNumber);
 
         exam.AddSubject(examSubject);
         await _db.ExamSubjects.AddAsync(examSubject, cancellationToken);
@@ -167,7 +175,11 @@ public class AddExamSubjectCommandHandler : ICommandHandler<AddExamSubjectComman
             examSubject.MaxMarks,
             examSubject.PassingMarks,
             examSubject.Weightage,
-            examSubject.DisplayOrder);
+            examSubject.DisplayOrder,
+            examSubject.ExamDate,
+            examSubject.StartTime,
+            examSubject.EndTime,
+            examSubject.RoomNumber);
 
         return Result<ExamSubjectDto>.Success(dto);
     }

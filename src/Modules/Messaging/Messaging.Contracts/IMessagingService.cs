@@ -15,6 +15,14 @@ public interface IMessagingService
         bool isCritical = false,
         CancellationToken cancellationToken = default);
 
+    Task<NotificationDto?> SendSectionNotificationAsync(
+        Guid tenantId,
+        Guid sectionId,
+        string title,
+        string body,
+        List<string>? attachments = null,
+        CancellationToken cancellationToken = default);
+
     Task<List<InboxItemDto>> GetInboxAsync(
         Guid tenantId,
         Guid userId,

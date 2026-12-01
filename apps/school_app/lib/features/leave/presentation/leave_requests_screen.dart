@@ -1,0 +1,380 @@
+import 'package:design_system/design_system.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
+import '../../../core/state/app_providers.dart';
+
+class LeaveRequestsScreen extends ConsumerStatefulWidget {
+  const LeaveRequestsScreen({super.key});
+
+  @override
+  ConsumerState<LeaveRequestsScreen> createState() => _LeaveRequestsScreenState();
+}
+
+class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
+  static const _demoSectionId = '01918342-1234-7000-8000-000000000004';
+  static const _demoStudentId = '01918342-1234-7000-8000-000000000040';
+
+  List<Map<String, dynamic>> _requests = [];
+  List<Map<String, String>> _students = [];
+  String _selectedStudentId = _demoStudentId;
+  String _selectedSectionId = _demoSectionId;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRequests();
+  }
+
+  Future<void> _loadRequests() async {
+    setState(() => _loading = true);
+    if (ref.read(authProvider).isDemoMode) {
+      setState(() {
+        _students = [
+          {'id': _demoStudentId, 'sectionId': _demoSectionId, 'name': 'Aarav Sharma'},
+        ];
+        _requests = [
+          {
+            'id': 'lv-demo-1',
+            'studentId': _demoStudentId,
+            'category': 'Medical',
+            'reason': 'Mild fever; doctor advised one day rest.',
+            'startDate': DateTime.now().add(const Duration(days: 1)).toIso8601String().split('T').first,
+            'endDate': DateTime.now().add(const Duration(days: 1)).toIso8601String().split('T').first,
+            'status': 'Pending',
+          },
+        ];
+        _loading = false;
+      });
+      return;
+    }
+
+    try {
+      final api = ref.read(apiClientProvider);
+      final auth = ref.read(authProvider);
+      if (auth.isParent) {
+        final children = await ref.read(linkedChildrenProvider.future);
+        if (children.isEmpty) {
+          if (!mounted) return;
+          setState(() {
+            _students = [];
+            _requests = [];
+            _loading = false;
+          });
+          return;
+        }
+        _students = children
+            .map((c) => {
+                  'id': (c['studentId'] ?? c['id']).toString(),
+                  'sectionId': (c['sectionId'] ?? _demoSectionId).toString(),
+                  'name': '${c['firstName'] ?? ''} ${c['lastName'] ?? ''}'.trim(),
+                })
+            .toList();
+        _selectedStudentId = _students.first['id']!;
+        _selectedSectionId = _students.first['sectionId']!;
+        final items = await api.getLeaveRequests(studentId: _selectedStudentId);
+        if (!mounted) return;
+        setState(() {
+          _requests = items.cast<Map<String, dynamic>>().toList();
+          _loading = false;
+        });
+        return;
+      }
+
+      try {
+        final rawStudents = await api.searchStudents();
+        _students = rawStudents
+            .map((s) {
+              final m = s as Map<String, dynamic>;
+              return {
+                'id': m['id'].toString(),
+                'sectionId': m['sectionId'].toString(),
+                'name': m['fullName']?.toString() ?? 'Student',
+              };
+            })
+            .toList();
+        if (_students.isNotEmpty) {
+          _selectedStudentId = _students.first['id']!;
+          _selectedSectionId = _students.first['sectionId']!;
+        }
+      } catch (_) {}
+
+      final items = await api.getLeaveRequests();
+      if (!mounted) return;
+      setState(() {
+        _requests = items.cast<Map<String, dynamic>>().toList();
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  bool _canDecide() {
+    final role = ref.read(authProvider).role ?? 'SchoolAdmin';
+    return role == 'SchoolAdmin' || role == 'Teacher';
+  }
+
+  Future<void> _openApplyDialog() async {
+    var category = 'Medical';
+    var startDate = DateTime.now().add(const Duration(days: 1));
+    var endDate = startDate;
+    final reasonCtrl = TextEditingController();
+
+    final submit = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(VidyalayaLocalizations.of(context).applyLeave),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: category,
+                  decoration: const InputDecoration(labelText: 'Leave Category', border: OutlineInputBorder()),
+                  items: const [
+                    DropdownMenuItem(value: 'Medical', child: Text('Medical / Health')),
+                    DropdownMenuItem(value: 'FamilyEvent', child: Text('Family Event')),
+                    DropdownMenuItem(value: 'Other', child: Text('Other')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDialogState(() => category = v);
+                  },
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.date_range, size: 16),
+                        label: Text('From: ${startDate.toIso8601String().split('T').first}'),
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: startDate,
+                            firstDate: DateTime.now(),
+                            lastDate: DateTime.now().add(const Duration(days: 60)),
+                          );
+                          if (picked != null) {
+                            setDialogState(() {
+                              startDate = picked;
+                              if (endDate.isBefore(startDate)) endDate = startDate;
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.date_range, size: 16),
+                        label: Text('To: ${endDate.toIso8601String().split('T').first}'),
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: endDate,
+                            firstDate: startDate,
+                            lastDate: DateTime.now().add(const Duration(days: 60)),
+                          );
+                          if (picked != null) setDialogState(() => endDate = picked);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Reason / Note', border: OutlineInputBorder()),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                if (reasonCtrl.text.trim().isEmpty) return;
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Submit'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (submit != true) return;
+
+    final payload = {
+      'studentId': _selectedStudentId,
+      'sectionId': _selectedSectionId,
+      'startDate': startDate.toIso8601String().split('T').first,
+      'endDate': endDate.toIso8601String().split('T').first,
+      'category': category,
+      'reason': reasonCtrl.text.trim(),
+    };
+
+    try {
+      if (ref.read(authProvider).isDemoMode) {
+        setState(() {
+          _requests.insert(0, {'id': 'lv-${DateTime.now().millisecondsSinceEpoch}', ...payload, 'status': 'Pending'});
+        });
+      } else {
+        await ref.read(apiClientProvider).submitLeaveRequest(payload);
+        await _loadRequests();
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Leave application submitted.'), backgroundColor: AppColors.success),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to submit leave request: $e'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Future<void> _decide(Map<String, dynamic> req, bool approve) async {
+    if (ref.read(authProvider).isDemoMode) {
+      setState(() => req['status'] = approve ? 'Approved' : 'Rejected');
+      return;
+    }
+
+    try {
+      await ref.read(apiClientProvider).decideLeaveRequest(
+        req['id'].toString(),
+        isApproved: approve,
+        decisionNotes: approve ? 'Approved' : 'Declined',
+      );
+      await _loadRequests();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Decision failed: $e'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Color _statusColor(String status) => switch (status) {
+        'Approved' => AppColors.success,
+        'Rejected' => AppColors.error,
+        _ => AppColors.warning,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = VidyalayaLocalizations.of(context);
+    final canDecide = _canDecide();
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(l10n.leaveRequestsTitle, style: AppTypography.titleMedium),
+        actions: [
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadRequests),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openApplyDialog,
+        icon: const Icon(Icons.event_busy),
+        label: Text(l10n.applyLeave),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _requests.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.event_available_outlined, size: 52, color: AppColors.textMuted),
+                      const SizedBox(height: 12),
+                      const Text('No student leave requests found.', style: AppTypography.titleMedium),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: _openApplyDialog,
+                        icon: const Icon(Icons.add),
+                        label: Text(l10n.applyLeave),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _requests.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final req = _requests[index];
+                    final status = req['status']?.toString() ?? 'Pending';
+                    final color = _statusColor(status);
+
+                    return Card(
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: AppColors.border),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Chip(
+                                  label: Text(req['category']?.toString() ?? 'Leave'),
+                                  backgroundColor: AppColors.primary.withOpacity(0.1),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: color.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    status,
+                                    style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12),
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  '${req['startDate']} → ${req['endDate']}',
+                                  style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(req['reason']?.toString() ?? '', style: AppTypography.bodyMedium),
+                            if (canDecide && status == 'Pending') ...[
+                              const Divider(height: 20),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  OutlinedButton(
+                                    onPressed: () => _decide(req, false),
+                                    child: const Text('Reject'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton(
+                                    onPressed: () => _decide(req, true),
+                                    child: const Text('Approve Leave'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+    );
+  }
+}

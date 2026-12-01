@@ -17,7 +17,7 @@ public static class DashboardEndpoints
         // 1. School Admin Dashboard
         var adminGroup = endpoints.MapGroup("/api/v1/dashboard")
             .WithTags("Dashboard - School Admin")
-            .RequireAuthorization();
+            .RequireAuthorization("perm:dashboard.read");
 
         adminGroup.MapGet("/admin", async (
             DateOnly? date,
@@ -63,7 +63,7 @@ public static class DashboardEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/v1/dashboard/teacher-assignments/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("AssignTeacher");
+        }).WithName("CreateTeacherAssignment");
 
         assignmentGroup.MapDelete("/{id:guid}", async (
             Guid id,
@@ -125,7 +125,7 @@ public static class DashboardEndpoints
         // 4. Platform Console (PLT-001, PLT-002, PLT-003)
         var platformGroup = endpoints.MapGroup("/api/v1/platform")
             .WithTags("Platform - Console Overview")
-            .RequireAuthorization();
+            .RequireAuthorization("perm:platform.schools.manage");
 
         platformGroup.MapGet("/overview", async (
             IQueryHandler<GetPlatformOverviewQuery, PlatformOverviewDto> handler,
