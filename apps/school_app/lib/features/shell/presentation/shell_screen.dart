@@ -53,8 +53,8 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     final routes = isParent
         ? const ['/parent', '/homework', '/leave', '/fees', '/inbox', '/settings']
         : isTeacher
-            ? const ['/teacher', '/attendance', '/marks/entry', '/homework', '/leave', '/timetable', '/inbox']
-            : const ['/dashboard', '/students', '/master-data', '/timetable', '/marks/approval', '/fees', '/inbox', '/settings'];
+            ? const ['/teacher', '/staff-attendance', '/attendance', '/marks/entry', '/homework', '/leave', '/timetable', '/inbox']
+            : const ['/dashboard', '/students', '/staff-board', '/payroll', '/master-data', '/timetable', '/marks/approval', '/fees', '/inbox', '/settings'];
 
     final destinations = isParent
         ? [
@@ -97,6 +97,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   label: 'My Classes',
                 ),
                 NavigationDestinationItem(
+                  icon: Icons.location_on_outlined,
+                  selectedIcon: Icons.location_on,
+                  label: 'My Check-In',
+                ),
+                NavigationDestinationItem(
                   icon: Icons.fact_check_outlined,
                   selectedIcon: Icons.fact_check,
                   label: l10n.attendanceTab,
@@ -137,6 +142,16 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   icon: Icons.people_alt_outlined,
                   selectedIcon: Icons.people_alt,
                   label: 'Students',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.badge_outlined,
+                  selectedIcon: Icons.badge,
+                  label: 'Staff Board',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.payments_outlined,
+                  selectedIcon: Icons.payments,
+                  label: 'Payroll',
                 ),
                 NavigationDestinationItem(
                   icon: Icons.hub_outlined,

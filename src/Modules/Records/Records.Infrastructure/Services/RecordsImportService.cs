@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using School.Records.Application.Common;
 using School.Records.Contracts;
+using School.Records.Domain;
 using School.Records.Domain.Entities;
 
 namespace School.Records.Infrastructure.Services;
@@ -73,9 +74,10 @@ public class RecordsImportService : IRecordsImportService
 
             if (!string.IsNullOrWhiteSpace(row.GuardianMobile))
             {
-                var mobile = NormalizeIndianMobile(row.GuardianMobile);
+                var mobile = IndianMobileNormalizer.Normalize(row.GuardianMobile);
+                var candidates = IndianMobileNormalizer.GetMatchCandidates(row.GuardianMobile);
                 var guardian = await _db.Guardians
-                    .FirstOrDefaultAsync(g => g.TenantId == tenantId && g.Mobile == mobile && g.DeletedAt == null, cancellationToken)
+                    .FirstOrDefaultAsync(g => g.TenantId == tenantId && g.DeletedAt == null && candidates.Contains(g.Mobile), cancellationToken)
                     .ConfigureAwait(false);
 
                 if (guardian is null)
@@ -147,7 +149,7 @@ public class RecordsImportService : IRecordsImportService
                     FirstName = row.FirstName.Trim(),
                     LastName = row.LastName.Trim(),
                     Email = row.Email.Trim().ToLowerInvariant(),
-                    Mobile = NormalizeIndianMobile(row.Mobile),
+                    Mobile = IndianMobileNormalizer.Normalize(row.Mobile),
                     Role = validatedRole ?? "Teacher",
                     Designation = row.Designation?.Trim(),
                     CreatedAt = now,
@@ -161,7 +163,7 @@ public class RecordsImportService : IRecordsImportService
                 staff.FirstName = row.FirstName.Trim();
                 staff.LastName = row.LastName.Trim();
                 staff.Email = row.Email.Trim().ToLowerInvariant();
-                staff.Mobile = NormalizeIndianMobile(row.Mobile);
+                staff.Mobile = IndianMobileNormalizer.Normalize(row.Mobile);
                 staff.Role = validatedRole ?? staff.Role;
                 staff.Designation = row.Designation?.Trim();
                 staff.DeletedAt = null;
@@ -187,9 +189,10 @@ public class RecordsImportService : IRecordsImportService
 
         foreach (var row in rows)
         {
-            var mobile = NormalizeIndianMobile(row.Mobile);
+            var mobile = IndianMobileNormalizer.Normalize(row.Mobile);
+            var candidates = IndianMobileNormalizer.GetMatchCandidates(row.Mobile);
             var guardian = await _db.Guardians
-                .FirstOrDefaultAsync(g => g.TenantId == tenantId && g.Mobile == mobile, cancellationToken)
+                .FirstOrDefaultAsync(g => g.TenantId == tenantId && candidates.Contains(g.Mobile), cancellationToken)
                 .ConfigureAwait(false);
 
             if (guardian is null)
@@ -238,20 +241,6 @@ public class RecordsImportService : IRecordsImportService
 
         var trimmed = role.Trim();
         return AllowedStaffRoles.TryGetValue(trimmed, out var canonical) ? canonical : "Teacher";
-    }
-
-    private static string NormalizeIndianMobile(string raw)
-    {
-        var digits = new string(raw.Where(char.IsDigit).ToArray());
-        if (digits.Length == 10)
-        {
-            return "+91" + digits;
-        }
-        if (digits.Length == 12 && digits.StartsWith("91", StringComparison.Ordinal))
-        {
-            return "+" + digits;
-        }
-        return raw.Trim();
     }
 
     private static (string FirstName, string LastName) SplitFullName(string? fullName, string fallbackLastName)

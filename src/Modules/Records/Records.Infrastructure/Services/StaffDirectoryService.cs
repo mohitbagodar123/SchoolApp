@@ -47,4 +47,62 @@ public class StaffDirectoryService : IStaffDirectory
                 .ToListAsync(cancellationToken);
         }
     }
+
+    public async Task<StaffDto?> GetByIdAsync(Guid tenantId, Guid staffId, CancellationToken cancellationToken = default)
+    {
+        using (_systemScope.Begin($"StaffDirectoryService.GetByIdAsync: tenant={tenantId}, staff={staffId}"))
+        {
+            return await _db.Staff
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(s => s.TenantId == tenantId && s.Id == staffId && s.DeletedAt == null)
+                .Select(s => new StaffDto(
+                    s.Id,
+                    s.EmployeeCode,
+                    s.FirstName,
+                    s.LastName,
+                    s.FullName,
+                    s.Email,
+                    s.Mobile,
+                    s.Role,
+                    s.Designation))
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+    }
+
+    public async Task<StaffDto?> GetStaffByUserMatchAsync(Guid tenantId, string? email, string? mobile, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(mobile))
+        {
+            return null;
+        }
+
+        using (_systemScope.Begin($"StaffDirectoryService.GetStaffByUserMatchAsync: tenant={tenantId}"))
+        {
+            var normalizedEmail = email?.Trim().ToLowerInvariant();
+            var normalizedMobile = mobile?.Trim();
+
+            var staff = await _db.Staff
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(s => s.TenantId == tenantId && s.DeletedAt == null)
+                .Where(s =>
+                    (normalizedEmail != null && s.Email.ToLower() == normalizedEmail) ||
+                    (normalizedMobile != null && s.Mobile == normalizedMobile))
+                .OrderBy(s => s.CreatedAt)
+                .Select(s => new StaffDto(
+                    s.Id,
+                    s.EmployeeCode,
+                    s.FirstName,
+                    s.LastName,
+                    s.FullName,
+                    s.Email,
+                    s.Mobile,
+                    s.Role,
+                    s.Designation))
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return staff;
+        }
+    }
 }

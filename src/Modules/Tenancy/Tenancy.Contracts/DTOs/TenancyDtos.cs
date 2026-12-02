@@ -79,3 +79,16 @@ public record ImportJobDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? CompletedAt,
     List<ImportRowErrorDto> Errors);
+
+public record StaffAttendanceSettingsDto(
+    Guid TenantId,
+    double? CampusLatitude,
+    double? CampusLongitude,
+    int GeofenceRadiusMeters,
+    bool RequireStaffCheckOut,
+    TimeSpan StaffCheckInTime,
+    int GracePeriodMinutes,
+    TimeSpan HalfDayCutOffTime,
+    int LatesPerHalfDayDeduction,
+    string PayrollDayBasis,
+    List<DayOfWeek> WeeklyOffDays);

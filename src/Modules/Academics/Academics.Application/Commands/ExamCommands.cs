@@ -9,6 +9,7 @@ using School.Identity.Contracts;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
+using School.Tenancy.Contracts;
 
 namespace School.Academics.Application.Commands;
 
@@ -187,6 +188,173 @@ public class AddExamSubjectCommandHandler : ICommandHandler<AddExamSubjectComman
             examSubject.RoomNumber);
 
         return Result<ExamSubjectDto>.Success(dto);
+    }
+}
+
+public record UpdateExamSubjectCommand(
+    Guid ExamId,
+    Guid ExamSubjectId,
+    Guid SubjectId,
+    Guid ClassRoomId,
+    decimal MaxMarks,
+    decimal PassingMarks,
+    decimal Weightage,
+    int DisplayOrder = 0,
+    DateOnly? ExamDate = null,
+    string? StartTime = null,
+    string? EndTime = null,
+    string? RoomNumber = null) : ICommand<ExamSubjectDto>;
+
+public class UpdateExamSubjectCommandValidator : AbstractValidator<UpdateExamSubjectCommand>
+{
+    public UpdateExamSubjectCommandValidator()
+    {
+        RuleFor(x => x.ExamId).NotEmpty();
+        RuleFor(x => x.ExamSubjectId).NotEmpty();
+        RuleFor(x => x.SubjectId).NotEmpty();
+        RuleFor(x => x.ClassRoomId).NotEmpty();
+        RuleFor(x => x.MaxMarks).GreaterThan(0).WithMessage("Max marks must be greater than zero.");
+        RuleFor(x => x.PassingMarks).GreaterThanOrEqualTo(0)
+            .LessThanOrEqualTo(x => x.MaxMarks)
+            .WithMessage("Passing marks must be between 0 and max marks.");
+        RuleFor(x => x.Weightage).GreaterThan(0).LessThanOrEqualTo(100)
+            .WithMessage("Weightage must be between 1 and 100.");
+        RuleFor(x => x.StartTime).MaximumLength(20);
+        RuleFor(x => x.EndTime).MaximumLength(20);
+        RuleFor(x => x.RoomNumber).MaximumLength(50);
+    }
+}
+
+public class UpdateExamSubjectCommandHandler : ICommandHandler<UpdateExamSubjectCommand, ExamSubjectDto>
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly ISubjectDirectory _subjectDirectory;
+
+    public UpdateExamSubjectCommandHandler(
+        IAcademicsDbContext db,
+        ITenantContext tenantContext,
+        ISubjectDirectory subjectDirectory)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _subjectDirectory = subjectDirectory;
+    }
+
+    public async Task<Result<ExamSubjectDto>> HandleAsync(UpdateExamSubjectCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<ExamSubjectDto>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var examSubject = await _db.ExamSubjects
+            .FirstOrDefaultAsync(
+                s => s.Id == command.ExamSubjectId && s.ExamId == command.ExamId && s.TenantId == tenantId.Value,
+                cancellationToken);
+
+        if (examSubject == null)
+        {
+            return Result<ExamSubjectDto>.Failure(Error.NotFound("EXAM_SUBJECT_NOT_FOUND", "Exam subject schedule not found."));
+        }
+
+        examSubject.UpdateDetails(
+            command.SubjectId,
+            command.ClassRoomId,
+            command.MaxMarks,
+            command.PassingMarks,
+            command.Weightage,
+            command.DisplayOrder,
+            command.ExamDate,
+            command.StartTime,
+            command.EndTime,
+            command.RoomNumber);
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var subjects = await _subjectDirectory.GetSubjectsAsync(tenantId.Value, cancellationToken);
+        var subject = subjects.FirstOrDefault(s => s.Id == examSubject.SubjectId);
+
+        var dto = new ExamSubjectDto(
+            examSubject.Id,
+            examSubject.ExamId,
+            examSubject.SubjectId,
+            subject?.Name ?? "Subject",
+            subject?.Code ?? "SUB",
+            examSubject.ClassRoomId,
+            examSubject.MaxMarks,
+            examSubject.PassingMarks,
+            examSubject.Weightage,
+            examSubject.DisplayOrder,
+            examSubject.ExamDate,
+            examSubject.StartTime,
+            examSubject.EndTime,
+            examSubject.RoomNumber);
+
+        return Result<ExamSubjectDto>.Success(dto);
+    }
+}
+
+public record DeleteExamSubjectCommand(
+    Guid ExamId,
+    Guid ExamSubjectId) : ICommand<bool>;
+
+public class DeleteExamSubjectCommandValidator : AbstractValidator<DeleteExamSubjectCommand>
+{
+    public DeleteExamSubjectCommandValidator()
+    {
+        RuleFor(x => x.ExamId).NotEmpty();
+        RuleFor(x => x.ExamSubjectId).NotEmpty();
+    }
+}
+
+public class DeleteExamSubjectCommandHandler : ICommandHandler<DeleteExamSubjectCommand, bool>
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public DeleteExamSubjectCommandHandler(IAcademicsDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<bool>> HandleAsync(DeleteExamSubjectCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<bool>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var examSubject = await _db.ExamSubjects
+            .FirstOrDefaultAsync(
+                s => s.Id == command.ExamSubjectId && s.ExamId == command.ExamId && s.TenantId == tenantId.Value,
+                cancellationToken);
+
+        if (examSubject == null)
+        {
+            return Result<bool>.Failure(Error.NotFound("EXAM_SUBJECT_NOT_FOUND", "Exam subject schedule not found."));
+        }
+
+        var hasMarkSheet = await _db.MarkSheets
+            .AnyAsync(m => m.ExamSubjectId == examSubject.Id && m.TenantId == tenantId.Value, cancellationToken);
+        if (hasMarkSheet)
+        {
+            return Result<bool>.Failure(Error.Conflict(
+                "EXAM_SUBJECT_IN_USE",
+                "Cannot remove this scheduled subject because marks entry has already started for it."));
+        }
+
+        _db.ExamSubjects.Remove(examSubject);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return Result<bool>.Success(true);
     }
 }
 

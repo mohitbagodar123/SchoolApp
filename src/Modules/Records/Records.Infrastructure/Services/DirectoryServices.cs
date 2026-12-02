@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using School.Records.Application.Common;
 using School.Records.Contracts;
 using School.Records.Contracts.DTOs;
+using School.Records.Domain;
 using School.SharedKernel.MultiTenancy;
 
 namespace School.Records.Infrastructure.Services;
@@ -106,14 +107,20 @@ public class GuardianLinksService : IGuardianLinks
     {
         using var scope = _systemScope.Begin("Cross-module Guardian linked children lookup");
 
-        var cleanMobile = mobile.Trim().Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+        var candidates = IndianMobileNormalizer.GetMatchCandidates(mobile);
+        if (candidates.Count == 0)
+        {
+            return [];
+        }
 
-        var guardian = await _db.Guardians
+        var guardianIds = await _db.Guardians
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(g => g.TenantId == tenantId && g.Mobile == cleanMobile && g.DeletedAt == null, cancellationToken);
+            .Where(g => g.TenantId == tenantId && g.DeletedAt == null && candidates.Contains(g.Mobile))
+            .Select(g => g.Id)
+            .ToListAsync(cancellationToken);
 
-        if (guardian is null)
+        if (guardianIds.Count == 0)
         {
             return [];
         }
@@ -122,20 +129,27 @@ public class GuardianLinksService : IGuardianLinks
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(l => l.Student)
-            .Where(l => l.TenantId == tenantId && l.GuardianId == guardian.Id && l.Student != null && l.Student.DeletedAt == null)
+            .Where(l => l.TenantId == tenantId && guardianIds.Contains(l.GuardianId) && l.Student != null && l.Student.DeletedAt == null)
+            .OrderBy(l => l.Student!.FirstName)
+            .ThenBy(l => l.Student!.LastName)
             .ToListAsync(cancellationToken);
 
-        var studentIds = links.Select(l => l.StudentId).ToList();
+        var distinctLinks = links
+            .GroupBy(l => l.StudentId)
+            .Select(g => g.OrderByDescending(x => x.IsPrimaryContact).First())
+            .ToList();
+
+        var studentIds = distinctLinks.Select(l => l.StudentId).ToList();
 
         var consentedStudentIds = await _db.ConsentRecords
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(c => c.TenantId == tenantId && studentIds.Contains(c.StudentId) && c.GuardianId == guardian.Id && c.Purpose == "ServiceDelivery" && c.IsGranted)
+            .Where(c => c.TenantId == tenantId && studentIds.Contains(c.StudentId) && guardianIds.Contains(c.GuardianId) && c.Purpose == "ServiceDelivery" && c.IsGranted)
             .Select(c => c.StudentId)
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        return links.Select(l => new LinkedStudentDto(
+        return distinctLinks.Select(l => new LinkedStudentDto(
             l.StudentId,
             l.Student!.AdmissionNumber,
             l.Student.FullName,

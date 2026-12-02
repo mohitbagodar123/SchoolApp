@@ -163,4 +163,43 @@ public class SchoolSettingsService : ISchoolSettingsService
             settings.SmsFallbackEnabled,
             settings.SupportedLanguages);
     }
+
+    public async Task<StaffAttendanceSettingsDto> GetStaffAttendanceSettingsAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Get staff attendance settings by tenant ID");
+
+        var settings = await _db.SchoolSettings
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.TenantId == tenantId, cancellationToken);
+
+        if (settings is null)
+        {
+            return new StaffAttendanceSettingsDto(
+                tenantId,
+                null,
+                null,
+                150,
+                false,
+                new TimeSpan(8, 30, 0),
+                15,
+                new TimeSpan(11, 0, 0),
+                3,
+                "CalendarDays",
+                [DayOfWeek.Sunday]);
+        }
+
+        return new StaffAttendanceSettingsDto(
+            settings.TenantId,
+            settings.CampusLatitude,
+            settings.CampusLongitude,
+            settings.GeofenceRadiusMeters,
+            settings.RequireStaffCheckOut,
+            settings.StaffCheckInTime,
+            settings.GracePeriodMinutes,
+            settings.HalfDayCutOffTime,
+            settings.LatesPerHalfDayDeduction,
+            settings.PayrollDayBasis,
+            settings.WeeklyOffDays);
+    }
 }

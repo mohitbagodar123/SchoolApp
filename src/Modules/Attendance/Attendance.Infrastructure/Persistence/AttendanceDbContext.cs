@@ -25,6 +25,11 @@ public class AttendanceDbContext : DbContext, IAttendanceDbContext
     public DbSet<AttendanceEditRequest> EditRequests => Set<AttendanceEditRequest>();
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
     public DbSet<ProcessedSyncOp> ProcessedSyncOps => Set<ProcessedSyncOp>();
+    public DbSet<StaffAttendanceRecord> StaffAttendanceRecords => Set<StaffAttendanceRecord>();
+    public DbSet<StaffAttendanceOverrideRequest> StaffAttendanceOverrideRequests => Set<StaffAttendanceOverrideRequest>();
+    public DbSet<StaffLeaveRequest> StaffLeaveRequests => Set<StaffLeaveRequest>();
+    public DbSet<StaffLeaveBalance> StaffLeaveBalances => Set<StaffLeaveBalance>();
+    public DbSet<SchoolHoliday> SchoolHolidays => Set<SchoolHoliday>();
 
     public async Task<long> NextSyncSeqAsync(CancellationToken cancellationToken = default)
     {
@@ -131,6 +136,64 @@ public class AttendanceDbContext : DbContext, IAttendanceDbContext
             b.Property(p => p.EntityType).HasMaxLength(50).IsRequired();
             b.Property(p => p.Action).HasMaxLength(50).IsRequired();
             b.Property(p => p.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<StaffAttendanceRecord>(b =>
+        {
+            b.ToTable("staff_attendance_records");
+            b.HasKey(s => s.Id);
+            b.HasIndex(s => new { s.TenantId, s.StaffId, s.Date }).IsUnique();
+            b.HasIndex(s => new { s.TenantId, s.Date, s.Status });
+            b.Property(s => s.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
+            b.Property(s => s.VerificationStatus).HasConversion<string>().HasMaxLength(30).IsRequired();
+            b.Property(s => s.OverrideReason).HasMaxLength(500);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<StaffAttendanceOverrideRequest>(b =>
+        {
+            b.ToTable("staff_attendance_override_requests");
+            b.HasKey(o => o.Id);
+            b.HasIndex(o => new { o.TenantId, o.StaffId, o.Date });
+            b.HasIndex(o => new { o.TenantId, o.Status });
+            b.Property(o => o.RequestType).HasConversion<string>().HasMaxLength(30).IsRequired();
+            b.Property(o => o.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(o => o.Reason).HasMaxLength(500).IsRequired();
+            b.Property(o => o.DecisionNotes).HasMaxLength(500);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<StaffLeaveRequest>(b =>
+        {
+            b.ToTable("staff_leave_requests");
+            b.HasKey(l => l.Id);
+            b.HasIndex(l => new { l.TenantId, l.StaffId, l.StartDate, l.EndDate });
+            b.HasIndex(l => new { l.TenantId, l.Status });
+            b.Property(l => l.LeaveType).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(l => l.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(l => l.Reason).HasMaxLength(500).IsRequired();
+            b.Property(l => l.DecisionNotes).HasMaxLength(500);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<StaffLeaveBalance>(b =>
+        {
+            b.ToTable("staff_leave_balances");
+            b.HasKey(b2 => b2.Id);
+            b.HasIndex(b2 => new { b2.TenantId, b2.StaffId, b2.Year, b2.LeaveType }).IsUnique();
+            b.Property(b2 => b2.LeaveType).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(b2 => b2.AllocatedDays).HasPrecision(6, 2);
+            b.Property(b2 => b2.UsedDays).HasPrecision(6, 2);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<SchoolHoliday>(b =>
+        {
+            b.ToTable("school_holidays");
+            b.HasKey(h => h.Id);
+            b.HasIndex(h => new { h.TenantId, h.Date }).IsUnique();
+            b.Property(h => h.Name).HasMaxLength(150).IsRequired();
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
     }

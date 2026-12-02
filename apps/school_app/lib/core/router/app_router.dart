@@ -20,7 +20,10 @@ import '../../features/messaging/presentation/inbox_screen.dart';
 import '../../features/parent_portal/presentation/child_dashboard_screen.dart';
 import '../../features/parent_portal/presentation/report_card_view_screen.dart';
 import '../../features/admit_cards/presentation/admit_cards_hub_screen.dart';
+import '../../features/payroll/presentation/payroll_screen.dart';
 import '../../features/shell/presentation/shell_screen.dart';
+import '../../features/staff_attendance/presentation/principal_staff_board_screen.dart';
+import '../../features/staff_attendance/presentation/staff_check_in_screen.dart';
 import '../../features/students/presentation/students_directory_screen.dart';
 import '../../features/timetable/presentation/timetable_screen.dart';
 import '../state/app_providers.dart';
@@ -65,7 +68,7 @@ class AppRouter {
           }
         }
         if (isAuthenticated && isTeacher) {
-          const adminOnly = {'/dashboard', '/master-data', '/admin/import', '/admin/onboard', '/marks/approval', '/fees'};
+          const adminOnly = {'/dashboard', '/master-data', '/admin/import', '/admin/onboard', '/marks/approval', '/fees', '/staff-board', '/payroll'};
           if (adminOnly.contains(loc)) {
             return '/teacher';
           }
@@ -124,7 +127,12 @@ class AppRouter {
             ),
             GoRoute(
               path: '/parent/report-card',
-              builder: (context, state) => const ReportCardViewScreen(),
+              builder: (context, state) => ReportCardViewScreen(
+                studentName: state.uri.queryParameters['name'] ?? 'Aarav Sharma',
+                rollNumber: state.uri.queryParameters['roll'] ?? '01',
+                admissionNumber: state.uri.queryParameters['adm'] ?? '2026/001',
+                className: state.uri.queryParameters['className'] ?? 'Class 10 - Section A',
+              ),
             ),
             GoRoute(
               path: '/inbox',
@@ -173,6 +181,18 @@ class AppRouter {
             GoRoute(
               path: '/admit-cards',
               builder: (context, state) => const AdmitCardsHubScreen(),
+            ),
+            GoRoute(
+              path: '/staff-attendance',
+              builder: (context, state) => const StaffCheckInScreen(),
+            ),
+            GoRoute(
+              path: '/staff-board',
+              builder: (context, state) => const PrincipalStaffBoardScreen(),
+            ),
+            GoRoute(
+              path: '/payroll',
+              builder: (context, state) => const PayrollScreen(),
             ),
           ],
         ),

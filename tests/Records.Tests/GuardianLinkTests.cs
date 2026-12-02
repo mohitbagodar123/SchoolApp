@@ -96,4 +96,39 @@ public class GuardianLinkTests
         result.Value.Should().HaveCount(2);
         result.Value.Select(c => c.FullName).Should().Contain("Kabir Mehta").And.Contain("Ananya Mehta");
     }
+
+    [Fact]
+    public async Task GetLinkedChildren_WithMixedMobileFormats_ShouldReturnAllLinkedChildren()
+    {
+        // Arrange
+        var (db, tenantId) = CreateDbContext();
+        var tenantContext = new TenantContext();
+        tenantContext.SetTenantId(tenantId);
+
+        var studentHandler = new CreateStudentCommandHandler(db, tenantContext, NullLogger<CreateStudentCommandHandler>.Instance);
+        var guardianHandler = new LinkGuardianCommandHandler(db, tenantContext, NullLogger<LinkGuardianCommandHandler>.Instance);
+        var queryHandler = new GetLinkedChildrenForParentQueryHandler(db);
+
+        var child1 = await studentHandler.HandleAsync(new CreateStudentCommand(
+            "ADM-201", "Aarav", "Sharma", new DateOnly(2014, 5, 1), "Male",
+            Guid.CreateVersion7(), Guid.CreateVersion7(), null, "1", null, null, null));
+
+        var child2 = await studentHandler.HandleAsync(new CreateStudentCommand(
+            "ADM-202", "Ananya", "Sharma", new DateOnly(2016, 8, 1), "Female",
+            Guid.CreateVersion7(), Guid.CreateVersion7(), null, "2", null, null, null));
+
+        await guardianHandler.HandleAsync(new LinkGuardianCommand(
+            child1.Value.Id, "+918789484610", "Parent", "Sharma", "Father", null, null));
+        await guardianHandler.HandleAsync(new LinkGuardianCommand(
+            child2.Value.Id, "8789484610", "Parent", "Sharma", "Father", null, null));
+
+        // Act
+        var result = await queryHandler.HandleAsync(new GetLinkedChildrenForParentQuery("8789484610"));
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().HaveCount(2);
+        result.Value.Select(c => c.FullName).Should().Contain("Aarav Sharma").And.Contain("Ananya Sharma");
+        (await db.Guardians.CountAsync()).Should().Be(1);
+    }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
+import '../../parent_portal/presentation/widgets/parent_child_selector.dart';
 import 'widgets/counter_payment_dialog.dart';
 import 'widgets/fee_class_leaderboard.dart';
 import 'widgets/fee_executive_summary.dart';
@@ -28,6 +29,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
   final _searchController = TextEditingController();
 
   List<Map<String, dynamic>> _invoices = [];
+  List<Map<String, dynamic>> _parentChildren = [];
   Map<String, dynamic>? _summary;
   List<Map<String, dynamic>> _classSummaries = [];
   bool _loading = true;
@@ -99,6 +101,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
       String? parentStudentId;
       if (isParent) {
         final children = await ref.read(linkedChildrenProvider.future);
+        _parentChildren = children;
         if (children.isEmpty) {
           if (!mounted) return;
           setState(() {
@@ -109,7 +112,11 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
           });
           return;
         }
-        parentStudentId = (children.first['studentId'] ?? children.first['id'])?.toString();
+        final active = resolveSelectedChild(children, ref.read(selectedChildIdProvider))!;
+        parentStudentId = childIdOf(active);
+        if (ref.read(selectedChildIdProvider) != parentStudentId) {
+          ref.read(selectedChildIdProvider.notifier).state = parentStudentId;
+        }
       }
 
       final results = await Future.wait([
@@ -463,6 +470,15 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
               onRefresh: _loadData,
               child: ListView(
                 children: [
+                  if (isParent && _parentChildren.length > 1)
+                    ParentChildSelector(
+                      children: _parentChildren,
+                      selectedChildId: ref.watch(selectedChildIdProvider),
+                      onSelect: (child) {
+                        ref.read(selectedChildIdProvider.notifier).state = childIdOf(child);
+                        _loadData();
+                      },
+                    ),
                   // 1. Executive Summary Bar (Staff only)
                   if (!isParent) FeeExecutiveSummary(summary: _summary),
 

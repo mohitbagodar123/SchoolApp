@@ -53,6 +53,13 @@ public static class Permissions
     public const string FeesRead = "fees.read";
     public const string FeesPay = "fees.pay";
 
+    // Staff Attendance & Payroll
+    public const string StaffAttendanceSelf = "staff_attendance.self";
+    public const string StaffAttendanceManage = "staff_attendance.manage";
+    public const string PayrollView = "payroll.view";
+    public const string PayrollManage = "payroll.manage";
+    public const string PayrollFinalize = "payroll.finalize";
+
     // Platform SuperAdmin
     public const string PlatformSchoolsManage = "platform.schools.manage";
     public const string PlatformSmsManage = "platform.sms.manage";
@@ -65,13 +72,25 @@ public static class Permissions
             AttendanceMark, AttendanceEditAfterCutoff, AttendanceRead, AttendanceReport, LeaveRequest, LeaveDecide,
             ExamsManage, MarksApprove, MarksPublish, MarksReopen, ReportCardsRead, HomeworkPublish, HomeworkRead,
             MessagesSendSection, MessagesSendSchool, MessagesStats, InboxRead,
-            AuditRead, DashboardRead, FeesManage, FeesRead, FeesPay
+            AuditRead, DashboardRead, FeesManage, FeesRead, FeesPay,
+            StaffAttendanceSelf, StaffAttendanceManage, PayrollView, PayrollManage, PayrollFinalize
         ],
         ["Teacher"] =
         [
             StudentsRead, StaffRead, AttendanceMark, AttendanceRead, AttendanceReport, LeaveRequest, LeaveDecide,
             MarksEnter, MarksSubmit, ReportCardsRead, HomeworkPublish, HomeworkRead,
-            MessagesSendSection, MessagesStats, InboxRead, DashboardRead
+            MessagesSendSection, MessagesStats, InboxRead, DashboardRead,
+            StaffAttendanceSelf
+        ],
+        ["Principal"] =
+        [
+            SchoolManage, StaffRead, StaffManage, AttendanceRead, AttendanceReport,
+            StaffAttendanceSelf, StaffAttendanceManage, PayrollView, PayrollManage, PayrollFinalize,
+            AuditRead, DashboardRead
+        ],
+        ["Accountant"] =
+        [
+            StaffRead, FeesManage, FeesRead, StaffAttendanceSelf, PayrollView, PayrollManage, DashboardRead
         ],
         ["Parent"] =
         [

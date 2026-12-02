@@ -63,4 +63,39 @@ public class ExamSubject : TenantEntity
             UpdatedAt = DateTimeOffset.UtcNow
         };
     }
+
+    public void UpdateDetails(
+        Guid subjectId,
+        Guid classRoomId,
+        decimal maxMarks,
+        decimal passingMarks,
+        decimal weightage = 100m,
+        int displayOrder = 0,
+        DateOnly? examDate = null,
+        string? startTime = null,
+        string? endTime = null,
+        string? roomNumber = null)
+    {
+        if (maxMarks <= 0)
+        {
+            throw new ArgumentException("Max marks must be greater than zero.", nameof(maxMarks));
+        }
+
+        if (passingMarks < 0 || passingMarks > maxMarks)
+        {
+            throw new ArgumentException("Passing marks must be between 0 and max marks.", nameof(passingMarks));
+        }
+
+        SubjectId = subjectId;
+        ClassRoomId = classRoomId;
+        MaxMarks = maxMarks;
+        PassingMarks = passingMarks;
+        Weightage = weightage;
+        DisplayOrder = displayOrder;
+        ExamDate = examDate;
+        StartTime = string.IsNullOrWhiteSpace(startTime) ? null : startTime.Trim();
+        EndTime = string.IsNullOrWhiteSpace(endTime) ? null : endTime.Trim();
+        RoomNumber = string.IsNullOrWhiteSpace(roomNumber) ? null : roomNumber.Trim();
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
 }

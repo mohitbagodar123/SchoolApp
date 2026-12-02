@@ -9,6 +9,7 @@ using School.Attendance.Application.Services;
 using School.Attendance.Contracts;
 using School.Attendance.Contracts.DTOs;
 using School.Attendance.Infrastructure.Persistence;
+using School.Attendance.Infrastructure.Services;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 
@@ -39,6 +40,7 @@ public static class DependencyInjection
 
         // Services
         services.AddScoped<IAttendanceService, AttendanceService>();
+        services.AddScoped<IStaffAttendanceSummaryService, StaffAttendanceSummaryService>();
 
         // Validators
         services.AddScoped<IValidator<SubmitAttendanceSessionCommand>, SubmitAttendanceSessionCommandValidator>();
@@ -47,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<SubmitLeaveRequestCommand>, SubmitLeaveRequestCommandValidator>();
         services.AddScoped<IValidator<DecideLeaveRequestCommand>, DecideLeaveRequestCommandValidator>();
         services.AddScoped<IValidator<SyncPushCommand>, SyncPushCommandValidator>();
+        services.AddScoped<IValidator<StaffCheckInCommand>, StaffCheckInCommandValidator>();
 
         // Command Handlers
         services.AddScoped<ICommandHandler<SubmitAttendanceSessionCommand, AttendanceSessionDto>, SubmitAttendanceSessionCommandHandler>();
@@ -56,6 +59,14 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<SubmitLeaveRequestCommand, LeaveRequestDto>, SubmitLeaveRequestCommandHandler>();
         services.AddScoped<ICommandHandler<DecideLeaveRequestCommand, LeaveRequestDto>, DecideLeaveRequestCommandHandler>();
         services.AddScoped<ICommandHandler<SyncPushCommand, SyncPushResponseDto>, SyncPushCommandHandler>();
+        services.AddScoped<ICommandHandler<StaffCheckInCommand, StaffCheckInResponseDto>, StaffCheckInCommandHandler>();
+        services.AddScoped<ICommandHandler<StaffCheckOutCommand, StaffAttendanceRecordDto>, StaffCheckOutCommandHandler>();
+        services.AddScoped<ICommandHandler<SubmitStaffOverrideRequestCommand, StaffOverrideRequestDto>, SubmitStaffOverrideRequestCommandHandler>();
+        services.AddScoped<ICommandHandler<DecideStaffOverrideRequestCommand, StaffOverrideRequestDto>, DecideStaffOverrideRequestCommandHandler>();
+        services.AddScoped<ICommandHandler<ManualMarkStaffAttendanceCommand, StaffAttendanceRecordDto>, ManualMarkStaffAttendanceCommandHandler>();
+        services.AddScoped<ICommandHandler<SubmitStaffLeaveCommand, StaffLeaveRequestDto>, SubmitStaffLeaveCommandHandler>();
+        services.AddScoped<ICommandHandler<DecideStaffLeaveCommand, StaffLeaveRequestDto>, DecideStaffLeaveCommandHandler>();
+        services.AddScoped<ICommandHandler<UpsertSchoolHolidayCommand, SchoolHolidayDto>, UpsertSchoolHolidayCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<GetOrCreateAttendanceSessionQuery, AttendanceSessionDto>, GetOrCreateAttendanceSessionQueryHandler>();
@@ -66,6 +77,12 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetAttendanceEditRequestsQuery, List<AttendanceEditRequestDto>>, GetAttendanceEditRequestsQueryHandler>();
         services.AddScoped<IQueryHandler<GetLeaveRequestsQuery, List<LeaveRequestDto>>, GetLeaveRequestsQueryHandler>();
         services.AddScoped<IQueryHandler<SyncPullQuery, SyncPullResponseDto<AttendanceEntryDto>>, SyncPullQueryHandler>();
+        services.AddScoped<IQueryHandler<GetMyStaffAttendanceTodayQuery, StaffAttendanceRecordDto?>, GetMyStaffAttendanceTodayQueryHandler>();
+        services.AddScoped<IQueryHandler<GetMyStaffAttendanceHistoryQuery, List<StaffAttendanceRecordDto>>, GetMyStaffAttendanceHistoryQueryHandler>();
+        services.AddScoped<IQueryHandler<GetDailyStaffPresenceBoardQuery, StaffPresenceBoardDto>, GetDailyStaffPresenceBoardQueryHandler>();
+        services.AddScoped<IQueryHandler<GetStaffOverrideRequestsQuery, List<StaffOverrideRequestDto>>, GetStaffOverrideRequestsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetStaffLeaveRequestsQuery, List<StaffLeaveRequestDto>>, GetStaffLeaveRequestsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetSchoolHolidaysQuery, List<SchoolHolidayDto>>, GetSchoolHolidaysQueryHandler>();
 
         return services;
     }

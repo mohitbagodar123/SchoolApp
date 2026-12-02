@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using School.Identity.Contracts;
 using School.Records.Application.Common;
 using School.Records.Contracts.DTOs;
+using School.Records.Domain;
 using School.Records.Domain.Entities;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
@@ -67,18 +68,21 @@ public class LinkGuardianCommandHandler : ICommandHandler<LinkGuardianCommand, G
             return Result<GuardianLinkDto>.Failure(Error.NotFound("STUDENT_NOT_FOUND", "Student not found."));
         }
 
-        // Normalized mobile for matching (STU-003)
-        var cleanMobile = command.Mobile.Trim().Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+        // Normalized mobile for matching across 10-digit and +91 formats (STU-003)
+        var normalizedMobile = IndianMobileNormalizer.Normalize(command.Mobile);
+        var candidates = IndianMobileNormalizer.GetMatchCandidates(command.Mobile);
 
         var guardian = await _db.Guardians
-            .FirstOrDefaultAsync(g => g.Mobile == cleanMobile, cancellationToken);
+            .Where(g => g.DeletedAt == null && candidates.Contains(g.Mobile))
+            .OrderByDescending(g => g.Mobile == normalizedMobile)
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (guardian is null)
         {
             guardian = new Guardian
             {
                 TenantId = currentTenantId,
-                Mobile = cleanMobile,
+                Mobile = normalizedMobile,
                 FirstName = command.FirstName.Trim(),
                 LastName = command.LastName.Trim(),
                 Email = command.Email?.Trim().ToLowerInvariant(),
@@ -271,7 +275,7 @@ public class WithdrawConsentCommandHandler : ICommandHandler<WithdrawConsentComm
                 : null;
 
             if (guardian is null || string.IsNullOrWhiteSpace(callerMobile) ||
-                !string.Equals(callerMobile.Trim(), guardian.Mobile.Trim(), StringComparison.Ordinal))
+                !string.Equals(IndianMobileNormalizer.Normalize(callerMobile), IndianMobileNormalizer.Normalize(guardian.Mobile), StringComparison.Ordinal))
             {
                 return Result<bool>.Failure(Error.Forbidden("ACCESS_DENIED", "You can only withdraw consent recorded under your own guardian account."));
             }

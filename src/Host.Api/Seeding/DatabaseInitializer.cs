@@ -11,6 +11,7 @@ using School.Dashboard.Infrastructure.Persistence;
 using School.Fees.Infrastructure.Persistence;
 using School.Identity.Infrastructure.Persistence;
 using School.Messaging.Infrastructure.Persistence;
+using School.Payroll.Infrastructure.Persistence;
 using School.Records.Infrastructure.Persistence;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Outbox;
@@ -111,6 +112,31 @@ public static class DatabaseInitializer
         {
             var opts = new DbContextOptionsBuilder<FeesDbContext>().UseNpgsql(ownerConn).Options;
             return new FeesDbContext(opts, tenantContext);
+        }, ownerConn, createdSchemas);
+
+        await using (var payrollSchemaCmd = conn.CreateCommand())
+        {
+            payrollSchemaCmd.CommandText = """
+                DO $$
+                BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'payroll') THEN
+                    CREATE SCHEMA payroll AUTHORIZATION school_owner;
+                    GRANT USAGE ON SCHEMA payroll TO school_app, school_admin_bypass;
+                    GRANT CREATE ON SCHEMA payroll TO school_owner;
+                    ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA payroll
+                      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO school_app, school_admin_bypass;
+                    ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA payroll
+                      GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO school_app, school_admin_bypass;
+                  END IF;
+                END $$;
+                """;
+            await payrollSchemaCmd.ExecuteNonQueryAsync();
+        }
+
+        await EnsureSchemaTablesAsync("payroll", () =>
+        {
+            var opts = new DbContextOptionsBuilder<PayrollDbContext>().UseNpgsql(ownerConn).Options;
+            return new PayrollDbContext(opts, tenantContext);
         }, ownerConn, createdSchemas);
 
         await using (var upgradeCmd = conn.CreateCommand())
@@ -286,6 +312,122 @@ public static class DatabaseInitializer
                 ALTER TABLE records.teaching_assignments ALTER COLUMN "CreatedBy" DROP NOT NULL;
                 CREATE INDEX IF NOT EXISTS "IX_teaching_assignments_TenantId_StaffId_SectionId_SubjectId"
                     ON records.teaching_assignments ("TenantId", "StaffId", "SectionId", "SubjectId");
+
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "CampusLatitude" double precision;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "CampusLongitude" double precision;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "GeofenceRadiusMeters" integer NOT NULL DEFAULT 150;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "RequireStaffCheckOut" boolean NOT NULL DEFAULT false;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "StaffCheckInTime" interval NOT NULL DEFAULT '08:30:00';
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "GracePeriodMinutes" integer NOT NULL DEFAULT 15;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "HalfDayCutOffTime" interval NOT NULL DEFAULT '11:00:00';
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "LatesPerHalfDayDeduction" integer NOT NULL DEFAULT 3;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "PayrollDayBasis" character varying(20) NOT NULL DEFAULT 'CalendarDays';
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "WeeklyOffDays" integer[] NOT NULL DEFAULT ARRAY[0];
+
+                CREATE TABLE IF NOT EXISTS attendance.staff_attendance_records (
+                    "Id" uuid NOT NULL,
+                    "StaffId" uuid NOT NULL,
+                    "Date" date NOT NULL,
+                    "Status" character varying(30) NOT NULL,
+                    "VerificationStatus" character varying(30) NOT NULL,
+                    "CheckInAt" timestamp with time zone,
+                    "CheckInLat" double precision,
+                    "CheckInLng" double precision,
+                    "CheckInAccuracyMeters" double precision,
+                    "CheckInDistanceMeters" double precision,
+                    "IsCheckInOffline" boolean NOT NULL DEFAULT false,
+                    "IsMockLocationDetected" boolean NOT NULL DEFAULT false,
+                    "CheckOutAt" timestamp with time zone,
+                    "CheckOutLat" double precision,
+                    "CheckOutLng" double precision,
+                    "CheckOutDistanceMeters" double precision,
+                    "OverrideReason" character varying(500),
+                    "ApprovedByUserId" uuid,
+                    "ApprovedAt" timestamp with time zone,
+                    "OpId" uuid,
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_staff_attendance_records" PRIMARY KEY ("Id")
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_staff_attendance_records_TenantId_StaffId_Date"
+                    ON attendance.staff_attendance_records ("TenantId", "StaffId", "Date");
+
+                CREATE TABLE IF NOT EXISTS attendance.staff_attendance_override_requests (
+                    "Id" uuid NOT NULL,
+                    "StaffId" uuid NOT NULL,
+                    "Date" date NOT NULL,
+                    "RequestType" character varying(30) NOT NULL,
+                    "Reason" character varying(500) NOT NULL,
+                    "CapturedLat" double precision,
+                    "CapturedLng" double precision,
+                    "DistanceMeters" double precision,
+                    "Status" character varying(20) NOT NULL,
+                    "DecidedByUserId" uuid,
+                    "DecidedAt" timestamp with time zone,
+                    "DecisionNotes" character varying(500),
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_staff_attendance_override_requests" PRIMARY KEY ("Id")
+                );
+
+                CREATE TABLE IF NOT EXISTS attendance.staff_leave_requests (
+                    "Id" uuid NOT NULL,
+                    "StaffId" uuid NOT NULL,
+                    "StartDate" date NOT NULL,
+                    "EndDate" date NOT NULL,
+                    "LeaveType" character varying(20) NOT NULL,
+                    "IsHalfDay" boolean NOT NULL,
+                    "Reason" character varying(500) NOT NULL,
+                    "Status" character varying(20) NOT NULL,
+                    "RequestedByUserId" uuid NOT NULL,
+                    "DecidedByUserId" uuid,
+                    "DecidedAt" timestamp with time zone,
+                    "DecisionNotes" character varying(500),
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_staff_leave_requests" PRIMARY KEY ("Id")
+                );
+
+                CREATE TABLE IF NOT EXISTS attendance.staff_leave_balances (
+                    "Id" uuid NOT NULL,
+                    "StaffId" uuid NOT NULL,
+                    "Year" integer NOT NULL,
+                    "LeaveType" character varying(20) NOT NULL,
+                    "AllocatedDays" numeric(6,2) NOT NULL,
+                    "UsedDays" numeric(6,2) NOT NULL,
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_staff_leave_balances" PRIMARY KEY ("Id")
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_staff_leave_balances_TenantId_StaffId_Year_LeaveType"
+                    ON attendance.staff_leave_balances ("TenantId", "StaffId", "Year", "LeaveType");
+
+                CREATE TABLE IF NOT EXISTS attendance.school_holidays (
+                    "Id" uuid NOT NULL,
+                    "Date" date NOT NULL,
+                    "Name" character varying(150) NOT NULL,
+                    "IsPaidHoliday" boolean NOT NULL,
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_school_holidays" PRIMARY KEY ("Id")
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_school_holidays_TenantId_Date"
+                    ON attendance.school_holidays ("TenantId", "Date");
                 """;
             await upgradeCmd.ExecuteNonQueryAsync();
         }
@@ -313,7 +455,7 @@ public static class DatabaseInitializer
                       ON t.table_schema = c.table_schema AND t.table_name = c.table_name
                     WHERE c.column_name IN ('tenant_id', 'TenantId')
                       AND t.table_type = 'BASE TABLE'
-                      AND c.table_schema IN ('tenancy', 'records', 'attendance', 'academics', 'messaging', 'audit', 'dashboard', 'fees')
+                      AND c.table_schema IN ('tenancy', 'records', 'attendance', 'academics', 'messaging', 'audit', 'dashboard', 'fees', 'payroll')
                   LOOP
                     tbl := quote_ident(r.table_schema) || '.' || quote_ident(r.table_name);
                     IF r.column_name = 'tenant_id' THEN

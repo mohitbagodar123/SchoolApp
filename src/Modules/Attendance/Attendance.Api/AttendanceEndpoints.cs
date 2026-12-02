@@ -161,6 +161,125 @@ public static class AttendanceEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
         }).RequireAuthorization("perm:attendance.mark").WithName("SyncPull");
 
+        // Staff Geofenced Attendance & Leave
+        var staffAtt = endpoints.MapGroup("/api/v1/staff-attendance")
+            .WithTags("Staff Attendance")
+            .RequireAuthorization();
+
+        staffAtt.MapPost("/check-in", async (StaffCheckInCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.self").WithName("StaffCheckIn");
+
+        staffAtt.MapPost("/check-out", async (StaffCheckOutCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.self").WithName("StaffCheckOut");
+
+        staffAtt.MapGet("/my/today", async (IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetMyStaffAttendanceTodayQuery(), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.self").WithName("GetMyStaffAttendanceToday");
+
+        staffAtt.MapGet("/my/history", async (int? year, int? month, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var now = DateTime.UtcNow;
+            var result = await dispatcher.QueryAsync(new GetMyStaffAttendanceHistoryQuery(year ?? now.Year, month ?? now.Month), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.self").WithName("GetMyStaffAttendanceHistory");
+
+        staffAtt.MapGet("/board", async (DateOnly? date, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            var result = await dispatcher.QueryAsync(new GetDailyStaffPresenceBoardQuery(targetDate), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.manage").WithName("GetDailyStaffPresenceBoard");
+
+        staffAtt.MapPost("/manual", async (ManualMarkStaffAttendanceCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.manage").WithName("ManualMarkStaffAttendance");
+
+        staffAtt.MapPost("/overrides", async (SubmitStaffOverrideRequestCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/staff-attendance/overrides/{result.Value.Id}", result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.self").WithName("SubmitStaffOverrideRequest");
+
+        staffAtt.MapGet("/overrides", async (string? status, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetStaffOverrideRequestsQuery(status), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.manage").WithName("GetStaffOverrideRequests");
+
+        staffAtt.MapPost("/overrides/{id:guid}/decide", async (Guid id, DecideStaffOverrideBody body, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new DecideStaffOverrideRequestCommand(id, body.Approve, body.ApprovedStatus, body.Notes), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.manage").WithName("DecideStaffOverrideRequest");
+
+        staffAtt.MapPost("/leaves", async (SubmitStaffLeaveCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/staff-attendance/leaves/{result.Value.Id}", result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.self").WithName("SubmitStaffLeave");
+
+        staffAtt.MapGet("/leaves", async (string? status, bool? onlyMine, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetStaffLeaveRequestsQuery(status, onlyMine ?? false), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.self").WithName("GetStaffLeaveRequests");
+
+        staffAtt.MapPost("/leaves/{id:guid}/decide", async (Guid id, DecideLeaveRequestRequest body, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new DecideStaffLeaveCommand(id, body.IsApproved, body.DecisionNotes), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.manage").WithName("DecideStaffLeave");
+
+        staffAtt.MapGet("/holidays", async (int? year, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetSchoolHolidaysQuery(year ?? DateTime.UtcNow.Year), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("GetSchoolHolidays");
+
+        staffAtt.MapPost("/holidays", async (UpsertSchoolHolidayCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/staff-attendance/holidays/{result.Value.Id}", result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.manage").WithName("UpsertSchoolHoliday");
+
         return endpoints;
     }
 
@@ -214,3 +333,8 @@ public record SubmitLeaveRequestRequest(
 public record DecideLeaveRequestRequest(
     bool IsApproved,
     string? DecisionNotes);
+
+public record DecideStaffOverrideBody(
+    bool Approve,
+    string? ApprovedStatus,
+    string? Notes);

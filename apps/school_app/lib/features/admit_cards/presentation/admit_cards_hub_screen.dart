@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
 import '../../master_data/models/class_item.dart';
+import '../../parent_portal/presentation/widgets/parent_child_selector.dart';
 import '../models/admit_card_item.dart';
 import 'widgets/admit_card_preview_card.dart';
 import 'widgets/id_card_preview_card.dart';
@@ -24,6 +25,7 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
 
   List<ClassRoomItem> _classes = [];
   List<Map<String, dynamic>> _exams = [];
+  List<Map<String, dynamic>> _parentChildren = [];
 
   String? _selectedExamId;
   String? _selectedClassId;
@@ -64,14 +66,19 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
 
       if (auth.isParent) {
         final children = await ref.read(linkedChildrenProvider.future);
+        _parentChildren = children;
         final rawExams = await client.getExams();
         _exams = rawExams.whereType<Map<String, dynamic>>().toList();
         if (_selectedExamId == null && _exams.isNotEmpty) {
           _selectedExamId = _exams.first['id']?.toString();
         }
         if (children.isNotEmpty) {
-          _parentStudentId = (children.first['studentId'] ?? children.first['id'])?.toString();
-          _selectedSectionId = children.first['sectionId']?.toString();
+          final active = resolveSelectedChild(children, ref.read(selectedChildIdProvider))!;
+          _parentStudentId = childIdOf(active);
+          _selectedSectionId = active['sectionId']?.toString();
+          if (ref.read(selectedChildIdProvider) != _parentStudentId) {
+            ref.read(selectedChildIdProvider.notifier).state = _parentStudentId;
+          }
         }
         await _fetchActiveData();
         return;
@@ -143,7 +150,7 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
             .toList();
       }
 
-      if (_admitCards.isEmpty && _idCards.isEmpty) {
+      if (_admitCards.isEmpty && _idCards.isEmpty && ref.read(authProvider).isDemoMode) {
         _populateDemoData();
       }
 
@@ -443,6 +450,20 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
       ),
       body: Column(
         children: [
+          if (ref.watch(authProvider).isParent && _parentChildren.length > 1)
+            ParentChildSelector(
+              children: _parentChildren,
+              selectedChildId: ref.watch(selectedChildIdProvider),
+              onSelect: (child) {
+                final id = childIdOf(child);
+                ref.read(selectedChildIdProvider.notifier).state = id;
+                setState(() {
+                  _parentStudentId = id;
+                  _selectedSectionId = child['sectionId']?.toString();
+                });
+                _fetchActiveData();
+              },
+            ),
           // Filter Toolbar
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

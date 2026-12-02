@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
+import '../../parent_portal/presentation/widgets/parent_child_selector.dart';
 
 class LeaveRequestsScreen extends ConsumerStatefulWidget {
   const LeaveRequestsScreen({super.key});
@@ -16,6 +17,7 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
   static const _demoStudentId = '01918342-1234-7000-8000-000000000040';
 
   List<Map<String, dynamic>> _requests = [];
+  List<Map<String, dynamic>> _parentChildren = [];
   List<Map<String, String>> _students = [];
   String _selectedStudentId = _demoStudentId;
   String _selectedSectionId = _demoSectionId;
@@ -55,6 +57,7 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
       final auth = ref.read(authProvider);
       if (auth.isParent) {
         final children = await ref.read(linkedChildrenProvider.future);
+        _parentChildren = children;
         if (children.isEmpty) {
           if (!mounted) return;
           setState(() {
@@ -64,15 +67,20 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
           });
           return;
         }
+        final active = resolveSelectedChild(children, ref.read(selectedChildIdProvider))!;
+        final activeId = childIdOf(active);
+        if (ref.read(selectedChildIdProvider) != activeId) {
+          ref.read(selectedChildIdProvider.notifier).state = activeId;
+        }
         _students = children
             .map((c) => {
-                  'id': (c['studentId'] ?? c['id']).toString(),
+                  'id': childIdOf(c),
                   'sectionId': (c['sectionId'] ?? _demoSectionId).toString(),
-                  'name': '${c['firstName'] ?? ''} ${c['lastName'] ?? ''}'.trim(),
+                  'name': childNameOf(c),
                 })
             .toList();
-        _selectedStudentId = _students.first['id']!;
-        _selectedSectionId = _students.first['sectionId']!;
+        _selectedStudentId = activeId;
+        _selectedSectionId = (active['sectionId'] ?? _demoSectionId).toString();
         final items = await api.getLeaveRequests(studentId: _selectedStudentId);
         if (!mounted) return;
         setState(() {
@@ -286,95 +294,110 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
         icon: const Icon(Icons.event_busy),
         label: Text(l10n.applyLeave),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _requests.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.event_available_outlined, size: 52, color: AppColors.textMuted),
-                      const SizedBox(height: 12),
-                      const Text('No student leave requests found.', style: AppTypography.titleMedium),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: _openApplyDialog,
-                        icon: const Icon(Icons.add),
-                        label: Text(l10n.applyLeave),
-                      ),
-                    ],
-                  ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _requests.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final req = _requests[index];
-                    final status = req['status']?.toString() ?? 'Pending';
-                    final color = _statusColor(status);
-
-                    return Card(
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(color: AppColors.border),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
+      body: Column(
+        children: [
+          if (ref.watch(authProvider).isParent && _parentChildren.length > 1)
+            ParentChildSelector(
+              children: _parentChildren,
+              selectedChildId: ref.watch(selectedChildIdProvider),
+              onSelect: (child) {
+                ref.read(selectedChildIdProvider.notifier).state = childIdOf(child);
+                _loadRequests();
+              },
+            ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _requests.isEmpty
+                    ? Center(
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              children: [
-                                Chip(
-                                  label: Text(req['category']?.toString() ?? 'Leave'),
-                                  backgroundColor: AppColors.primary.withOpacity(0.1),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: color.withOpacity(0.12),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    status,
-                                    style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12),
-                                  ),
-                                ),
-                                const Spacer(),
-                                Text(
-                                  '${req['startDate']} → ${req['endDate']}',
-                                  style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
-                                ),
-                              ],
+                            const Icon(Icons.event_available_outlined, size: 52, color: AppColors.textMuted),
+                            const SizedBox(height: 12),
+                            const Text('No student leave requests found.', style: AppTypography.titleMedium),
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              onPressed: _openApplyDialog,
+                              icon: const Icon(Icons.add),
+                              label: Text(l10n.applyLeave),
                             ),
-                            const SizedBox(height: 8),
-                            Text(req['reason']?.toString() ?? '', style: AppTypography.bodyMedium),
-                            if (canDecide && status == 'Pending') ...[
-                              const Divider(height: 20),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  OutlinedButton(
-                                    onPressed: () => _decide(req, false),
-                                    child: const Text('Reject'),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  FilledButton(
-                                    onPressed: () => _decide(req, true),
-                                    child: const Text('Approve Leave'),
-                                  ),
-                                ],
-                              ),
-                            ],
                           ],
                         ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _requests.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          final req = _requests[index];
+                          final status = req['status']?.toString() ?? 'Pending';
+                          final color = _statusColor(status);
+
+                          return Card(
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: const BorderSide(color: AppColors.border),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Chip(
+                                        label: Text(req['category']?.toString() ?? 'Leave'),
+                                        backgroundColor: AppColors.primary.withOpacity(0.1),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: color.withOpacity(0.12),
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                        child: Text(
+                                          status,
+                                          style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12),
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      Text(
+                                        '${req['startDate']} → ${req['endDate']}',
+                                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(req['reason']?.toString() ?? '', style: AppTypography.bodyMedium),
+                                  if (canDecide && status == 'Pending') ...[
+                                    const Divider(height: 20),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        OutlinedButton(
+                                          onPressed: () => _decide(req, false),
+                                          child: const Text('Reject'),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        FilledButton(
+                                          onPressed: () => _decide(req, true),
+                                          child: const Text('Approve Leave'),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
+          ),
+        ],
+      ),
     );
   }
 }

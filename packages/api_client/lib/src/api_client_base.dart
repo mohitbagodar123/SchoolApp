@@ -254,6 +254,19 @@ class VidyalayaApiClient {
     return response.data as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> updateExamSubject(
+    String examId,
+    String examSubjectId,
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await dio.put('/api/v1/exams/$examId/subjects/$examSubjectId', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<void> deleteExamSubject(String examId, String examSubjectId) async {
+    await dio.delete('/api/v1/exams/$examId/subjects/$examSubjectId');
+  }
+
   Future<Map<String, dynamic>> getMarkSheet({required String examSubjectId, required String sectionId}) async {
     final response = await dio.get('/api/v1/mark-sheets', queryParameters: {
       'examSubjectId': examSubjectId,
@@ -570,4 +583,150 @@ class VidyalayaApiClient {
     if (studentId != null) query.write('&studentId=$studentId');
     return '${dio.options.baseUrl}/api/v1/academics/id-cards/download?$query';
   }
+
+  // Staff Geofenced Attendance & Leave
+  Future<Map<String, dynamic>> getStaffAttendanceSettings() async {
+    final response = await dio.get('/api/v1/schools/current/settings/staff-attendance');
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> updateStaffAttendanceSettings(Map<String, dynamic> payload) async {
+    final response = await dio.put('/api/v1/schools/current/settings/staff-attendance', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>?> getMyStaffAttendanceToday() async {
+    final response = await dio.get('/api/v1/staff-attendance/my/today');
+    return response.data as Map<String, dynamic>?;
+  }
+
+  Future<List<dynamic>> getMyStaffAttendanceHistory({int? year, int? month}) async {
+    final response = await dio.get('/api/v1/staff-attendance/my/history', queryParameters: {
+      if (year != null) 'year': year,
+      if (month != null) 'month': month,
+    });
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> staffCheckIn(Map<String, dynamic> payload) async {
+    final response = await dio.post('/api/v1/staff-attendance/check-in', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> staffCheckOut(Map<String, dynamic> payload) async {
+    final response = await dio.post('/api/v1/staff-attendance/check-out', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> submitStaffOverrideRequest(Map<String, dynamic> payload) async {
+    final response = await dio.post('/api/v1/staff-attendance/overrides', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getStaffOverrideRequests({String? status}) async {
+    final response = await dio.get('/api/v1/staff-attendance/overrides', queryParameters: {
+      if (status != null) 'status': status,
+    });
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> decideStaffOverrideRequest(
+    String id, {
+    required bool approve,
+    String? approvedStatus,
+    String? notes,
+  }) async {
+    final response = await dio.post('/api/v1/staff-attendance/overrides/$id/decide', data: {
+      'approve': approve,
+      if (approvedStatus != null) 'approvedStatus': approvedStatus,
+      if (notes != null) 'notes': notes,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getDailyStaffPresenceBoard({String? date}) async {
+    final response = await dio.get('/api/v1/staff-attendance/board', queryParameters: {
+      if (date != null) 'date': date,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> manualMarkStaffAttendance(Map<String, dynamic> payload) async {
+    final response = await dio.post('/api/v1/staff-attendance/manual', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getStaffLeaveRequests({String? status, bool onlyMine = false}) async {
+    final response = await dio.get('/api/v1/staff-attendance/leaves', queryParameters: {
+      if (status != null) 'status': status,
+      'onlyMine': onlyMine,
+    });
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> submitStaffLeave(Map<String, dynamic> payload) async {
+    final response = await dio.post('/api/v1/staff-attendance/leaves', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> decideStaffLeave(String id, {required bool isApproved, String? notes}) async {
+    final response = await dio.post('/api/v1/staff-attendance/leaves/$id/decide', data: {
+      'isApproved': isApproved,
+      if (notes != null) 'decisionNotes': notes,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  // Payroll
+  Future<List<dynamic>> getSalaryStructures() async {
+    final response = await dio.get('/api/v1/payroll/salary-structures');
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> upsertSalaryStructure(Map<String, dynamic> payload) async {
+    final response = await dio.put('/api/v1/payroll/salary-structures', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getPayrollRuns() async {
+    final response = await dio.get('/api/v1/payroll/runs');
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> generatePayrollRun(int year, int month) async {
+    final response = await dio.post('/api/v1/payroll/runs/generate', data: {
+      'year': year,
+      'month': month,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getPayrollRunDetail(String runId) async {
+    final response = await dio.get('/api/v1/payroll/runs/$runId');
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> adjustPayrollLineItem(
+    String runId,
+    String itemId, {
+    required double adjustment,
+    required String reason,
+  }) async {
+    final response = await dio.post('/api/v1/payroll/runs/$runId/items/$itemId/adjust', data: {
+      'adjustment': adjustment,
+      'reason': reason,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> finalizePayrollRun(String runId) async {
+    final response = await dio.post('/api/v1/payroll/runs/$runId/finalize');
+    return response.data as Map<String, dynamic>;
+  }
+
+  String payrollCsvDownloadUrl(String runId) =>
+      '${dio.options.baseUrl}/api/v1/payroll/runs/$runId/export/csv';
+
+  String staffPayslipDownloadUrl(String runId, String staffId, {String lang = 'en'}) =>
+      '${dio.options.baseUrl}/api/v1/payroll/runs/$runId/payslip/$staffId?lang=$lang';
 }

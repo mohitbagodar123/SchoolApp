@@ -68,6 +68,13 @@ CREATE SCHEMA IF NOT EXISTS messaging;
 
 
 --
+-- Name: payroll; Type: SCHEMA; Schema: -; Owner: -
+--
+
+CREATE SCHEMA IF NOT EXISTS payroll;
+
+
+--
 -- Name: platform; Type: SCHEMA; Schema: -; Owner: -
 --
 
@@ -573,6 +580,135 @@ CREATE TABLE attendance.processed_sync_ops (
 );
 
 ALTER TABLE ONLY attendance.processed_sync_ops FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: school_holidays; Type: TABLE; Schema: attendance; Owner: -
+--
+
+CREATE TABLE attendance.school_holidays (
+    "Id" uuid NOT NULL,
+    "Date" date NOT NULL,
+    "Name" character varying(150) NOT NULL,
+    "IsPaidHoliday" boolean NOT NULL,
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint NOT NULL
+);
+
+ALTER TABLE ONLY attendance.school_holidays FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: staff_attendance_override_requests; Type: TABLE; Schema: attendance; Owner: -
+--
+
+CREATE TABLE attendance.staff_attendance_override_requests (
+    "Id" uuid NOT NULL,
+    "StaffId" uuid NOT NULL,
+    "Date" date NOT NULL,
+    "RequestType" character varying(30) NOT NULL,
+    "Reason" character varying(500) NOT NULL,
+    "CapturedLat" double precision,
+    "CapturedLng" double precision,
+    "DistanceMeters" double precision,
+    "Status" character varying(20) NOT NULL,
+    "DecidedByUserId" uuid,
+    "DecidedAt" timestamp with time zone,
+    "DecisionNotes" character varying(500),
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint NOT NULL
+);
+
+ALTER TABLE ONLY attendance.staff_attendance_override_requests FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: staff_attendance_records; Type: TABLE; Schema: attendance; Owner: -
+--
+
+CREATE TABLE attendance.staff_attendance_records (
+    "Id" uuid NOT NULL,
+    "StaffId" uuid NOT NULL,
+    "Date" date NOT NULL,
+    "Status" character varying(30) NOT NULL,
+    "VerificationStatus" character varying(30) NOT NULL,
+    "CheckInAt" timestamp with time zone,
+    "CheckInLat" double precision,
+    "CheckInLng" double precision,
+    "CheckInAccuracyMeters" double precision,
+    "CheckInDistanceMeters" double precision,
+    "IsCheckInOffline" boolean DEFAULT false NOT NULL,
+    "IsMockLocationDetected" boolean DEFAULT false NOT NULL,
+    "CheckOutAt" timestamp with time zone,
+    "CheckOutLat" double precision,
+    "CheckOutLng" double precision,
+    "CheckOutDistanceMeters" double precision,
+    "OverrideReason" character varying(500),
+    "ApprovedByUserId" uuid,
+    "ApprovedAt" timestamp with time zone,
+    "OpId" uuid,
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint NOT NULL
+);
+
+ALTER TABLE ONLY attendance.staff_attendance_records FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: staff_leave_balances; Type: TABLE; Schema: attendance; Owner: -
+--
+
+CREATE TABLE attendance.staff_leave_balances (
+    "Id" uuid NOT NULL,
+    "StaffId" uuid NOT NULL,
+    "Year" integer NOT NULL,
+    "LeaveType" character varying(20) NOT NULL,
+    "AllocatedDays" numeric(6,2) NOT NULL,
+    "UsedDays" numeric(6,2) NOT NULL,
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint NOT NULL
+);
+
+ALTER TABLE ONLY attendance.staff_leave_balances FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: staff_leave_requests; Type: TABLE; Schema: attendance; Owner: -
+--
+
+CREATE TABLE attendance.staff_leave_requests (
+    "Id" uuid NOT NULL,
+    "StaffId" uuid NOT NULL,
+    "StartDate" date NOT NULL,
+    "EndDate" date NOT NULL,
+    "LeaveType" character varying(20) NOT NULL,
+    "IsHalfDay" boolean NOT NULL,
+    "Reason" character varying(500) NOT NULL,
+    "Status" character varying(20) NOT NULL,
+    "RequestedByUserId" uuid NOT NULL,
+    "DecidedByUserId" uuid,
+    "DecidedAt" timestamp with time zone,
+    "DecisionNotes" character varying(500),
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint NOT NULL
+);
+
+ALTER TABLE ONLY attendance.staff_leave_requests FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -1303,6 +1439,16 @@ CREATE TABLE tenancy.school_settings (
     "GradingScheme" character varying(50) NOT NULL,
     "SmsFallbackEnabled" boolean NOT NULL,
     "SupportedLanguages" text[] NOT NULL,
+    "CampusLatitude" double precision,
+    "CampusLongitude" double precision,
+    "GeofenceRadiusMeters" integer DEFAULT 150 NOT NULL,
+    "RequireStaffCheckOut" boolean DEFAULT false NOT NULL,
+    "StaffCheckInTime" interval DEFAULT '08:30:00'::interval NOT NULL,
+    "GracePeriodMinutes" integer DEFAULT 15 NOT NULL,
+    "HalfDayCutOffTime" interval DEFAULT '11:00:00'::interval NOT NULL,
+    "LatesPerHalfDayDeduction" integer DEFAULT 3 NOT NULL,
+    "PayrollDayBasis" character varying(20) DEFAULT 'CalendarDays'::character varying NOT NULL,
+    "WeeklyOffDays" integer[] DEFAULT ARRAY[0] NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
@@ -3118,6 +3264,132 @@ CREATE POLICY tenant_isolation ON tenancy.sections USING (("TenantId" = (NULLIF(
 --
 
 CREATE POLICY tenant_isolation ON tenancy.subjects USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Payroll tables & constraints/RLS
+--
+
+CREATE TABLE payroll.staff_salary_structures (
+    "Id" uuid NOT NULL,
+    "StaffId" uuid NOT NULL,
+    "EffectiveFrom" date NOT NULL,
+    "BasicSalary" numeric(14,2) NOT NULL,
+    "HraAmount" numeric(14,2) NOT NULL,
+    "OtherAllowances" numeric(14,2) NOT NULL,
+    "PfDeduction" numeric(14,2) NOT NULL,
+    "ProfessionalTax" numeric(14,2) NOT NULL,
+    "TdsDeduction" numeric(14,2) NOT NULL,
+    "OtherDeductions" numeric(14,2) NOT NULL,
+    "BankAccountLast4" character varying(8),
+    "IfscCode" character varying(20),
+    "IsActive" boolean NOT NULL,
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint NOT NULL,
+    CONSTRAINT "PK_staff_salary_structures" PRIMARY KEY ("Id")
+);
+
+ALTER TABLE ONLY payroll.staff_salary_structures FORCE ROW LEVEL SECURITY;
+ALTER TABLE payroll.staff_salary_structures ENABLE ROW LEVEL SECURITY;
+CREATE INDEX "IX_staff_salary_structures_TenantId_StaffId_IsActive" ON payroll.staff_salary_structures USING btree ("TenantId", "StaffId", "IsActive");
+CREATE POLICY tenant_isolation ON payroll.staff_salary_structures USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+CREATE TABLE payroll.payroll_runs (
+    "Id" uuid NOT NULL,
+    "Year" integer NOT NULL,
+    "Month" integer NOT NULL,
+    "Status" character varying(20) NOT NULL,
+    "DayBasis" character varying(20) NOT NULL,
+    "TotalStaffCount" integer NOT NULL,
+    "TotalGrossPay" numeric(16,2) NOT NULL,
+    "TotalDeductions" numeric(16,2) NOT NULL,
+    "TotalNetPay" numeric(16,2) NOT NULL,
+    "FinalizedByUserId" uuid,
+    "FinalizedAt" timestamp with time zone,
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint NOT NULL,
+    CONSTRAINT "PK_payroll_runs" PRIMARY KEY ("Id")
+);
+
+ALTER TABLE ONLY payroll.payroll_runs FORCE ROW LEVEL SECURITY;
+ALTER TABLE payroll.payroll_runs ENABLE ROW LEVEL SECURITY;
+CREATE UNIQUE INDEX "IX_payroll_runs_TenantId_Year_Month" ON payroll.payroll_runs USING btree ("TenantId", "Year", "Month");
+CREATE POLICY tenant_isolation ON payroll.payroll_runs USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+CREATE TABLE payroll.payroll_line_items (
+    "Id" uuid NOT NULL,
+    "PayrollRunId" uuid NOT NULL,
+    "StaffId" uuid NOT NULL,
+    "StaffName" character varying(150) NOT NULL,
+    "EmployeeCode" character varying(50) NOT NULL,
+    "Role" character varying(50) NOT NULL,
+    "CalendarDays" integer NOT NULL,
+    "WorkingDays" integer NOT NULL,
+    "PresentDays" integer NOT NULL,
+    "LateCount" integer NOT NULL,
+    "LateConvertedHalfDays" integer NOT NULL,
+    "HalfDays" integer NOT NULL,
+    "PaidLeaveDays" numeric(6,2) NOT NULL,
+    "UnpaidLopDays" numeric(6,2) NOT NULL,
+    "AbsentDays" integer NOT NULL,
+    "OnDutyDays" integer NOT NULL,
+    "PayableDays" numeric(6,2) NOT NULL,
+    "BasicSalary" numeric(14,2) NOT NULL,
+    "HraAmount" numeric(14,2) NOT NULL,
+    "OtherAllowances" numeric(14,2) NOT NULL,
+    "GrossSalary" numeric(14,2) NOT NULL,
+    "DailyRate" numeric(14,2) NOT NULL,
+    "LopDeduction" numeric(14,2) NOT NULL,
+    "FixedDeductions" numeric(14,2) NOT NULL,
+    "ManualAdjustment" numeric(14,2) NOT NULL,
+    "AdjustmentReason" character varying(300),
+    "NetPayable" numeric(14,2) NOT NULL,
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint NOT NULL,
+    CONSTRAINT "PK_payroll_line_items" PRIMARY KEY ("Id"),
+    CONSTRAINT "FK_payroll_line_items_payroll_runs_PayrollRunId" FOREIGN KEY ("PayrollRunId") REFERENCES payroll.payroll_runs("Id") ON DELETE CASCADE
+);
+
+ALTER TABLE ONLY payroll.payroll_line_items FORCE ROW LEVEL SECURITY;
+ALTER TABLE payroll.payroll_line_items ENABLE ROW LEVEL SECURITY;
+CREATE UNIQUE INDEX "IX_payroll_line_items_TenantId_PayrollRunId_StaffId" ON payroll.payroll_line_items USING btree ("TenantId", "PayrollRunId", "StaffId");
+CREATE POLICY tenant_isolation ON payroll.payroll_line_items USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+--
+-- Attendance staff constraints, indexes & RLS
+--
+
+ALTER TABLE ONLY attendance.school_holidays ADD CONSTRAINT "PK_school_holidays" PRIMARY KEY ("Id");
+CREATE UNIQUE INDEX "IX_school_holidays_TenantId_Date" ON attendance.school_holidays USING btree ("TenantId", "Date");
+ALTER TABLE attendance.school_holidays ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON attendance.school_holidays USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+ALTER TABLE ONLY attendance.staff_attendance_override_requests ADD CONSTRAINT "PK_staff_attendance_override_requests" PRIMARY KEY ("Id");
+ALTER TABLE attendance.staff_attendance_override_requests ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON attendance.staff_attendance_override_requests USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+ALTER TABLE ONLY attendance.staff_attendance_records ADD CONSTRAINT "PK_staff_attendance_records" PRIMARY KEY ("Id");
+CREATE UNIQUE INDEX "IX_staff_attendance_records_TenantId_StaffId_Date" ON attendance.staff_attendance_records USING btree ("TenantId", "StaffId", "Date");
+ALTER TABLE attendance.staff_attendance_records ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON attendance.staff_attendance_records USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+ALTER TABLE ONLY attendance.staff_leave_balances ADD CONSTRAINT "PK_staff_leave_balances" PRIMARY KEY ("Id");
+CREATE UNIQUE INDEX "IX_staff_leave_balances_TenantId_StaffId_Year_LeaveType" ON attendance.staff_leave_balances USING btree ("TenantId", "StaffId", "Year", "LeaveType");
+ALTER TABLE attendance.staff_leave_balances ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON attendance.staff_leave_balances USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+ALTER TABLE ONLY attendance.staff_leave_requests ADD CONSTRAINT "PK_staff_leave_requests" PRIMARY KEY ("Id");
+ALTER TABLE attendance.staff_leave_requests ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON attendance.staff_leave_requests USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
 
 
 --

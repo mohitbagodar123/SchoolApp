@@ -2,9 +2,14 @@ import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
 import '../../../../core/state/app_providers.dart';
 import '../../models/class_item.dart';
+import '../../models/exam_schedule_models.dart';
 import '../../models/subject_item.dart';
+import 'exam_class_datesheet_table.dart';
+import 'exam_schedule_dialog.dart';
+import 'exam_schedule_matrix_table.dart';
 
 class ExamsTabView extends ConsumerStatefulWidget {
   final List<ClassRoomItem> classes;
@@ -23,8 +28,10 @@ class ExamsTabView extends ConsumerStatefulWidget {
 class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
   bool _loading = true;
   String? _error;
-  List<Map<String, dynamic>> _exams = const [];
+  List<ExamItem> _exams = const [];
   List<Map<String, dynamic>> _academicYears = const [];
+  String? _selectedExamId;
+  String? _selectedClassId; // null => All Classes Matrix
 
   @override
   void initState() {
@@ -46,9 +53,23 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
       ]);
 
       if (!mounted) return;
+      final parsedExams = results[0]
+          .whereType<Map>()
+          .map((e) => ExamItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+
+      String? nextExamId = _selectedExamId;
+      if (nextExamId == null || !parsedExams.any((e) => e.id == nextExamId)) {
+        nextExamId = parsedExams.isNotEmpty ? parsedExams.first.id : null;
+      }
+
       setState(() {
-        _exams = (results[0]).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-        _academicYears = (results[1]).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _exams = parsedExams;
+        _selectedExamId = nextExamId;
+        _academicYears = results[1]
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
         _loading = false;
       });
     } catch (e) {
@@ -60,10 +81,29 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
     }
   }
 
+  ExamItem? get _activeExam {
+    if (_exams.isEmpty) return null;
+    for (final e in _exams) {
+      if (e.id == _selectedExamId) return e;
+    }
+    return _exams.first;
+  }
+
+  ClassRoomItem? get _activeClass {
+    if (_selectedClassId == null) return null;
+    for (final c in widget.classes) {
+      if (c.id == _selectedClassId) return c;
+    }
+    return null;
+  }
+
   Future<void> _openCreateExamDialog() async {
     if (_academicYears.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No academic year found for this school.'), backgroundColor: AppColors.warning),
+        const SnackBar(
+          content: Text('No academic year found for this school.'),
+          backgroundColor: AppColors.warning,
+        ),
       );
       return;
     }
@@ -90,7 +130,10 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: selectedYearId,
-                  decoration: const InputDecoration(labelText: 'Academic Year', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                    labelText: 'Academic Year',
+                    border: OutlineInputBorder(),
+                  ),
                   items: _academicYears
                       .map((y) => DropdownMenuItem(
                             value: y['id'].toString(),
@@ -123,7 +166,7 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.date_range, size: 16),
-                        label: Text('Start: ${startDate.toIso8601String().split('T').first}'),
+                        label: Text('Start: ${formatIsoDate(startDate)}'),
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: ctx,
@@ -139,7 +182,7 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.date_range, size: 16),
-                        label: Text('End: ${endDate.toIso8601String().split('T').first}'),
+                        label: Text('End: ${formatIsoDate(endDate)}'),
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: ctx,
@@ -173,14 +216,15 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
     if (created != true) return;
 
     try {
-      await ref.read(apiClientProvider).createExam({
+      final createdExam = await ref.read(apiClientProvider).createExam({
         'academicYearId': selectedYearId,
         'termId': null,
         'name': nameCtrl.text.trim(),
         'code': codeCtrl.text.trim().toUpperCase(),
-        'startDate': startDate.toIso8601String().split('T').first,
-        'endDate': endDate.toIso8601String().split('T').first,
+        'startDate': formatIsoDate(startDate),
+        'endDate': formatIsoDate(endDate),
       });
+      _selectedExamId = createdExam['id']?.toString();
       await _loadExams();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -189,173 +233,120 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to create exam.')), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to create exam.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
 
-  Future<void> _openAddSubjectDialog(Map<String, dynamic> exam) async {
+  Future<void> _openScheduleDialog({
+    required ExamItem exam,
+    ExamSubjectEntry? existingEntry,
+    String? initialClassRoomId,
+    String? initialExamDate,
+  }) async {
     if (widget.classes.isEmpty || widget.subjects.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please create Classes and Subjects first.'), backgroundColor: AppColors.warning),
+        const SnackBar(
+          content: Text('Please create Classes and Subjects first.'),
+          backgroundColor: AppColors.warning,
+        ),
       );
       return;
     }
 
-    var selectedClassId = widget.classes.first.id;
-    var selectedSubjectId = widget.subjects.first.id;
-    final maxCtrl = TextEditingController(text: '100');
-    final passCtrl = TextEditingController(text: '33');
-    final weightCtrl = TextEditingController(text: '100');
-    final startTimeCtrl = TextEditingController(text: '09:00 AM');
-    final endTimeCtrl = TextEditingController(text: '12:00 PM');
-    final roomCtrl = TextEditingController(text: 'Hall A');
-    var examDate = DateTime.tryParse(exam['startDate']?.toString() ?? '') ?? DateTime.now();
-
-    final added = await showDialog<bool>(
+    final result = await showDialog<ExamScheduleDialogResult>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text('Add Subject to ${exam['name']}'),
-          content: SizedBox(
-            width: 440,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedClassId,
-                    decoration: const InputDecoration(labelText: 'Class', border: OutlineInputBorder()),
-                    items: widget.classes
-                        .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setDialogState(() => selectedClassId = v);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedSubjectId,
-                    decoration: const InputDecoration(labelText: 'Subject', border: OutlineInputBorder()),
-                    items: widget.subjects
-                        .map((s) => DropdownMenuItem(value: s.id, child: Text('${s.name} (${s.code})')))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setDialogState(() => selectedSubjectId = v);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: maxCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Max Marks', border: OutlineInputBorder()),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: passCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Pass Marks', border: OutlineInputBorder()),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: weightCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Weightage %', border: OutlineInputBorder()),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.event, size: 16),
-                          label: Text('Exam Date: ${examDate.toIso8601String().split('T').first}'),
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: ctx,
-                              initialDate: examDate,
-                              firstDate: DateTime(2024),
-                              lastDate: DateTime(2030),
-                            );
-                            if (picked != null) setDialogState(() => examDate = picked);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: roomCtrl,
-                          decoration: const InputDecoration(labelText: 'Room / Hall', border: OutlineInputBorder()),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: startTimeCtrl,
-                          decoration: const InputDecoration(labelText: 'Start Time', border: OutlineInputBorder()),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: endTimeCtrl,
-                          decoration: const InputDecoration(labelText: 'End Time', border: OutlineInputBorder()),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Add Subject'),
-            ),
-          ],
-        ),
+      builder: (ctx) => ExamScheduleDialog(
+        exam: exam,
+        classes: widget.classes,
+        subjects: widget.subjects,
+        existingEntry: existingEntry,
+        initialClassRoomId: initialClassRoomId ?? _selectedClassId,
+        initialExamDate: initialExamDate,
       ),
     );
 
-    if (added != true) return;
+    if (result == null) return;
 
+    final api = ref.read(apiClientProvider);
     try {
-      await ref.read(apiClientProvider).addExamSubject(exam['id'].toString(), {
-        'subjectId': selectedSubjectId,
-        'classRoomId': selectedClassId,
-        'maxMarks': double.tryParse(maxCtrl.text.trim()) ?? 100,
-        'passingMarks': double.tryParse(passCtrl.text.trim()) ?? 33,
-        'weightage': double.tryParse(weightCtrl.text.trim()) ?? 100,
-        'displayOrder': ((exam['subjects'] as List?)?.length ?? 0) + 1,
-        'examDate': examDate.toIso8601String().split('T').first,
-        'startTime': startTimeCtrl.text.trim(),
-        'endTime': endTimeCtrl.text.trim(),
-        'roomNumber': roomCtrl.text.trim(),
-      });
+      if (result.action == ExamScheduleDialogAction.delete && existingEntry != null) {
+        await api.deleteExamSubject(exam.id, existingEntry.id);
+        await _loadExams();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Exam subject removed.'), backgroundColor: AppColors.success),
+        );
+        return;
+      }
+
+      final payload = result.payload;
+      if (payload == null) return;
+
+      if (existingEntry != null) {
+        await api.updateExamSubject(exam.id, existingEntry.id, payload);
+      } else {
+        await api.addExamSubject(exam.id, payload);
+      }
+
       await _loadExams();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Exam subject mapped successfully.'), backgroundColor: AppColors.success),
+        SnackBar(
+          content: Text(existingEntry != null
+              ? 'Exam schedule updated.'
+              : 'Exam subject scheduled successfully.'),
+          backgroundColor: AppColors.success,
+        ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to map exam subject.')), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to update exam schedule.')),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteEntryDirectly(ExamItem exam, ExamSubjectEntry entry) async {
+    final l10n = VidyalayaLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.removeSchedule),
+        content: Text('Remove ${entry.subjectName} from ${formatHumanDate(entry.examDate)}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.removeSchedule),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      await ref.read(apiClientProvider).deleteExamSubject(exam.id, entry.id);
+      await _loadExams();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Exam subject removed.'), backgroundColor: AppColors.success),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to remove exam subject.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -376,109 +367,199 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
       );
     }
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'School Examinations & Subject Mapping',
-                  style: AppTypography.titleMedium,
-                ),
-              ),
-              FilledButton.icon(
-                onPressed: _openCreateExamDialog,
-                icon: const Icon(Icons.add),
-                label: const Text('Create Exam'),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: _exams.isEmpty
-              ? const Center(child: Text('No exams configured yet. Click "Create Exam" to add one.'))
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _exams.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final exam = _exams[index];
-                    final subjects = (exam['subjects'] as List<dynamic>? ?? [])
-                        .whereType<Map>()
-                        .map((s) => Map<String, dynamic>.from(s))
-                        .toList();
+    final l10n = VidyalayaLocalizations.of(context);
+    final activeExam = _activeExam;
 
-                    return Card(
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(color: AppColors.border),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(exam['name']?.toString() ?? 'Exam', style: AppTypography.titleMedium),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'Code: ${exam['code']} • ${exam['startDate']} to ${exam['endDate']}',
-                                        style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Chip(label: Text(exam['status']?.toString() ?? 'Draft')),
-                                const SizedBox(width: 8),
-                                OutlinedButton.icon(
-                                  onPressed: () => _openAddSubjectDialog(exam),
-                                  icon: const Icon(Icons.add, size: 16),
-                                  label: const Text('Add Subject'),
-                                ),
-                              ],
-                            ),
-                            if (subjects.isNotEmpty) ...[
-                              const Divider(height: 20),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: subjects.map((s) {
-                                  final clsName = widget.classes
-                                      .where((c) => c.id == s['classRoomId']?.toString())
-                                      .map((c) => c.name)
-                                      .firstOrNull ?? 'Class';
-                                  final subName = widget.subjects
-                                      .where((sub) => sub.id == s['subjectId']?.toString())
-                                      .map((sub) => sub.name)
-                                      .firstOrNull ?? 'Subject';
-                                  final scheduleParts = [
-                                    if ((s['examDate']?.toString() ?? '').isNotEmpty) s['examDate'].toString(),
-                                    if ((s['startTime']?.toString() ?? '').isNotEmpty) s['startTime'].toString(),
-                                    if ((s['roomNumber']?.toString() ?? '').isNotEmpty) s['roomNumber'].toString(),
-                                  ];
-                                  final schedSuffix = scheduleParts.isEmpty ? '' : ' • ${scheduleParts.join(' | ')}';
-                                  return Chip(
-                                    label: Text('$clsName • $subName (${s['passingMarks']}/${s['maxMarks']})$schedSuffix'),
-                                  );
-                                }).toList(),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+    if (activeExam == null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.assignment_outlined, size: 48, color: AppColors.textMuted),
+            const SizedBox(height: AppSpacing.md),
+            const Text('No exams configured yet.', style: AppTypography.titleMedium),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton.icon(
+              onPressed: _openCreateExamDialog,
+              icon: const Icon(Icons.add),
+              label: const Text('Create Exam'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final activeClass = _activeClass;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildExamHeaderBar(activeExam),
+        _buildClassFilterStrip(activeExam, l10n),
+        Expanded(
+          child: activeClass == null
+              ? ExamScheduleMatrixTable(
+                  exam: activeExam,
+                  classes: widget.classes,
+                  subjects: widget.subjects,
+                  onAddCell: (isoDate, classRoomId) => _openScheduleDialog(
+                    exam: activeExam,
+                    initialClassRoomId: classRoomId,
+                    initialExamDate: isoDate,
+                  ),
+                  onEditEntry: (entry) => _openScheduleDialog(
+                    exam: activeExam,
+                    existingEntry: entry,
+                  ),
+                )
+              : ExamClassDateSheetTable(
+                  exam: activeExam,
+                  classRoom: activeClass,
+                  subjects: widget.subjects,
+                  onAddForClass: () => _openScheduleDialog(
+                    exam: activeExam,
+                    initialClassRoomId: activeClass.id,
+                  ),
+                  onEditEntry: (entry) => _openScheduleDialog(
+                    exam: activeExam,
+                    existingEntry: entry,
+                  ),
+                  onDeleteEntry: (entry) => _deleteEntryDirectly(activeExam, entry),
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _buildExamHeaderBar(ExamItem activeExam) {
+    final isWide = MediaQuery.sizeOf(context).width >= 768;
+
+    final examDropdown = DropdownButtonFormField<String>(
+      initialValue: activeExam.id,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Examination',
+        border: OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      ),
+      items: _exams
+          .map((e) => DropdownMenuItem(
+                value: e.id,
+                child: Text('${e.name} (${e.code})', overflow: TextOverflow.ellipsis),
+              ))
+          .toList(),
+      onChanged: (v) {
+        if (v != null) setState(() => _selectedExamId = v);
+      },
+    );
+
+    final metaChips = Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Chip(
+          visualDensity: VisualDensity.compact,
+          avatar: const Icon(Icons.date_range, size: 15, color: AppColors.primary),
+          label: Text('${activeExam.startDate} → ${activeExam.endDate}', style: AppTypography.bodySmall),
+        ),
+        Chip(
+          visualDensity: VisualDensity.compact,
+          backgroundColor: AppColors.primaryLight.withValues(alpha: 0.1),
+          label: Text(
+            activeExam.status,
+            style: AppTypography.bodySmall.copyWith(
+              fontWeight: FontWeight.w600,
+              color: AppColors.primaryDark,
+            ),
+          ),
+        ),
+        Text(
+          '${activeExam.subjects.length} scheduled',
+          style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+        ),
+      ],
+    );
+
+    final createBtn = FilledButton.icon(
+      onPressed: _openCreateExamDialog,
+      icon: const Icon(Icons.add, size: 18),
+      label: const Text('Create Exam'),
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
+      ),
+      child: isWide
+          ? Row(
+              children: [
+                SizedBox(width: 280, child: examDropdown),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: metaChips),
+                const SizedBox(width: AppSpacing.md),
+                createBtn,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: examDropdown),
+                    const SizedBox(width: AppSpacing.sm),
+                    createBtn,
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                metaChips,
+              ],
+            ),
+    );
+  }
+
+  Widget _buildClassFilterStrip(ExamItem activeExam, VidyalayaLocalizations l10n) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      color: AppColors.background,
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    label: Text(l10n.allClasses),
+                    selected: _selectedClassId == null,
+                    onSelected: (_) => setState(() => _selectedClassId = null),
+                  ),
+                  const SizedBox(width: 8),
+                  ...widget.classes.map((cls) {
+                    final count = activeExam.countForClass(cls.id);
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text('${cls.name} ($count)'),
+                        selected: _selectedClassId == cls.id,
+                        onSelected: (_) => setState(() => _selectedClassId = cls.id),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          OutlinedButton.icon(
+            onPressed: () => _openScheduleDialog(exam: activeExam),
+            icon: const Icon(Icons.add, size: 16),
+            label: Text(l10n.scheduleSubject),
+          ),
+        ],
+      ),
     );
   }
 }

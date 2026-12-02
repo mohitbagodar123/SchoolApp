@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using School.Identity.Contracts;
 using School.Records.Application.Common;
 using School.Records.Contracts.DTOs;
+using School.Records.Domain;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.Primitives;
 
@@ -199,7 +200,7 @@ public class GetLinkedChildrenForParentQueryHandler : IQueryHandler<GetLinkedChi
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var cleanMobile = query.Mobile.Trim().Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+        var cleanMobile = IndianMobileNormalizer.Normalize(query.Mobile);
 
         // Enforce caller-owned mobile lookup unless caller is SchoolAdmin or SuperAdmin
         if (_currentUser is { IsAuthenticated: true } &&
@@ -214,7 +215,7 @@ public class GetLinkedChildrenForParentQueryHandler : IQueryHandler<GetLinkedChi
                 return Result<List<LinkedStudentDto>>.Success([]);
             }
 
-            var normalizedCallerMobile = userMobile.Trim().Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+            var normalizedCallerMobile = IndianMobileNormalizer.Normalize(userMobile);
             if (!string.IsNullOrWhiteSpace(cleanMobile) && !string.Equals(cleanMobile, normalizedCallerMobile, StringComparison.Ordinal))
             {
                 return Result<List<LinkedStudentDto>>.Failure(Error.Forbidden("ACCESS_DENIED", "Cannot query linked children for another guardian mobile."));
@@ -227,12 +228,15 @@ public class GetLinkedChildrenForParentQueryHandler : IQueryHandler<GetLinkedChi
             return Result<List<LinkedStudentDto>>.Success([]);
         }
 
-        // STU-002, STU-003: Match guardian by mobile so parent sees all linked children
-        var guardian = await _db.Guardians
+        // STU-002, STU-003: Match all active guardian rows for this mobile (10-digit or +91) so parent sees all linked children
+        var candidates = IndianMobileNormalizer.GetMatchCandidates(cleanMobile);
+        var guardianIds = await _db.Guardians
             .AsNoTracking()
-            .FirstOrDefaultAsync(g => g.Mobile == cleanMobile && g.DeletedAt == null, cancellationToken);
+            .Where(g => g.DeletedAt == null && candidates.Contains(g.Mobile))
+            .Select(g => g.Id)
+            .ToListAsync(cancellationToken);
 
-        if (guardian is null)
+        if (guardianIds.Count == 0)
         {
             return Result<List<LinkedStudentDto>>.Success([]);
         }
@@ -240,20 +244,27 @@ public class GetLinkedChildrenForParentQueryHandler : IQueryHandler<GetLinkedChi
         var links = await _db.GuardianStudentLinks
             .AsNoTracking()
             .Include(l => l.Student)
-            .Where(l => l.GuardianId == guardian.Id && l.Student != null && l.Student.DeletedAt == null)
+            .Where(l => guardianIds.Contains(l.GuardianId) && l.Student != null && l.Student.DeletedAt == null)
+            .OrderBy(l => l.Student!.FirstName)
+            .ThenBy(l => l.Student!.LastName)
             .ToListAsync(cancellationToken);
 
-        var studentIds = links.Select(l => l.StudentId).ToList();
+        var distinctLinks = links
+            .GroupBy(l => l.StudentId)
+            .Select(g => g.OrderByDescending(x => x.IsPrimaryContact).First())
+            .ToList();
+
+        var studentIds = distinctLinks.Select(l => l.StudentId).ToList();
 
         // Check consents
         var consentedStudentIds = await _db.ConsentRecords
             .AsNoTracking()
-            .Where(c => studentIds.Contains(c.StudentId) && c.GuardianId == guardian.Id && c.Purpose == "ServiceDelivery" && c.IsGranted)
+            .Where(c => studentIds.Contains(c.StudentId) && guardianIds.Contains(c.GuardianId) && c.Purpose == "ServiceDelivery" && c.IsGranted)
             .Select(c => c.StudentId)
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        var result = links.Select(l => new LinkedStudentDto(
+        var result = distinctLinks.Select(l => new LinkedStudentDto(
             l.StudentId,
             l.Student!.AdmissionNumber,
             l.Student.FullName,

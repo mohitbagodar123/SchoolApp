@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>School.Payroll.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\Payroll\Payroll.Domain\Payroll.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Payroll\Payroll.Contracts\Payroll.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Payroll\Payroll.Application\Payroll.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Payroll\Payroll.Infrastructure\Payroll.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -50,6 +50,23 @@ public static class AcademicsEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
         }).RequireAuthorization("perm:exams.manage").WithName("AddExamSubject");
 
+        academics.MapPut("/exams/{id:guid}/subjects/{examSubjectId:guid}", async (Guid id, Guid examSubjectId, AddSubjectRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var command = new UpdateExamSubjectCommand(id, examSubjectId, req.SubjectId, req.ClassRoomId, req.MaxMarks, req.PassingMarks, req.Weightage, req.DisplayOrder, req.ExamDate, req.StartTime, req.EndTime, req.RoomNumber);
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:exams.manage").WithName("UpdateExamSubject");
+
+        academics.MapDelete("/exams/{id:guid}/subjects/{examSubjectId:guid}", async (Guid id, Guid examSubjectId, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new DeleteExamSubjectCommand(id, examSubjectId), ct);
+            return result.IsSuccess
+                ? Results.NoContent()
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:exams.manage").WithName("DeleteExamSubject");
+
         // Grade Scales
         academics.MapPost("/grade-scales", async (CreateOrUpdateGradeScaleCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {

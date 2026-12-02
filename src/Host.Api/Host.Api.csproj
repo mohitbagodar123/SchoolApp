@@ -25,6 +25,8 @@
     <ProjectReference Include="..\Modules\Dashboard\Dashboard.Infrastructure\Dashboard.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Fees\Fees.Api\Fees.Api.csproj" />
     <ProjectReference Include="..\Modules\Fees\Fees.Infrastructure\Fees.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Payroll\Payroll.Api\Payroll.Api.csproj" />
+    <ProjectReference Include="..\Modules\Payroll\Payroll.Infrastructure\Payroll.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

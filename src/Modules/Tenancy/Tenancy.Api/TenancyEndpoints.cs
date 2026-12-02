@@ -85,6 +85,22 @@ public static class TenancyEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).RequireAuthorization("perm:school.manage").WithName("UpdateSchoolSettings");
 
+        school.MapGet("/settings/staff-attendance", async (IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetStaffAttendanceSettingsQuery(), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("GetStaffAttendanceSettings");
+
+        school.MapPut("/settings/staff-attendance", async (UpdateStaffAttendanceSettingsCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:school.manage").WithName("UpdateStaffAttendanceSettings");
+
         // Academic Structure
         var academic = endpoints.MapGroup("/api/v1/schools/current/academic")
             .WithTags("School - Academic Structure")

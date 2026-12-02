@@ -374,6 +374,47 @@ final pendingSyncCountProvider = StreamProvider<int>((ref) {
   return manager.pendingCountStream;
 });
 
+String childIdOf(Map<String, dynamic> child) =>
+    (child['studentId'] ?? child['id'] ?? '').toString();
+
+String childNameOf(Map<String, dynamic> child) {
+  final full = child['fullName']?.toString().trim() ?? '';
+  if (full.isNotEmpty) return full;
+  final combined = '${child['firstName'] ?? ''} ${child['lastName'] ?? ''}'.trim();
+  return combined.isNotEmpty ? combined : 'Student';
+}
+
+String childClassLabelOf(Map<String, dynamic> child) {
+  final className = child['className']?.toString().trim() ?? '';
+  final sectionName = child['sectionName']?.toString().trim() ?? '';
+  if (className.isNotEmpty && sectionName.isNotEmpty) {
+    return '$className - $sectionName';
+  }
+  if (className.isNotEmpty) return className;
+  final adm = child['admissionNumber']?.toString().trim() ?? '';
+  return adm.isNotEmpty ? '${childNameOf(child)} ($adm)' : childNameOf(child);
+}
+
+Map<String, dynamic>? resolveSelectedChild(
+  List<Map<String, dynamic>> children,
+  String? selectedChildId,
+) {
+  if (children.isEmpty) return null;
+  if (selectedChildId != null && selectedChildId.isNotEmpty) {
+    for (final child in children) {
+      if (childIdOf(child) == selectedChildId) {
+        return child;
+      }
+    }
+  }
+  return children.first;
+}
+
+final selectedChildIdProvider = StateProvider<String?>((ref) {
+  ref.watch(authProvider.select((a) => '${a.isAuthenticated}:${a.userId}:${a.isDemoMode}'));
+  return null;
+});
+
 final linkedChildrenProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
   final auth = ref.watch(authProvider);
   if (!auth.isAuthenticated || !auth.isParent) return const [];
@@ -383,6 +424,7 @@ final linkedChildrenProvider = FutureProvider<List<Map<String, dynamic>>>((ref) 
       {
         'studentId': '01918342-1234-7000-8000-000000000040',
         'id': '01918342-1234-7000-8000-000000000040',
+        'fullName': 'Aarav Sharma',
         'firstName': 'Aarav',
         'lastName': 'Sharma',
         'admissionNumber': 'ADM-2026-001',
@@ -390,7 +432,19 @@ final linkedChildrenProvider = FutureProvider<List<Map<String, dynamic>>>((ref) 
         'sectionName': 'A',
         'sectionId': '01918342-1234-7000-8000-000000000004',
         'rollNumber': '1',
-      }
+      },
+      {
+        'studentId': '01918342-1234-7000-9500-000000000002',
+        'id': '01918342-1234-7000-9500-000000000002',
+        'fullName': 'Ananya Sharma',
+        'firstName': 'Ananya',
+        'lastName': 'Sharma',
+        'admissionNumber': 'ADM-2026-142',
+        'className': 'Class 6',
+        'sectionName': 'B',
+        'sectionId': '01918342-1234-7000-8000-000000000012',
+        'rollNumber': '14',
+      },
     ];
   }
 

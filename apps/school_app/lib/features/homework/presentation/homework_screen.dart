@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/state/app_providers.dart';
+import '../../parent_portal/presentation/widgets/parent_child_selector.dart';
 
 class HomeworkScreen extends ConsumerStatefulWidget {
   const HomeworkScreen({super.key});
@@ -23,9 +24,11 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
   static const _defaultSubjectId = '01918342-1234-7000-8000-000000000099';
 
   List<Map<String, dynamic>> _assignments = [];
+  List<Map<String, dynamic>> _parentChildren = [];
   List<Map<String, String>> _sections = [];
   List<Map<String, String>> _students = [];
   String _selectedSectionId = _demoSectionId;
+  String _selectedStudentId = _demoStudentId;
   bool _loading = true;
   bool _fromOfflineCache = false;
 
@@ -40,14 +43,21 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
     final auth = ref.read(authProvider);
 
     if (auth.isDemoMode) {
+      final demoChildren = await ref.read(linkedChildrenProvider.future);
+      final active = resolveSelectedChild(demoChildren, ref.read(selectedChildIdProvider));
       setState(() {
+        _parentChildren = auth.isParent ? demoChildren : [];
         _assignments = _seedFallbackItems();
         _sections = [
           {'id': _demoSectionId, 'label': 'Class 10 - A'},
         ];
         _students = [
-          {'id': _demoStudentId, 'name': 'Aarav Sharma'},
+          {
+            'id': active == null ? _demoStudentId : childIdOf(active),
+            'name': active == null ? 'Aarav Sharma' : childNameOf(active),
+          },
         ];
+        _selectedStudentId = _students.first['id']!;
         _loading = false;
         _fromOfflineCache = true;
       });
@@ -58,6 +68,7 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
       final api = ref.read(apiClientProvider);
       if (auth.isParent) {
         final children = await ref.read(linkedChildrenProvider.future);
+        _parentChildren = children;
         if (children.isEmpty) {
           if (!mounted) return;
           setState(() {
@@ -68,20 +79,24 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
           });
           return;
         }
+        final active = resolveSelectedChild(children, ref.read(selectedChildIdProvider))!;
+        final activeId = childIdOf(active);
+        if (ref.read(selectedChildIdProvider) != activeId) {
+          ref.read(selectedChildIdProvider.notifier).state = activeId;
+        }
+        _selectedStudentId = activeId;
+        _selectedSectionId = (active['sectionId'] ?? _demoSectionId).toString();
         _sections = children
             .where((c) => c['sectionId'] != null)
             .map((c) => {
                   'id': c['sectionId'].toString(),
-                  'label': '${c['className'] ?? ''} - ${c['sectionName'] ?? ''}'.trim(),
+                  'label': childClassLabelOf(c),
                 })
             .toList();
-        if (_sections.isNotEmpty) {
-          _selectedSectionId = _sections.first['id']!;
-        }
         _students = children
             .map((c) => {
-                  'id': (c['studentId'] ?? c['id']).toString(),
-                  'name': '${c['firstName'] ?? ''} ${c['lastName'] ?? ''}'.trim(),
+                  'id': childIdOf(c),
+                  'name': childNameOf(c),
                 })
             .toList();
       } else {
@@ -352,7 +367,9 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
   }
 
   Future<void> _toggleCompletion(Map<String, dynamic> hw, bool completed) async {
-    final targetStudentId = _students.isNotEmpty ? _students.first['id']! : _demoStudentId;
+    final targetStudentId = _selectedStudentId.isNotEmpty
+        ? _selectedStudentId
+        : (_students.isNotEmpty ? _students.first['id']! : _demoStudentId);
     if (ref.read(authProvider).isDemoMode) {
       setState(() {
         hw['completions'] = [
@@ -400,6 +417,15 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
           : null,
       body: Column(
         children: [
+          if (ref.watch(authProvider).isParent && _parentChildren.length > 1)
+            ParentChildSelector(
+              children: _parentChildren,
+              selectedChildId: ref.watch(selectedChildIdProvider),
+              onSelect: (child) {
+                ref.read(selectedChildIdProvider.notifier).state = childIdOf(child);
+                _loadHomework();
+              },
+            ),
           if (_fromOfflineCache)
             Container(
               width: double.infinity,
@@ -439,7 +465,9 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                         itemBuilder: (context, index) {
                           final hw = _assignments[index];
                           final completions = (hw['completions'] as List<dynamic>? ?? []);
-                          final isDone = completions.any((c) => c['isCompleted'] == true);
+                          final isDone = completions.any((c) =>
+                              c['isCompleted'] == true &&
+                              (c['studentId'] == null || c['studentId'].toString() == _selectedStudentId));
 
                           return Card(
                             elevation: 0,

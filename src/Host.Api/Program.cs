@@ -29,6 +29,8 @@ using School.Dashboard.Api;
 using School.Dashboard.Infrastructure;
 using School.Fees.Api;
 using School.Fees.Infrastructure;
+using School.Payroll.Api;
+using School.Payroll.Infrastructure;
 using School.Host.Api;
 using School.Host.Api.Middleware;
 using School.Host.Api.Security;
@@ -97,6 +99,9 @@ builder.Services.AddDashboardModule(builder.Configuration);
 
 // Register Fees Module
 builder.Services.AddFeesModule(builder.Configuration);
+
+// Register Payroll Module
+builder.Services.AddPayrollModule(builder.Configuration);
 
 // Add Authentication & JWT Bearer
 var jwtSecret = builder.Configuration["Jwt:SigningKey"]!;
@@ -283,6 +288,9 @@ app.MapDashboardEndpoints();
 
 // Map Fees Module Endpoints
 app.MapFeesEndpoints();
+
+// Map Payroll Module Endpoints
+app.MapPayrollEndpoints();
 
 app.Run();
 

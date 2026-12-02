@@ -11,6 +11,11 @@ public interface IAttendanceDbContext
     DbSet<AttendanceEditRequest> EditRequests { get; }
     DbSet<LeaveRequest> LeaveRequests { get; }
     DbSet<ProcessedSyncOp> ProcessedSyncOps { get; }
+    DbSet<StaffAttendanceRecord> StaffAttendanceRecords { get; }
+    DbSet<StaffAttendanceOverrideRequest> StaffAttendanceOverrideRequests { get; }
+    DbSet<StaffLeaveRequest> StaffLeaveRequests { get; }
+    DbSet<StaffLeaveBalance> StaffLeaveBalances { get; }
+    DbSet<SchoolHoliday> SchoolHolidays { get; }
 
     Task<long> NextSyncSeqAsync(CancellationToken cancellationToken = default);
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

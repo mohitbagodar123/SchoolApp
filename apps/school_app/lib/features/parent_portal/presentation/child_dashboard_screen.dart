@@ -74,7 +74,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
     ),
   ];
 
-  List<ChildProfile> _children = _demoChildren;
+  List<ChildProfile> _children = [];
   List<Map<String, dynamic>> _notices = [];
   int _selectedChildIndex = 0;
   bool _loading = false;
@@ -82,7 +82,13 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    _loadLiveChildren();
+    final auth = ref.read(authProvider);
+    if (auth.isDemoMode) {
+      _children = _demoChildren;
+    } else {
+      _loading = true;
+      _loadLiveChildren();
+    }
   }
 
   Future<void> _loadLiveChildren() async {
@@ -103,6 +109,26 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
         rawChildren = await api.searchStudents();
       }
 
+      final sectionLabelMap = <String, String>{};
+      final classLabelMap = <String, String>{};
+      try {
+        final classesRaw = await api.getAcademicClasses();
+        for (final c in classesRaw.whereType<Map>()) {
+          final classId = (c['id'] ?? '').toString();
+          final className = (c['name'] ?? '').toString();
+          if (classId.isNotEmpty && className.isNotEmpty) {
+            classLabelMap[classId] = className;
+          }
+          for (final s in (c['sections'] as List<dynamic>? ?? []).whereType<Map>()) {
+            final secId = (s['id'] ?? '').toString();
+            final secName = (s['name'] ?? '').toString();
+            if (secId.isNotEmpty && className.isNotEmpty) {
+              sectionLabelMap[secId] = secName.isNotEmpty ? '$className - Section $secName' : className;
+            }
+          }
+        }
+      } catch (_) {}
+
       final today = DateTime.now();
       final todayIso = '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
 
@@ -111,9 +137,13 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
         final m = raw as Map<String, dynamic>;
         final id = (m['studentId'] ?? m['id']).toString();
         final sectionId = (m['sectionId'] ?? '').toString();
+        final classRoomId = (m['classRoomId'] ?? '').toString();
         final name = (m['fullName'] ?? '${m['firstName'] ?? ''} ${m['lastName'] ?? ''}').toString().trim();
         final adm = (m['admissionNumber'] ?? '-').toString();
         final roll = (m['rollNumber'] ?? '-').toString();
+        final resolvedClassName = (m['className']?.toString().trim().isNotEmpty == true)
+            ? m['className'].toString()
+            : (sectionLabelMap[sectionId] ?? classLabelMap[classRoomId] ?? 'Enrolled Student');
 
         var attPct = 100.0;
         var todayStatus = 'Present';
@@ -171,7 +201,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
           id: id,
           sectionId: sectionId,
           name: name.isEmpty ? 'Student' : name,
-          className: (m['className'] ?? 'Enrolled Student').toString(),
+          className: resolvedClassName,
           admissionNumber: adm,
           rollNumber: roll,
           todayStatus: todayStatus,
@@ -192,14 +222,17 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
       } catch (_) {}
 
       if (!mounted) return;
+      final savedId = ref.read(selectedChildIdProvider);
+      final matchedIdx = savedId == null ? -1 : profiles.indexWhere((p) => p.id == savedId);
       setState(() {
-        if (profiles.isNotEmpty) {
-          _children = profiles;
-          _selectedChildIndex = 0;
-        }
+        _children = profiles;
+        _selectedChildIndex = matchedIdx >= 0 ? matchedIdx : 0;
         _notices = inbox;
         _loading = false;
       });
+      if (profiles.isNotEmpty && matchedIdx < 0) {
+        ref.read(selectedChildIdProvider.notifier).state = profiles.first.id;
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -209,7 +242,43 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = VidyalayaLocalizations.of(context);
-    final activeChild = _children[_selectedChildIndex.clamp(0, _children.length - 1)];
+    if (_loading && _children.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_children.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.family_restroom_outlined, size: 56, color: AppColors.textMuted),
+              const SizedBox(height: 12),
+              Text(
+                l10n.isHindi
+                    ? 'आपके मोबाइल नंबर से कोई छात्र जुड़ा नहीं मिला।'
+                    : 'No linked children found for your mobile number.',
+                style: AppTypography.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                onPressed: _loadLiveChildren,
+                icon: const Icon(Icons.refresh),
+                label: Text(l10n.isHindi ? 'रीफ़्रेश' : 'Refresh'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final savedChildId = ref.watch(selectedChildIdProvider);
+    final savedIdx = savedChildId == null ? -1 : _children.indexWhere((c) => c.id == savedChildId);
+    final effectiveIndex = savedIdx >= 0 ? savedIdx : _selectedChildIndex.clamp(0, _children.length - 1);
+    final activeChild = _children[effectiveIndex];
+    final reportCardRoute =
+        '/parent/report-card?name=${Uri.encodeComponent(activeChild.name)}&adm=${Uri.encodeComponent(activeChild.admissionNumber)}&roll=${Uri.encodeComponent(activeChild.rollNumber)}&className=${Uri.encodeComponent(activeChild.className)}';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -243,7 +312,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (context, index) {
                     final child = _children[index];
-                    final isSelected = index == _selectedChildIndex;
+                    final isSelected = index == effectiveIndex;
 
                     return FilterChip(
                       selected: isSelected,
@@ -264,7 +333,10 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                         color: isSelected ? Colors.white : AppColors.textPrimary,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                       ),
-                      onSelected: (_) => setState(() => _selectedChildIndex = index),
+                      onSelected: (_) {
+                        setState(() => _selectedChildIndex = index);
+                        ref.read(selectedChildIdProvider.notifier).state = child.id;
+                      },
                     );
                   },
                 ),
@@ -436,7 +508,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                             ),
                           ),
                           InkWell(
-                            onTap: () => context.push('/parent/report-card'),
+                            onTap: () => context.push(reportCardRoute),
                             child: Text(
                               l10n.isHindi ? 'प्रगति पत्र खोलें →' : 'View Report Card →',
                               style: AppTypography.bodySmall.copyWith(
@@ -482,7 +554,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                         iconColor: AppColors.primary,
                         title: l10n.isHindi ? 'रिपोर्ट कार्ड' : 'Report Card',
                         subtitle: l10n.isHindi ? 'परीक्षा परिणाम देखें' : 'View exam results',
-                        onTap: () => context.push('/parent/report-card'),
+                        onTap: () => context.push(reportCardRoute),
                       ),
                     ),
                     SizedBox(

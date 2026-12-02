@@ -69,6 +69,24 @@ class VidyalayaLocalizations {
   String get approveAndPublish => isHindi ? 'स्वीकार करें और प्रकाशित करें' : 'Approve & Publish';
   String get reportCard => isHindi ? 'प्रगति पत्र (Report Card)' : 'Report Card';
   String get downloadPdf => isHindi ? 'पीडीएफ डाउनलोड करें' : 'Download PDF';
+  String get allClasses => isHindi ? 'सभी कक्षाएं' : 'All Classes';
+  String get scheduleSubject => isHindi ? 'विषय शेड्यूल करें' : 'Schedule Subject';
+  String get editSchedule => isHindi ? 'शेड्यूल संपादित करें' : 'Edit Schedule';
+  String get timeslot => isHindi ? 'समय स्लॉट' : 'Timeslot';
+  String get roomOrHall => isHindi ? 'कक्ष / हॉल' : 'Room / Hall';
+  String get maxMarks => isHindi ? 'अधिकतम अंक' : 'Max Marks';
+  String get passMarks => isHindi ? 'उत्तीर्ण अंक' : 'Pass Marks';
+  String get weightage => isHindi ? 'भार %' : 'Weightage %';
+  String get noExamSubjectsYet => isHindi ? 'इस कक्षा के लिए अभी कोई विषय शेड्यूल नहीं है।' : 'No subjects scheduled for this class yet.';
+  String get morningSlot => isHindi ? 'सुबह (09:00 - 12:00)' : 'Morning (09:00 AM - 12:00 PM)';
+  String get midDaySlot => isHindi ? 'मध्याह्न (10:00 - 01:00)' : 'Mid-Day (10:00 AM - 01:00 PM)';
+  String get afternoonSlot => isHindi ? 'दोपहर (01:30 - 04:30)' : 'Afternoon (01:30 PM - 04:30 PM)';
+  String get customSlot => isHindi ? 'कस्टम समय' : 'Custom';
+  String get clashWarningClass => isHindi ? 'चेतावनी: इस कक्षा के लिए इस दिनांक व समय पर पहले से एक परीक्षा तय है।' : 'Warning: This class already has an exam scheduled in this date & timeslot.';
+  String get clashWarningRoom => isHindi ? 'चेतावनी: यह कक्ष/हॉल इस दिनांक व समय पर पहले से आवंटित है।' : 'Warning: This room/hall is already assigned in this date & timeslot.';
+  String get removeSchedule => isHindi ? 'शेड्यूल हटाएं' : 'Remove';
+  String get cancel => isHindi ? 'रद्द करें' : 'Cancel';
+  String get save => isHindi ? 'सहेजें' : 'Save';
 
   // Parent Portal
   String get todayStatus => isHindi ? 'आज की स्थिति' : 'Today\'s Status';

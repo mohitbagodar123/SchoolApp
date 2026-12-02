@@ -113,6 +113,7 @@ public class TenancyDbContext : DbContext, ITenancyDbContext
             b.HasIndex(s => s.TenantId).IsUnique();
             b.Property(s => s.AttendanceMode).HasMaxLength(20).IsRequired();
             b.Property(s => s.GradingScheme).HasMaxLength(50).IsRequired();
+            b.Property(s => s.PayrollDayBasis).HasMaxLength(20).IsRequired();
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
 
