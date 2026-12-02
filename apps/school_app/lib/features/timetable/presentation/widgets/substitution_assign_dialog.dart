@@ -1,6 +1,8 @@
+import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/errors/error_presenter.dart';
 import '../../../../core/state/app_providers.dart';
 import '../../models/timetable_item.dart';
 
@@ -33,7 +35,7 @@ class _SubstitutionAssignDialogState extends ConsumerState<SubstitutionAssignDia
 
   bool _isLoading = true;
   bool _isSubmitting = false;
-  String? _errorMessage;
+  Object? _error;
 
   List<AvailableSubstituteItem> _availableTeachers = [];
   String? _selectedSubstituteId;
@@ -56,7 +58,7 @@ class _SubstitutionAssignDialogState extends ConsumerState<SubstitutionAssignDia
   Future<void> _loadAvailableSubstitutes() async {
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _error = null;
     });
 
     try {
@@ -93,7 +95,7 @@ class _SubstitutionAssignDialogState extends ConsumerState<SubstitutionAssignDia
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+          _error = e;
         });
       }
     }
@@ -101,13 +103,18 @@ class _SubstitutionAssignDialogState extends ConsumerState<SubstitutionAssignDia
 
   Future<void> _submit() async {
     if (_selectedSubstituteId == null) {
-      setState(() => _errorMessage = 'Please select a substitute teacher');
+      setState(
+        () => _error = const ApiErrorInfo(
+          category: ApiErrorCategory.validation,
+          message: 'Please select a substitute teacher',
+        ),
+      );
       return;
     }
 
     setState(() {
       _isSubmitting = true;
-      _errorMessage = null;
+      _error = null;
     });
 
     try {
@@ -137,7 +144,7 @@ class _SubstitutionAssignDialogState extends ConsumerState<SubstitutionAssignDia
       if (mounted) {
         setState(() {
           _isSubmitting = false;
-          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+          _error = e;
         });
       }
     }
@@ -213,15 +220,11 @@ class _SubstitutionAssignDialogState extends ConsumerState<SubstitutionAssignDia
               ),
               const SizedBox(height: 16),
 
-              if (_errorMessage != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.error.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-                  ),
-                  child: Text(_errorMessage!, style: const TextStyle(color: AppColors.error, fontSize: 13)),
+              if (_error != null) ...[
+                ErrorPresenter.buildBanner(
+                  context,
+                  _error!,
+                  onDismiss: () => setState(() => _error = null),
                 ),
                 const SizedBox(height: 16),
               ],

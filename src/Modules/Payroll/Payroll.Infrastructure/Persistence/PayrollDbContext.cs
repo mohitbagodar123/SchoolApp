@@ -85,5 +85,7 @@ public class PayrollDbContext : DbContext, IPayrollDbContext
             b.Property(l => l.NetPayable).HasPrecision(14, 2);
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
+
+        School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);
     }
 }

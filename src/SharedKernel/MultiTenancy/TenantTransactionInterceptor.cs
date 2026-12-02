@@ -1,6 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 
@@ -16,15 +17,56 @@ public class TenantTransactionInterceptor : DbTransactionInterceptor, IDbCommand
     private readonly ITenantContext _tenantContext;
     private readonly ISystemScope _systemScope;
     private readonly ILogger<TenantTransactionInterceptor> _logger;
+    private readonly string? _defaultConnectionString;
+    private readonly string? _systemScopeConnectionString;
 
     public TenantTransactionInterceptor(
         ITenantContext tenantContext,
         ISystemScope systemScope,
-        ILogger<TenantTransactionInterceptor> logger)
+        ILogger<TenantTransactionInterceptor> logger,
+        IConfiguration? configuration = null)
     {
         _tenantContext = tenantContext;
         _systemScope = systemScope;
         _logger = logger;
+        _defaultConnectionString = configuration?.GetConnectionString("Default");
+        _systemScopeConnectionString = configuration?.GetConnectionString("SystemScope");
+    }
+
+    public InterceptionResult ConnectionOpening(
+        DbConnection connection,
+        ConnectionEventData eventData,
+        InterceptionResult result)
+    {
+        ApplyConnectionScope(connection);
+        return result;
+    }
+
+    public ValueTask<InterceptionResult> ConnectionOpeningAsync(
+        DbConnection connection,
+        ConnectionEventData eventData,
+        InterceptionResult result,
+        CancellationToken cancellationToken = default)
+    {
+        ApplyConnectionScope(connection);
+        return ValueTask.FromResult(result);
+    }
+
+    private void ApplyConnectionScope(DbConnection connection)
+    {
+        if (connection is not NpgsqlConnection npgsqlConn || npgsqlConn.State != ConnectionState.Closed)
+        {
+            return;
+        }
+
+        if (_systemScope.IsActive && !string.IsNullOrWhiteSpace(_systemScopeConnectionString))
+        {
+            npgsqlConn.ConnectionString = _systemScopeConnectionString;
+        }
+        else if (!_systemScope.IsActive && !string.IsNullOrWhiteSpace(_defaultConnectionString))
+        {
+            npgsqlConn.ConnectionString = _defaultConnectionString;
+        }
     }
 
     public override DbTransaction TransactionStarted(
@@ -172,7 +214,7 @@ public class TenantTransactionInterceptor : DbTransactionInterceptor, IDbCommand
     {
         if (_systemScope.IsActive)
         {
-            _logger.LogInformation("System scope active. Reason: {Reason}", _systemScope.Reason);
+            _logger.LogDebug("System scope active. Reason: {Reason}", _systemScope.Reason);
             return _tenantContext.HasTenant ? _tenantContext.TenantId : null;
         }
 
@@ -229,7 +271,7 @@ public class TenantTransactionInterceptor : DbTransactionInterceptor, IDbCommand
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Skipping PostgreSQL tenant context reset on connection close.");
+            _logger.LogWarning(ex, "Failed to reset PostgreSQL tenant context on connection close.");
         }
     }
 
@@ -246,7 +288,7 @@ public class TenantTransactionInterceptor : DbTransactionInterceptor, IDbCommand
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Skipping PostgreSQL tenant context reset on connection close.");
+            _logger.LogWarning(ex, "Failed to reset PostgreSQL tenant context on connection close.");
         }
     }
 

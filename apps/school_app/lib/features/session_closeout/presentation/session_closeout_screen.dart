@@ -1,0 +1,424 @@
+import 'package:design_system/design_system.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/state/app_providers.dart';
+
+class SessionCloseoutScreen extends ConsumerStatefulWidget {
+  const SessionCloseoutScreen({super.key});
+
+  @override
+  ConsumerState<SessionCloseoutScreen> createState() => _SessionCloseoutScreenState();
+}
+
+class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+  bool _loading = true;
+  bool _busy = false;
+
+  List<dynamic> _years = [];
+  List<dynamic> _classes = [];
+  String? _sourceYearId;
+  String? _targetYearId;
+  String? _sourceSectionId;
+  String? _targetClassId;
+  String? _targetSectionId;
+  String _rollStrategy = 'MeritOrder';
+  bool _blockOnFeeDues = false;
+
+  Map<String, dynamic>? _readiness;
+  Map<String, dynamic>? _promotionBatch;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _loadInitial();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadInitial() async {
+    setState(() => _loading = true);
+    final api = ref.read(apiClientProvider);
+    try {
+      final results = await Future.wait([
+        api.getAcademicYears(),
+        api.getAcademicClasses(),
+      ]);
+      if (!mounted) return;
+      _years = results[0];
+      _classes = results[1];
+
+      if (_years.isNotEmpty) {
+        final current = _years.cast<Map<String, dynamic>>().firstWhere(
+              (y) => y['isCurrent'] == true,
+              orElse: () => _years.first as Map<String, dynamic>,
+            );
+        _sourceYearId = current['id'].toString();
+        final other = _years.cast<Map<String, dynamic>>().where((y) => y['id'].toString() != _sourceYearId).toList();
+        if (other.isNotEmpty) _targetYearId = other.first['id'].toString();
+      }
+
+      if (_classes.isNotEmpty) {
+        final firstClass = _classes.first as Map<String, dynamic>;
+        final secs = (firstClass['sections'] as List<dynamic>?) ?? [];
+        if (secs.isNotEmpty) {
+          _sourceSectionId = (secs.first as Map<String, dynamic>)['id'].toString();
+        }
+        if (_classes.length > 1) {
+          final nextClass = _classes[1] as Map<String, dynamic>;
+          _targetClassId = nextClass['id'].toString();
+          final nextSecs = (nextClass['sections'] as List<dynamic>?) ?? [];
+          if (nextSecs.isNotEmpty) {
+            _targetSectionId = (nextSecs.first as Map<String, dynamic>)['id'].toString();
+          }
+        }
+      }
+
+      if (_sourceYearId != null) {
+        _readiness = await api.getSessionReadiness(_sourceYearId!);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to load session data: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _previewPromotion() async {
+    if (_sourceYearId == null || _targetYearId == null || _sourceSectionId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select source year, target year, and source section.')),
+      );
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      final batch = await ref.read(apiClientProvider).previewSectionPromotion({
+        'sourceAcademicYearId': _sourceYearId,
+        'targetAcademicYearId': _targetYearId,
+        'sourceSectionId': _sourceSectionId,
+        if (_targetClassId != null) 'defaultTargetClassRoomId': _targetClassId,
+        if (_targetSectionId != null) 'defaultTargetSectionId': _targetSectionId,
+        'rollNumberStrategy': _rollStrategy,
+      });
+      if (!mounted) return;
+      setState(() => _promotionBatch = batch);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Preview failed: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _executePromotion() async {
+    final batchId = _promotionBatch?['id']?.toString();
+    if (batchId == null) return;
+
+    setState(() => _busy = true);
+    try {
+      final res = await ref.read(apiClientProvider).executePromotionBatch(
+            batchId,
+            blockOnPendingFeeDues: _blockOnFeeDues,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Rollover complete: ${res['promotedCount']} promoted, ${res['detainedCount']} detained, ${res['graduatedCount']} graduated.',
+          ),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      await _previewPromotion();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Execution failed: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cloneTimetable() async {
+    if (_sourceYearId == null || _targetYearId == null) return;
+    setState(() => _busy = true);
+    try {
+      final res = await ref.read(apiClientProvider).cloneTimetableToYear(
+            sourceAcademicYearId: _sourceYearId!,
+            targetAcademicYearId: _targetYearId!,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Cloned ${res['slotsCopied']} timetable slots (${res['slotsSkipped']} skipped).'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Clone failed: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _rolloverLeaveBalances() async {
+    final now = DateTime.now();
+    setState(() => _busy = true);
+    try {
+      final res = await ref.read(apiClientProvider).rolloverStaffLeaveBalances(
+            sourceYear: now.year,
+            targetYear: now.year + 1,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Created ${res['balancesCreated']} leave balances for ${res['targetYear']}.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Leave rollover failed: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  List<Map<String, dynamic>> _allSectionOptions() {
+    final out = <Map<String, dynamic>>[];
+    for (final c in _classes) {
+      final cm = c as Map<String, dynamic>;
+      final secs = (cm['sections'] as List<dynamic>?) ?? [];
+      for (final s in secs) {
+        final sm = s as Map<String, dynamic>;
+        out.add({
+          'classId': cm['id'].toString(),
+          'sectionId': sm['id'].toString(),
+          'label': '${cm['name']} - ${sm['name']}',
+        });
+      }
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authProvider);
+    final isTeacher = auth.isTeacher;
+    final sections = _allSectionOptions();
+    final decisions = (_promotionBatch?['decisions'] as List<dynamic>?) ?? [];
+    final blockers = (_readiness?['blockers'] as List<dynamic>?) ?? [];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Session Closeout & Rollover'),
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: '1. Readiness'),
+            Tab(text: '2. Student Promotion'),
+            Tab(text: '3. New Session Setup'),
+          ],
+        ),
+        actions: [
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadInitial),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : TabBarView(
+              controller: _tabController,
+              children: [
+                // Tab 1: Readiness Checklist
+                ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    if (_readiness != null)
+                      Card(
+                        child: ListTile(
+                          leading: Icon(
+                            _readiness!['isReady'] == true ? Icons.check_circle : Icons.warning_amber_rounded,
+                            color: _readiness!['isReady'] == true ? AppColors.success : AppColors.warning,
+                            size: 32,
+                          ),
+                          title: Text(
+                            _readiness!['isReady'] == true
+                                ? 'Session is ready for closeout!'
+                                : 'Action needed before closing session',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(
+                            'Unapproved Mark Sheets: ${_readiness!['unapprovedMarkSheetsCount']} • '
+                            'Published Report Cards: ${_readiness!['totalReportCardsPublished']}',
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    if (blockers.isEmpty)
+                      const Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Text('Zero academic blockers found. You can proceed to Student Promotion.'),
+                        ),
+                      )
+                    else
+                      ...blockers.map((b) {
+                        final bm = b as Map<String, dynamic>;
+                        return Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.error_outline, color: AppColors.warning),
+                            title: Text(bm['category']?.toString() ?? 'Blocker'),
+                            subtitle: Text(bm['message']?.toString() ?? ''),
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+
+                // Tab 2: Student Promotion
+                Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 220,
+                            child: DropdownButtonFormField<String>(
+                              initialValue: _sourceSectionId,
+                              decoration: const InputDecoration(labelText: 'From Class/Section'),
+                              items: sections
+                                  .map((s) => DropdownMenuItem<String>(
+                                        value: s['sectionId']?.toString(),
+                                        child: Text(s['label']?.toString() ?? ''),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) => setState(() => _sourceSectionId = v),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 220,
+                            child: DropdownButtonFormField<String>(
+                              initialValue: _targetSectionId,
+                              decoration: const InputDecoration(labelText: 'Promote To (blank = Graduate)'),
+                              items: <DropdownMenuItem<String>>[
+                                const DropdownMenuItem<String>(value: null, child: Text('Outgoing / Graduate')),
+                                ...sections.map(
+                                  (s) => DropdownMenuItem<String>(
+                                    value: s['sectionId']?.toString(),
+                                    child: Text(s['label']?.toString() ?? ''),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (v) {
+                                final match = sections.where((s) => s['sectionId'] == v).firstOrNull;
+                                setState(() {
+                                  _targetSectionId = v;
+                                  _targetClassId = match?['classId'];
+                                });
+                              },
+                            ),
+                          ),
+                          SizedBox(
+                            width: 180,
+                            child: DropdownButtonFormField<String>(
+                              initialValue: _rollStrategy,
+                              decoration: const InputDecoration(labelText: 'Roll No. Order'),
+                              items: const [
+                                DropdownMenuItem(value: 'MeritOrder', child: Text('Merit (Marks Rank)')),
+                                DropdownMenuItem(value: 'Alphabetical', child: Text('Alphabetical')),
+                                DropdownMenuItem(value: 'KeepExisting', child: Text('Keep Existing')),
+                              ],
+                              onChanged: (v) => setState(() => _rollStrategy = v ?? 'MeritOrder'),
+                            ),
+                          ),
+                          ElevatedButton.icon(
+                            onPressed: _busy ? null : _previewPromotion,
+                            icon: const Icon(Icons.preview),
+                            label: const Text('Generate Preview'),
+                          ),
+                          if (!isTeacher && _promotionBatch != null && _promotionBatch!['status'] == 'Draft')
+                            ElevatedButton.icon(
+                              onPressed: _busy ? null : _executePromotion,
+                              icon: const Icon(Icons.done_all),
+                              label: const Text('Execute Rollover'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (!isTeacher)
+                      SwitchListTile(
+                        title: const Text('Block execution if any student has unpaid fee dues'),
+                        value: _blockOnFeeDues,
+                        onChanged: (v) => setState(() => _blockOnFeeDues = v),
+                      ),
+                    Expanded(
+                      child: decisions.isEmpty
+                          ? const Center(child: Text('Click "Generate Preview" to calculate merit rank, attendance %, and fee dues.'))
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(12),
+                              itemCount: decisions.length,
+                              itemBuilder: (_, i) {
+                                final d = decisions[i] as Map<String, dynamic>;
+                                final dues = (d['pendingFeeDues'] as num?)?.toDouble() ?? 0;
+                                return Card(
+                                  child: ListTile(
+                                    leading: CircleAvatar(child: Text(d['newRollNumber']?.toString() ?? '-')),
+                                    title: Text('${d['studentName']} (${d['admissionNumber']})'),
+                                    subtitle: Text(
+                                      'Marks: ${d['annualPercentage']}% (Rank #${d['meritRank']}) • '
+                                      'Attendance: ${d['attendancePercentage']}%'
+                                      '${dues > 0 ? ' • Pending Dues: ₹${dues.toStringAsFixed(0)}' : ''}',
+                                    ),
+                                    trailing: Chip(label: Text(d['outcome']?.toString() ?? 'Promote')),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+
+                // Tab 3: New Session Setup
+                ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.table_chart),
+                        title: const Text('Clone Timetable Slots to New Academic Year'),
+                        subtitle: const Text('Copies all class & teacher periods so staff do not rebuild schedules from scratch.'),
+                        trailing: ElevatedButton(
+                          onPressed: _busy || isTeacher ? null : _cloneTimetable,
+                          child: const Text('Clone Timetable'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.event_available),
+                        title: const Text('Rollover Staff Leave Balances'),
+                        subtitle: const Text('Allocates next year CL/SL/EL quotas and carries forward unused Earned Leave.'),
+                        trailing: ElevatedButton(
+                          onPressed: _busy || isTeacher ? null : _rolloverLeaveBalances,
+                          child: const Text('Rollover Leaves'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+}

@@ -1,0 +1,121 @@
+using Microsoft.EntityFrameworkCore;
+using School.Academics.Application.Common;
+using School.Academics.Contracts;
+using School.Attendance.Contracts;
+using School.Records.Contracts;
+using School.SharedKernel.MultiTenancy;
+
+namespace School.Academics.Infrastructure.Services;
+
+public class SessionAcademicsService : ISessionAcademicsService
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly IStudentDirectory _studentDirectory;
+    private readonly IAttendanceService _attendanceService;
+    private readonly ISystemScope _systemScope;
+
+    public SessionAcademicsService(
+        IAcademicsDbContext db,
+        IStudentDirectory studentDirectory,
+        IAttendanceService attendanceService,
+        ISystemScope systemScope)
+    {
+        _db = db;
+        _studentDirectory = studentDirectory;
+        _attendanceService = attendanceService;
+        _systemScope = systemScope;
+    }
+
+    public async Task<List<SectionAnnualStudentSummaryDto>> GetSectionAnnualSummariesAsync(
+        Guid tenantId,
+        Guid academicYearId,
+        Guid sectionId,
+        CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin($"SessionAcademicsService.GetSectionAnnualSummariesAsync: tenant={tenantId}, section={sectionId}");
+
+        var students = await _studentDirectory.GetStudentsBySectionAsync(tenantId, sectionId, cancellationToken);
+        if (students.Count == 0)
+        {
+            return [];
+        }
+
+        var examIds = await _db.Exams
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(e => e.TenantId == tenantId && e.AcademicYearId == academicYearId)
+            .Select(e => e.Id)
+            .ToListAsync(cancellationToken);
+
+        var examSubjects = await _db.ExamSubjects
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(es => es.TenantId == tenantId && examIds.Contains(es.ExamId))
+            .Select(es => new { es.Id, es.MaxMarks })
+            .ToListAsync(cancellationToken);
+
+        var examSubjectIds = examSubjects.Select(es => es.Id).ToList();
+        var maxMarksByExamSubject = examSubjects.ToDictionary(es => es.Id, es => es.MaxMarks);
+
+        var studentIds = students.Select(s => s.Id).ToHashSet();
+        var entries = await _db.MarkEntries
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(me => me.MarkSheet)
+            .Where(me => me.TenantId == tenantId &&
+                         studentIds.Contains(me.StudentId) &&
+                         me.MarkSheet != null &&
+                         examSubjectIds.Contains(me.MarkSheet.ExamSubjectId))
+            .ToListAsync(cancellationToken);
+
+        var entriesByStudent = entries.GroupBy(e => e.StudentId).ToDictionary(g => g.Key, g => g.ToList());
+
+        var rawList = new List<(Guid StudentId, string Name, string AdmNo, decimal Obtained, decimal Max, decimal Pct, decimal AttPct, string Outcome)>();
+
+        foreach (var s in students)
+        {
+            decimal obtained = 0m;
+            decimal maxTotal = 0m;
+            if (entriesByStudent.TryGetValue(s.Id, out var sEntries))
+            {
+                foreach (var entry in sEntries)
+                {
+                    if (entry.MarkSheet is null) continue;
+                    var max = maxMarksByExamSubject.TryGetValue(entry.MarkSheet.ExamSubjectId, out var m)
+                        ? m
+                        : 100m;
+                    maxTotal += max;
+                    if (!entry.IsAbsent && entry.MarksObtained.HasValue)
+                    {
+                        obtained += entry.MarksObtained.Value;
+                    }
+                }
+            }
+
+            var pct = maxTotal > 0 ? Math.Round((obtained / maxTotal) * 100m, 2) : 100m;
+            var attSummary = await _attendanceService.GetStudentAttendanceSummaryAsync(tenantId, s.Id, cancellationToken);
+            var attPct = (decimal)(attSummary?.AttendancePercentage ?? 100.0);
+
+            var outcome = (pct >= 33m && attPct >= 75m) ? "Promote" : "Detain";
+            rawList.Add((s.Id, s.FullName, s.AdmissionNumber, obtained, maxTotal, pct, attPct, outcome));
+        }
+
+        // Rank by AnnualPercentage descending, alphabetical tie-break
+        var ranked = rawList
+            .OrderByDescending(x => x.Pct)
+            .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Select((x, idx) => new SectionAnnualStudentSummaryDto(
+                x.StudentId,
+                x.Name,
+                x.AdmNo,
+                x.Obtained,
+                x.Max,
+                x.Pct,
+                x.AttPct,
+                x.Outcome,
+                idx + 1))
+            .ToList();
+
+        return ranked;
+    }
+}

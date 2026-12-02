@@ -17,7 +17,8 @@ public record CreateStaffCommand(
     string Email,
     string Mobile,
     string Role = "Teacher",
-    string? Designation = null) : ICommand<StaffDto>;
+    string? Designation = null,
+    string? PhotoUrl = null) : ICommand<StaffDto>;
 
 public class CreateStaffCommandValidator : AbstractValidator<CreateStaffCommand>
 {
@@ -81,6 +82,7 @@ public class CreateStaffCommandHandler : ICommandHandler<CreateStaffCommand, Sta
             Mobile = command.Mobile.Trim(),
             Role = command.Role.Trim(),
             Designation = command.Designation?.Trim(),
+            PhotoUrl = string.IsNullOrWhiteSpace(command.PhotoUrl) ? null : command.PhotoUrl.Trim(),
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         };
@@ -99,7 +101,8 @@ public class CreateStaffCommandHandler : ICommandHandler<CreateStaffCommand, Sta
             staff.Email,
             staff.Mobile,
             staff.Role,
-            staff.Designation));
+            staff.Designation,
+            staff.PhotoUrl));
     }
 }
 
@@ -274,5 +277,77 @@ public class SoftDeleteStaffCommandHandler : ICommandHandler<SoftDeleteStaffComm
         await _db.SaveChangesAsync(cancellationToken);
 
         return Result<bool>.Success(true);
+    }
+}
+
+public record UpdateStaffPhotoCommand(Guid StaffId, string PhotoUrl) : ICommand<string>;
+
+public class UpdateStaffPhotoCommandHandler : ICommandHandler<UpdateStaffPhotoCommand, string>
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public UpdateStaffPhotoCommandHandler(IRecordsDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<string>> HandleAsync(UpdateStaffPhotoCommand command, CancellationToken cancellationToken = default)
+    {
+        if (!_tenantContext.TenantId.HasValue || _tenantContext.TenantId.Value == Guid.Empty)
+        {
+            return Result<string>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var staff = await _db.Staff.FirstOrDefaultAsync(
+            s => s.Id == command.StaffId && s.TenantId == _tenantContext.TenantId.Value && s.DeletedAt == null,
+            cancellationToken);
+
+        if (staff is null)
+        {
+            return Result<string>.Failure(Error.NotFound("STAFF_NOT_FOUND", "Staff member not found."));
+        }
+
+        staff.PhotoUrl = command.PhotoUrl.Trim();
+        staff.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+        return Result<string>.Success(staff.PhotoUrl);
+    }
+}
+
+public record UpdateStudentPhotoCommand(Guid StudentId, string PhotoUrl) : ICommand<string>;
+
+public class UpdateStudentPhotoCommandHandler : ICommandHandler<UpdateStudentPhotoCommand, string>
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public UpdateStudentPhotoCommandHandler(IRecordsDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<string>> HandleAsync(UpdateStudentPhotoCommand command, CancellationToken cancellationToken = default)
+    {
+        if (!_tenantContext.TenantId.HasValue || _tenantContext.TenantId.Value == Guid.Empty)
+        {
+            return Result<string>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var student = await _db.Students.FirstOrDefaultAsync(
+            s => s.Id == command.StudentId && s.TenantId == _tenantContext.TenantId.Value && s.DeletedAt == null,
+            cancellationToken);
+
+        if (student is null)
+        {
+            return Result<string>.Failure(Error.NotFound("STUDENT_NOT_FOUND", "Student not found."));
+        }
+
+        student.PhotoUrl = command.PhotoUrl.Trim();
+        student.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+        return Result<string>.Success(student.PhotoUrl);
     }
 }

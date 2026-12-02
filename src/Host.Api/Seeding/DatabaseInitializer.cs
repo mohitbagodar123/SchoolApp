@@ -290,6 +290,7 @@ public static class DatabaseInitializer
                     "RowVersion" bigint NOT NULL,
                     CONSTRAINT "PK_staff" PRIMARY KEY ("Id")
                 );
+                ALTER TABLE records.staff ADD COLUMN IF NOT EXISTS "PhotoUrl" character varying(500);
                 ALTER TABLE records.staff ALTER COLUMN "CreatedBy" DROP NOT NULL;
                 CREATE UNIQUE INDEX IF NOT EXISTS "IX_staff_TenantId_EmployeeCode"
                     ON records.staff ("TenantId", "EmployeeCode");
@@ -428,6 +429,52 @@ public static class DatabaseInitializer
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS "IX_school_holidays_TenantId_Date"
                     ON attendance.school_holidays ("TenantId", "Date");
+
+                CREATE TABLE IF NOT EXISTS records.promotion_batches (
+                    "Id" uuid NOT NULL,
+                    "SourceAcademicYearId" uuid NOT NULL,
+                    "TargetAcademicYearId" uuid NOT NULL,
+                    "SourceSectionId" uuid NOT NULL,
+                    "RollNumberStrategy" character varying(20) NOT NULL,
+                    "Status" character varying(20) NOT NULL,
+                    "ExecutedByUserId" uuid,
+                    "ExecutedAt" timestamp with time zone,
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_promotion_batches" PRIMARY KEY ("Id")
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_promotion_batches_TenantId_SourceAcademicYearId_TargetAcademicYearId_SourceSectionId"
+                    ON records.promotion_batches ("TenantId", "SourceAcademicYearId", "TargetAcademicYearId", "SourceSectionId");
+
+                CREATE TABLE IF NOT EXISTS records.promotion_decisions (
+                    "Id" uuid NOT NULL,
+                    "BatchId" uuid NOT NULL,
+                    "StudentId" uuid NOT NULL,
+                    "StudentName" character varying(200) NOT NULL,
+                    "AdmissionNumber" character varying(50) NOT NULL,
+                    "AnnualPercentage" numeric(5,2) NOT NULL,
+                    "AttendancePercentage" numeric(5,2) NOT NULL,
+                    "MeritRank" integer NOT NULL,
+                    "PendingFeeDues" numeric(14,2) NOT NULL,
+                    "Outcome" character varying(20) NOT NULL,
+                    "TargetClassRoomId" uuid,
+                    "TargetSectionId" uuid,
+                    "NewRollNumber" character varying(20),
+                    "Remarks" character varying(300),
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL,
+                    CONSTRAINT "PK_promotion_decisions" PRIMARY KEY ("Id"),
+                    CONSTRAINT "FK_promotion_decisions_promotion_batches_BatchId"
+                        FOREIGN KEY ("BatchId") REFERENCES records.promotion_batches ("Id") ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_promotion_decisions_TenantId_BatchId_StudentId"
+                    ON records.promotion_decisions ("TenantId", "BatchId", "StudentId");
                 """;
             await upgradeCmd.ExecuteNonQueryAsync();
         }
@@ -458,19 +505,7 @@ public static class DatabaseInitializer
                       AND c.table_schema IN ('tenancy', 'records', 'attendance', 'academics', 'messaging', 'audit', 'dashboard', 'fees', 'payroll')
                   LOOP
                     tbl := quote_ident(r.table_schema) || '.' || quote_ident(r.table_name);
-                    IF r.column_name = 'tenant_id' THEN
-                      PERFORM platform.apply_tenant_rls(tbl);
-                    ELSE
-                      EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', tbl);
-                      EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', tbl);
-                      EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %s', tbl);
-                      EXECUTE format(
-                        'CREATE POLICY tenant_isolation ON %s ' ||
-                        '  USING (%I = nullif(current_setting(''app.tenant_id'', true), '''')::uuid) ' ||
-                        '  WITH CHECK (%I = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)',
-                        tbl, r.column_name, r.column_name
-                      );
-                    END IF;
+                    PERFORM platform.apply_tenant_rls(tbl);
                   END LOOP;
                 END $$;
                 """;

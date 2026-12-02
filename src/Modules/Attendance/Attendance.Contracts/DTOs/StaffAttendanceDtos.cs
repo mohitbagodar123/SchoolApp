@@ -35,7 +35,8 @@ public record StaffPresenceBoardItemDto(
     DateTimeOffset? CheckOutAt,
     double? DistanceMeters,
     bool IsOffline,
-    string? OverrideReason);
+    string? OverrideReason,
+    string? PhotoUrl = null);
 
 public record StaffPresenceBoardDto(
     DateOnly Date,

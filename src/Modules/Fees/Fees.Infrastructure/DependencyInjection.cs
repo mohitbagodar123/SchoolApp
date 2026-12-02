@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using School.Fees.Application.Commands;
 using School.Fees.Application.Common;
 using School.Fees.Application.Queries;
+using School.Fees.Contracts;
 using School.Fees.Contracts.DTOs;
 using School.Fees.Infrastructure.Persistence;
 using School.Fees.Infrastructure.Services;
@@ -34,6 +35,7 @@ public static class DependencyInjection
         }
 
         services.AddScoped<IFeesDbContext>(sp => sp.GetRequiredService<FeesDbContext>());
+        services.AddScoped<IFeeDuesService, FeeDuesService>();
         services.AddSingleton<IFeeReceiptPdfGenerator, QuestPdfFeeReceiptGenerator>();
 
         // Validators

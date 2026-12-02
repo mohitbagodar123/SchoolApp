@@ -37,18 +37,21 @@ CREATE SCHEMA IF NOT EXISTS messaging AUTHORIZATION school_owner;
 CREATE SCHEMA IF NOT EXISTS audit AUTHORIZATION school_owner;
 CREATE SCHEMA IF NOT EXISTS dashboard AUTHORIZATION school_owner;
 CREATE SCHEMA IF NOT EXISTS fees AUTHORIZATION school_owner;
+CREATE SCHEMA IF NOT EXISTS payroll AUTHORIZATION school_owner;
 
 -- 4. Schema Permissions
-GRANT USAGE ON SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees TO school_app, school_admin_bypass;
-GRANT CREATE ON SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees TO school_owner;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 
-ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees
+GRANT USAGE ON SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees, payroll TO school_app, school_admin_bypass;
+GRANT CREATE ON SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees, payroll TO school_owner;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees, payroll
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO school_app, school_admin_bypass;
 
-ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees
+ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA platform, identity, tenancy, records, attendance, academics, messaging, audit, dashboard, fees, payroll
   GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO school_app, school_admin_bypass;
 
--- 5. RLS Helper Function
+-- 5. RLS Helper Function (supports both PascalCase "TenantId" and snake_case tenant_id)
 CREATE OR REPLACE FUNCTION platform.apply_tenant_rls(table_name text)
 RETURNS void
 LANGUAGE plpgsql
@@ -57,8 +60,22 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
   resolved_table regclass;
+  tenant_col text;
 BEGIN
   resolved_table := table_name::regclass;
+
+  SELECT a.attname INTO tenant_col
+  FROM pg_catalog.pg_attribute a
+  WHERE a.attrelid = resolved_table
+    AND a.attnum > 0
+    AND NOT a.attisdropped
+    AND a.attname IN ('TenantId', 'tenant_id')
+  ORDER BY CASE a.attname WHEN 'TenantId' THEN 0 ELSE 1 END
+  LIMIT 1;
+
+  IF tenant_col IS NULL THEN
+    RAISE EXCEPTION 'Table % does not have a TenantId or tenant_id column.', resolved_table;
+  END IF;
 
   -- Enable and force row level security
   EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', resolved_table);
@@ -68,9 +85,9 @@ BEGIN
   EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %s', resolved_table);
   EXECUTE format(
     'CREATE POLICY tenant_isolation ON %s ' ||
-    '  USING (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid) ' ||
-    '  WITH CHECK (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)',
-    resolved_table
+    '  USING (%I = nullif(current_setting(''app.tenant_id'', true), '''')::uuid) ' ||
+    '  WITH CHECK (%I = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)',
+    resolved_table, tenant_col, tenant_col
   );
 END;
 $$;

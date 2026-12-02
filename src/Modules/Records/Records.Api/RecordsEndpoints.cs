@@ -180,8 +180,153 @@ public static class RecordsEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).RequireAuthorization("perm:staff.manage").WithName("RemoveTeachingAssignment");
 
+        // Session-End Promotions & Transfer Certificate
+        var promotions = endpoints.MapGroup("/api/v1/records/promotions")
+            .WithTags("Records - Promotions")
+            .RequireAuthorization();
+
+        promotions.MapPost("/preview", async (PreviewSectionPromotionCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:records.promotion.draft").WithName("PreviewSectionPromotion");
+
+        promotions.MapPut("/{batchId:guid}/decisions", async (Guid batchId, List<UpdatePromotionDecisionItem> decisions, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new UpdatePromotionBatchDecisionsCommand(batchId, decisions), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:records.promotion.draft").WithName("UpdatePromotionBatchDecisions");
+
+        promotions.MapPost("/{batchId:guid}/execute", async (Guid batchId, bool? blockOnPendingFeeDues, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new ExecutePromotionBatchCommand(batchId, blockOnPendingFeeDues ?? false), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:records.promotion.execute").WithName("ExecutePromotionBatch");
+
+        students.MapGet("/{id:guid}/tc", async (Guid id, string? className, string? reason, string? lang, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GenerateTransferCertificateQuery(id, className, reason ?? "Course Completed", lang ?? "en"), ct);
+            return result.IsSuccess
+                ? Results.File(result.Value, "application/pdf", $"tc-{id}.pdf")
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:students.read").WithName("DownloadStudentTcPdf");
+
+        students.MapPut("/{id:guid}/photo", async (Guid id, UpdatePhotoRequest body, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new UpdateStudentPhotoCommand(id, body.PhotoUrl), ct);
+            return result.IsSuccess
+                ? Results.Ok(new { photoUrl = result.Value })
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:students.write").WithName("UpdateStudentPhoto");
+
+        staff.MapPut("/{id:guid}/photo", async (Guid id, UpdatePhotoRequest body, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new UpdateStaffPhotoCommand(id, body.PhotoUrl), ct);
+            return result.IsSuccess
+                ? Results.Ok(new { photoUrl = result.Value })
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:staff.manage").WithName("UpdateStaffPhoto");
+
+        var photos = endpoints.MapGroup("/api/v1/records/photos")
+            .WithTags("Records - Photos");
+
+        photos.MapPost("/upload", async (IFormFile file, School.SharedKernel.MultiTenancy.ITenantContext tenantContext, Microsoft.Extensions.Configuration.IConfiguration configuration, CancellationToken ct) =>
+        {
+            var tenantId = tenantContext.TenantId;
+            if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+            {
+                return Results.Problem("Tenant context missing.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            if (file is null || file.Length == 0)
+            {
+                return Results.Problem("File is empty.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            if (file.Length > 5 * 1024 * 1024)
+            {
+                return Results.Problem("Image exceeds 5 MB limit.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+            if (ext is not (".png" or ".jpg" or ".jpeg" or ".webp"))
+            {
+                return Results.Problem("Unsupported image type. Allowed: PNG, JPG, JPEG, WEBP.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            await using var uploadStream = file.OpenReadStream();
+            var header = new byte[12];
+            var readLen = await uploadStream.ReadAsync(header.AsMemory(0, 12), ct);
+            if (!HasValidImageSignature(ext, header.AsSpan(0, readLen)))
+            {
+                return Results.Problem("Uploaded image content does not match its extension.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            if (uploadStream.CanSeek)
+            {
+                uploadStream.Position = 0;
+            }
+
+            var uploadsRoot = configuration["Storage:LocalUploadsPath"] ?? Path.Combine(AppContext.BaseDirectory, "uploads");
+            var folder = Path.Combine(uploadsRoot, "photos", tenantId.Value.ToString("N"));
+            Directory.CreateDirectory(folder);
+            var storedName = $"{Guid.CreateVersion7():N}{ext}";
+            var fullPath = Path.Combine(folder, storedName);
+
+            await using var outStream = File.Create(fullPath);
+            await uploadStream.CopyToAsync(outStream, ct);
+
+            var url = $"/api/v1/records/photos/{tenantId.Value:N}/{storedName}";
+            return Results.Ok(new { url, fileName = Path.GetFileName(file.FileName), size = file.Length });
+        })
+        .DisableAntiforgery()
+        .RequireAuthorization("perm:students.read")
+        .WithName("UploadProfilePhoto");
+
+        photos.MapGet("/{bucket}/{fileName}", (string bucket, string fileName, Microsoft.Extensions.Configuration.IConfiguration configuration) =>
+        {
+            var safeBucket = Path.GetFileName(bucket);
+            var safeFile = Path.GetFileName(fileName);
+            if (string.IsNullOrWhiteSpace(safeBucket) || string.IsNullOrWhiteSpace(safeFile))
+            {
+                return Results.NotFound();
+            }
+
+            var uploadsRoot = configuration["Storage:LocalUploadsPath"] ?? Path.Combine(AppContext.BaseDirectory, "uploads");
+            var fullPath = Path.Combine(uploadsRoot, "photos", safeBucket, safeFile);
+            if (!File.Exists(fullPath))
+            {
+                return Results.NotFound();
+            }
+
+            var contentType = Path.GetExtension(safeFile).ToLowerInvariant() switch
+            {
+                ".png" => "image/png",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".webp" => "image/webp",
+                _ => "application/octet-stream"
+            };
+
+            return Results.File(fullPath, contentType);
+        }).AllowAnonymous().WithName("GetProfilePhoto");
+
         return endpoints;
     }
+
+    private static bool HasValidImageSignature(string ext, ReadOnlySpan<byte> header) => ext switch
+    {
+        ".png" => header.Length >= 8 && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47,
+        ".jpg" or ".jpeg" => header.Length >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF,
+        ".webp" => header.Length >= 12 && header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46 &&
+                   header[8] == 0x57 && header[9] == 0x45 && header[10] == 0x42 && header[11] == 0x50,
+        _ => false
+    };
 
     private static int GetStatusCode(School.SharedKernel.Primitives.ErrorType type) => type switch
     {
@@ -213,3 +358,5 @@ public record AssignTeacherRequest(
     Guid SectionId,
     Guid? SubjectId = null,
     bool IsClassTeacher = false);
+
+public record UpdatePhotoRequest(string PhotoUrl);

@@ -1,0 +1,11 @@
+{
+  "name": "postgres-dba",
+  "displayName": "PostgreSQL DBA & Query Security Agent",
+  "version": "1.0.0",
+  "description": "Senior PostgreSQL 16 DBA for Vidyalaya. Reviews SQL, EF Core LINQ queries, migrations, and indexes for query performance, lock safety, SQL injection prevention, and PostgreSQL Row-Level Security (RLS) multi-tenant compliance.",
+  "suggestedPrompts": [
+    "Review this SQL / EF Core query for performance, missing indexes, and SQL injection risks",
+    "Audit this database migration for PostgreSQL RLS compliance, schema boundaries, and lock safety",
+    "Optimize slow queries and design composite indexes for multi-tenant tables"
+  ]
+}

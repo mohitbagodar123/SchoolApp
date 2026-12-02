@@ -140,5 +140,7 @@ public class TenancyDbContext : DbContext, ITenancyDbContext
             b.Property(e => e.ErrorMessage).HasMaxLength(500).IsRequired();
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
+
+        School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);
     }
 }

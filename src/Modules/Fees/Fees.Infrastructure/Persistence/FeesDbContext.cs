@@ -104,5 +104,7 @@ public class FeesDbContext : DbContext, IFeesDbContext
             b.Property(p => p.Notes).HasMaxLength(500);
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
+
+        School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);
     }
 }

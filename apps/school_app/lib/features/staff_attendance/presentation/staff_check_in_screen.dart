@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 
 class StaffCheckInScreen extends ConsumerStatefulWidget {
@@ -56,9 +57,7 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen>
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load staff attendance: $e')),
-        );
+        ErrorPresenter.showSnackBar(context, e, onRetry: _loadData);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -150,9 +149,7 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen>
       await _loadData();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Check-in failed: $e'), backgroundColor: AppColors.error),
-      );
+      ErrorPresenter.showSnackBar(context, e);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -178,9 +175,7 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen>
       await _loadData();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Check-out failed: $e'), backgroundColor: AppColors.error),
-      );
+      ErrorPresenter.showSnackBar(context, e);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -245,9 +240,7 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to submit override: $e')),
-      );
+      ErrorPresenter.showSnackBar(context, e);
     }
   }
 
@@ -357,7 +350,7 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen>
       await _loadData();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      ErrorPresenter.showSnackBar(context, e);
     }
   }
 

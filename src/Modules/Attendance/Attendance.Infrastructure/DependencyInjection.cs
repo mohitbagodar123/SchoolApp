@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<SubmitStaffLeaveCommand, StaffLeaveRequestDto>, SubmitStaffLeaveCommandHandler>();
         services.AddScoped<ICommandHandler<DecideStaffLeaveCommand, StaffLeaveRequestDto>, DecideStaffLeaveCommandHandler>();
         services.AddScoped<ICommandHandler<UpsertSchoolHolidayCommand, SchoolHolidayDto>, UpsertSchoolHolidayCommandHandler>();
+        services.AddScoped<ICommandHandler<RolloverStaffLeaveBalancesCommand, LeaveRolloverResultDto>, RolloverStaffLeaveBalancesCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<GetOrCreateAttendanceSessionQuery, AttendanceSessionDto>, GetOrCreateAttendanceSessionQueryHandler>();

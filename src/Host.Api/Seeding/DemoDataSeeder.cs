@@ -511,6 +511,34 @@ public static class DemoDataSeeder
             await recordsDb.SaveChangesAsync();
         }
 
+        // 6b. Seed Demo Portrait Images for Students & Staff
+        var config = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+        var uploadsRoot = config["Storage:LocalUploadsPath"] ?? Path.Combine(AppContext.BaseDirectory, "uploads");
+        DemoAvatarGenerator.EnsureDemoAvatars(uploadsRoot);
+
+        var demoStudents = await recordsDb.Students
+            .Where(s => s.TenantId == tenantId && s.DeletedAt == null && string.IsNullOrEmpty(s.PhotoUrl))
+            .OrderBy(s => s.AdmissionNumber)
+            .ToListAsync();
+        for (int i = 0; i < demoStudents.Count; i++)
+        {
+            demoStudents[i].PhotoUrl = $"/api/v1/records/photos/demo/kid_{(i % 4) + 1}.png";
+        }
+
+        var demoStaff = await recordsDb.Staff
+            .Where(s => s.TenantId == tenantId && s.DeletedAt == null && string.IsNullOrEmpty(s.PhotoUrl))
+            .OrderBy(s => s.EmployeeCode)
+            .ToListAsync();
+        for (int i = 0; i < demoStaff.Count; i++)
+        {
+            demoStaff[i].PhotoUrl = $"/api/v1/records/photos/demo/staff_{(i % 3) + 1}.png";
+        }
+
+        if (demoStudents.Count > 0 || demoStaff.Count > 0)
+        {
+            await recordsDb.SaveChangesAsync();
+        }
+
         // 7. Fees Module
         var feesDb = scope.ServiceProvider.GetRequiredService<FeesDbContext>();
         var monthTerm = "April 2026";

@@ -1,10 +1,14 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
+import '../../../../core/errors/error_presenter.dart';
 import '../../../../core/state/app_providers.dart';
 import '../../../master_data/models/class_item.dart';
 import '../../../master_data/models/staff_item.dart';
 import '../../models/timetable_item.dart';
+import 'teacher_period_tile.dart';
+import 'timetable_style.dart';
 
 class TeacherScheduleView extends ConsumerStatefulWidget {
   final List<StaffItem> teachers;
@@ -22,25 +26,15 @@ class TeacherScheduleView extends ConsumerStatefulWidget {
 
 class _TeacherScheduleViewState extends ConsumerState<TeacherScheduleView> {
   String? _selectedTeacherId;
-  int _selectedDay = 1; // 1 = Monday .. 6 = Saturday
+  int _selectedDay = 1;
 
   bool _isLoading = false;
-  String? _errorMessage;
+  Object? _error;
   List<TimetableSlotItem> _slots = [];
-
-  final List<Map<String, dynamic>> _days = const [
-    {'name': 'Monday', 'day': 1},
-    {'name': 'Tuesday', 'day': 2},
-    {'name': 'Wednesday', 'day': 3},
-    {'name': 'Thursday', 'day': 4},
-    {'name': 'Friday', 'day': 5},
-    {'name': 'Saturday', 'day': 6},
-  ];
 
   @override
   void initState() {
     super.initState();
-    // Default to today or Monday
     final nowDay = DateTime.now().weekday;
     if (nowDay >= 1 && nowDay <= 6) {
       _selectedDay = nowDay;
@@ -57,7 +51,7 @@ class _TeacherScheduleViewState extends ConsumerState<TeacherScheduleView> {
 
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _error = null;
     });
 
     try {
@@ -79,7 +73,7 @@ class _TeacherScheduleViewState extends ConsumerState<TeacherScheduleView> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+          _error = e;
         });
       }
     }
@@ -91,233 +85,201 @@ class _TeacherScheduleViewState extends ConsumerState<TeacherScheduleView> {
         if (s.id == sectionId) return '${c.name} - Sec ${s.name}';
       }
     }
-    return 'Class 10-A';
+    return 'Class';
+  }
+
+  Widget? _buildHeroCard(List<TimetableSlotItem> daySlots, TimeOfDay nowTime, bool isHindi) {
+    final nowMinutes = nowTime.hour * 60 + nowTime.minute;
+    TimetablePeriodInfo? targetPeriod;
+    TimetableSlotItem? targetSlot;
+    var isLive = false;
+
+    for (final p in TimetableStyle.periods) {
+      final slot = daySlots.where((s) => s.periodNumber == p.periodNumber).firstOrNull;
+      if (slot == null) continue;
+      if (p.isActiveAt(nowTime)) {
+        targetPeriod = p;
+        targetSlot = slot;
+        isLive = true;
+        break;
+      }
+      if (p.startMinutes > nowMinutes && targetPeriod == null) {
+        targetPeriod = p;
+        targetSlot = slot;
+      }
+    }
+
+    if (targetPeriod == null || targetSlot == null) return null;
+    return TeacherCurrentClassCard(
+      period: targetPeriod,
+      slot: targetSlot,
+      sectionLabel: _resolveSectionLabel(targetSlot.sectionId),
+      isLive: isLive,
+      isHindi: isHindi,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isHindi = VidyalayaLocalizations.of(context).isHindi;
+    final todayWeekday = DateTime.now().weekday;
+    final nowTime = TimeOfDay.now();
     final daySlots = _slots.where((s) => s.dayOfWeek == _selectedDay).toList();
-    final totalWeeklySlots = _slots.length;
-    final totalTodaySlots = daySlots.length;
+    final heroCard = (!_isLoading && _error == null && _selectedDay == todayWeekday)
+        ? _buildHeroCard(daySlots, nowTime, isHindi)
+        : null;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
-        // Controls: Teacher Dropdown & Day Selector
-        Card(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppColors.divider),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DropdownButtonFormField<String>(
-                  value: _selectedTeacherId,
-                  decoration: const InputDecoration(
-                    labelText: 'Select Teacher',
-                    prefixIcon: Icon(Icons.person_search_outlined),
-                  ),
-                  items: widget.teachers.map((t) {
-                    return DropdownMenuItem(
-                      value: t.id,
-                      child: Text('${t.fullName} (${t.employeeCode}) • ${t.designation ?? t.role}'),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() => _selectedTeacherId = val);
-                      _loadSchedule();
-                    }
-                  },
-                ),
-                const SizedBox(height: 14),
-                // Days Filter Chips
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: _days.map((d) {
-                      final isSelected = _selectedDay == d['day'];
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          selected: isSelected,
-                          label: Text(d['name'] as String),
-                          labelStyle: TextStyle(
-                            color: isSelected ? Colors.white : AppColors.textPrimary,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            fontSize: 12,
-                          ),
-                          selectedColor: AppColors.primary,
-                          backgroundColor: AppColors.background,
-                          side: BorderSide(color: isSelected ? AppColors.primary : AppColors.divider),
-                          onSelected: (val) {
-                            if (val) setState(() => _selectedDay = d['day'] as int);
-                          },
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Workload Summary Chips
-        Row(
-          children: [
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.divider),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.today_outlined, color: AppColors.primary, size: 20),
-                    const SizedBox(width: 8),
-                    Text('$totalTodaySlots Periods Today', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.divider),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.date_range_outlined, color: AppColors.secondary, size: 20),
-                    const SizedBox(width: 8),
-                    Text('$totalWeeklySlots Weekly Periods', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-
-        // Timeline of 8 Periods
+        _buildControlsCard(isHindi, todayWeekday),
+        const SizedBox(height: AppSpacing.md),
+        if (heroCard != null) heroCard,
+        _buildSummaryRow(daySlots.length, _slots.length, isHindi),
+        const SizedBox(height: AppSpacing.lg),
         if (_isLoading)
           const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
-        else if (_errorMessage != null)
-          Center(child: Text(_errorMessage!, style: const TextStyle(color: AppColors.error)))
-        else ...[
-          for (int period = 1; period <= 8; period++) ...[
-            _buildPeriodRow(period, daySlots),
+        else if (_error != null)
+          ErrorPresenter.buildBanner(context, _error!, onRetry: _loadSchedule)
+        else
+          for (final period in TimetableStyle.periods) ...[
+            () {
+              final slot = daySlots.where((s) => s.periodNumber == period.periodNumber).firstOrNull;
+              return TeacherPeriodTile(
+                period: period,
+                slot: slot,
+                sectionLabel: slot != null ? _resolveSectionLabel(slot.sectionId) : null,
+                isCurrent: _selectedDay == todayWeekday && period.isActiveAt(nowTime),
+                isHindi: isHindi,
+              );
+            }(),
+            if (period.breakAfterEn != null) ...[
+              BreakDividerBand(period: period, isHindi: isHindi),
+              const SizedBox(height: AppSpacing.sm),
+            ],
           ],
-        ],
       ],
     );
   }
 
-  Widget _buildPeriodRow(int periodNum, List<TimetableSlotItem> daySlots) {
-    final slot = daySlots.where((s) => s.periodNumber == periodNum).firstOrNull;
-
-    const timings = {
-      1: '08:30 - 09:15',
-      2: '09:15 - 10:00',
-      3: '10:15 - 11:00',
-      4: '11:00 - 11:45',
-      5: '12:30 - 01:15',
-      6: '01:15 - 02:00',
-      7: '02:00 - 02:45',
-      8: '02:45 - 03:30',
-    };
-
-    final time = timings[periodNum] ?? '';
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: slot != null ? AppColors.surface : AppColors.background,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: slot != null ? AppColors.primary.withValues(alpha: 0.2) : AppColors.divider,
+  Widget _buildControlsCard(bool isHindi, int todayWeekday) {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: _selectedTeacherId,
+              decoration: InputDecoration(
+                labelText: isHindi ? 'शिक्षक चुनें' : 'Select Teacher',
+                prefixIcon: const Icon(Icons.person_search_outlined),
+              ),
+              items: widget.teachers.map((t) {
+                return DropdownMenuItem(
+                  value: t.id,
+                  child: Text(
+                    '${t.fullName} (${t.employeeCode}) • ${t.designation ?? t.role}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                );
+              }).toList(),
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() => _selectedTeacherId = val);
+                  _loadSchedule();
+                }
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: TimetableStyle.days.map((d) {
+                  final isSelected = _selectedDay == d.dayOfWeek;
+                  final isToday = d.dayOfWeek == todayWeekday;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.sm),
+                    child: ChoiceChip(
+                      selected: isSelected,
+                      label: Text(isToday ? '${d.shortLabel(isHindi)} •' : d.label(isHindi)),
+                      labelStyle: TextStyle(
+                        color: isSelected ? Colors.white : AppColors.textPrimary,
+                        fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.normal,
+                        fontSize: 12,
+                      ),
+                      selectedColor: AppColors.primary,
+                      backgroundColor: AppColors.background,
+                      side: BorderSide(
+                        color: isSelected
+                            ? AppColors.primary
+                            : (isToday ? AppColors.primary.withValues(alpha: 0.45) : AppColors.border),
+                      ),
+                      onSelected: (val) {
+                        if (val) setState(() => _selectedDay = d.dayOfWeek);
+                      },
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSummaryRow(int dayCount, int weekCount, bool isHindi) {
+    return Row(
+      children: [
+        Expanded(
+          child: _SummaryChip(
+            icon: Icons.today_outlined,
+            color: AppColors.primary,
+            label: isHindi ? 'आज $dayCount कालांश' : '$dayCount Periods Selected Day',
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: _SummaryChip(
+            icon: Icons.date_range_outlined,
+            color: AppColors.secondary,
+            label: isHindi ? 'साप्ताहिक $weekCount कालांश' : '$weekCount Weekly Periods',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SummaryChip extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+
+  const _SummaryChip({required this.icon, required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: slot != null ? AppColors.primary.withValues(alpha: 0.1) : AppColors.divider,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              'P$periodNum',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: slot != null ? AppColors.primary : AppColors.textSecondary,
-              ),
-            ),
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(label, style: AppTypography.labelLarge, overflow: TextOverflow.ellipsis),
           ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 90,
-            child: Text(time, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-          ),
-          const SizedBox(width: 12),
-          if (slot != null) ...[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(slot.subjectName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                      const SizedBox(width: 6),
-                      Text('[${slot.subjectCode}]', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${_resolveSectionLabel(slot.sectionId)} • ${slot.roomNumber ?? 'Room'}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: const Text('Teaching', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
-            ),
-          ] else ...[
-            const Expanded(
-              child: Text(
-                'Free Period — Available for Proxy duty',
-                style: TextStyle(fontSize: 13, color: AppColors.success, fontWeight: FontWeight.w500),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: const Text('Free', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.success)),
-            ),
-          ],
         ],
       ),
     );

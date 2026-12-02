@@ -25,6 +25,8 @@ public class RecordsDbContext : DbContext, IRecordsDbContext
     public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
     public DbSet<Staff> Staff => Set<Staff>();
     public DbSet<TeachingAssignment> TeachingAssignments => Set<TeachingAssignment>();
+    public DbSet<PromotionBatch> PromotionBatches => Set<PromotionBatch>();
+    public DbSet<PromotionDecision> PromotionDecisions => Set<PromotionDecision>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -130,6 +132,7 @@ public class RecordsDbContext : DbContext, IRecordsDbContext
             b.Property(s => s.Mobile).HasMaxLength(20).IsRequired();
             b.Property(s => s.Role).HasMaxLength(50).IsRequired();
             b.Property(s => s.Designation).HasMaxLength(100);
+            b.Property(s => s.PhotoUrl).HasMaxLength(500);
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
 
@@ -144,5 +147,37 @@ public class RecordsDbContext : DbContext, IRecordsDbContext
                 .OnDelete(DeleteBehavior.Cascade);
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
+
+        modelBuilder.Entity<PromotionBatch>(b =>
+        {
+            b.ToTable("promotion_batches");
+            b.HasKey(p => p.Id);
+            b.HasIndex(p => new { p.TenantId, p.SourceAcademicYearId, p.TargetAcademicYearId, p.SourceSectionId }).IsUnique();
+            b.Property(p => p.RollNumberStrategy).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(p => p.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.HasMany(p => p.Decisions)
+                .WithOne(d => d.Batch)
+                .HasForeignKey(d => d.BatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<PromotionDecision>(b =>
+        {
+            b.ToTable("promotion_decisions");
+            b.HasKey(d => d.Id);
+            b.HasIndex(d => new { d.TenantId, d.BatchId, d.StudentId }).IsUnique();
+            b.Property(d => d.StudentName).HasMaxLength(200).IsRequired();
+            b.Property(d => d.AdmissionNumber).HasMaxLength(50).IsRequired();
+            b.Property(d => d.AnnualPercentage).HasPrecision(5, 2);
+            b.Property(d => d.AttendancePercentage).HasPrecision(5, 2);
+            b.Property(d => d.PendingFeeDues).HasPrecision(14, 2);
+            b.Property(d => d.Outcome).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(d => d.NewRollNumber).HasMaxLength(20);
+            b.Property(d => d.Remarks).HasMaxLength(300);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);
     }
 }

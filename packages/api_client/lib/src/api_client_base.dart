@@ -729,4 +729,117 @@ class VidyalayaApiClient {
 
   String staffPayslipDownloadUrl(String runId, String staffId, {String lang = 'en'}) =>
       '${dio.options.baseUrl}/api/v1/payroll/runs/$runId/payslip/$staffId?lang=$lang';
+
+  // Session-End Closeout, Promotions & Rollover
+  Future<Map<String, dynamic>> getSessionReadiness(String academicYearId) async {
+    final response = await dio.get('/api/v1/academics/session/readiness', queryParameters: {
+      'academicYearId': academicYearId,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getClassAnnualSummary(String academicYearId, String sectionId) async {
+    final response = await dio.get('/api/v1/academics/session/annual-summary', queryParameters: {
+      'academicYearId': academicYearId,
+      'sectionId': sectionId,
+    });
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> bulkPublishSessionReportCards({
+    required String examId,
+    required List<String> sectionIds,
+    String language = 'en',
+  }) async {
+    final response = await dio.post('/api/v1/academics/session/report-cards/bulk', data: {
+      'examId': examId,
+      'sectionIds': sectionIds,
+      'language': language,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> cloneTimetableToYear({
+    required String sourceAcademicYearId,
+    required String targetAcademicYearId,
+  }) async {
+    final response = await dio.post('/api/v1/academics/session/timetable/clone', data: {
+      'sourceAcademicYearId': sourceAcademicYearId,
+      'targetAcademicYearId': targetAcademicYearId,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> rolloverStaffLeaveBalances({
+    required int sourceYear,
+    required int targetYear,
+  }) async {
+    final response = await dio.post('/api/v1/staff-attendance/leave-balances/rollover', data: {
+      'sourceYear': sourceYear,
+      'targetYear': targetYear,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> previewSectionPromotion(Map<String, dynamic> payload) async {
+    final response = await dio.post('/api/v1/records/promotions/preview', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> updatePromotionBatchDecisions(
+    String batchId,
+    List<Map<String, dynamic>> decisions,
+  ) async {
+    final response = await dio.put('/api/v1/records/promotions/$batchId/decisions', data: decisions);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> executePromotionBatch(
+    String batchId, {
+    bool blockOnPendingFeeDues = false,
+  }) async {
+    final response = await dio.post(
+      '/api/v1/records/promotions/$batchId/execute',
+      queryParameters: {'blockOnPendingFeeDues': blockOnPendingFeeDues},
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  String studentTcDownloadUrl(
+    String studentId, {
+    String? className,
+    String reason = 'Course Completed',
+    String lang = 'en',
+  }) {
+    final query = StringBuffer('reason=${Uri.encodeQueryComponent(reason)}&lang=$lang');
+    if (className != null) query.write('&className=${Uri.encodeQueryComponent(className)}');
+    return '${dio.options.baseUrl}/api/v1/students/$studentId/tc?$query';
+  }
+
+  String? resolveMediaUrl(String? url) {
+    if (url == null || url.trim().isEmpty) return null;
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    final base = dio.options.baseUrl.endsWith('/')
+        ? dio.options.baseUrl.substring(0, dio.options.baseUrl.length - 1)
+        : dio.options.baseUrl;
+    return url.startsWith('/') ? '$base$url' : '$base/$url';
+  }
+
+  Future<String> uploadProfilePhoto(List<int> bytes, String fileName) async {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: fileName),
+    });
+    final response = await dio.post('/api/v1/records/photos/upload', data: formData);
+    return (response.data as Map<String, dynamic>)['url'] as String;
+  }
+
+  Future<String> updateStudentPhoto(String studentId, String photoUrl) async {
+    final response = await dio.put('/api/v1/students/$studentId/photo', data: {'photoUrl': photoUrl});
+    return (response.data as Map<String, dynamic>)['photoUrl'] as String;
+  }
+
+  Future<String> updateStaffPhoto(String staffId, String photoUrl) async {
+    final response = await dio.put('/api/v1/staff/$staffId/photo', data: {'photoUrl': photoUrl});
+    return (response.data as Map<String, dynamic>)['photoUrl'] as String;
+  }
 }

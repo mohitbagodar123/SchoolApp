@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IStaffDirectory, StaffDirectoryService>();
         services.AddScoped<IGuardianLinks, GuardianLinksService>();
         services.AddScoped<IRecordsImportService, RecordsImportService>();
+        services.AddSingleton<ITransferCertificatePdfGenerator, TransferCertificatePdfGenerator>();
 
         // Validators
         services.AddScoped<IValidator<CreateStudentCommand>, CreateStudentCommandValidator>();
@@ -64,6 +65,11 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<AssignTeacherCommand, TeachingAssignmentDto>, AssignTeacherCommandHandler>();
         services.AddScoped<ICommandHandler<RemoveTeachingAssignmentCommand, bool>, RemoveTeachingAssignmentCommandHandler>();
         services.AddScoped<ICommandHandler<SoftDeleteStaffCommand, bool>, SoftDeleteStaffCommandHandler>();
+        services.AddScoped<ICommandHandler<PreviewSectionPromotionCommand, PromotionBatchDto>, PreviewSectionPromotionCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdatePromotionBatchDecisionsCommand, PromotionBatchDto>, UpdatePromotionBatchDecisionsCommandHandler>();
+        services.AddScoped<ICommandHandler<ExecutePromotionBatchCommand, PromotionExecutionResultDto>, ExecutePromotionBatchCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdateStaffPhotoCommand, string>, UpdateStaffPhotoCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdateStudentPhotoCommand, string>, UpdateStudentPhotoCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<SearchStudentsQuery, List<StudentSummaryDto>>, SearchStudentsQueryHandler>();
@@ -73,6 +79,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetStaffListQuery, List<StaffDetailDto>>, GetStaffListQueryHandler>();
         services.AddScoped<IQueryHandler<GetStaffByIdQuery, StaffDetailDto>, GetStaffByIdQueryHandler>();
         services.AddScoped<IQueryHandler<GetTeachingAssignmentsQuery, List<TeachingAssignmentDto>>, GetTeachingAssignmentsQueryHandler>();
+        services.AddScoped<IQueryHandler<GenerateTransferCertificateQuery, byte[]>, GenerateTransferCertificateQueryHandler>();
 
         return services;
     }

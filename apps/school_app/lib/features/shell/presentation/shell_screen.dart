@@ -53,8 +53,8 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     final routes = isParent
         ? const ['/parent', '/homework', '/leave', '/fees', '/inbox', '/settings']
         : isTeacher
-            ? const ['/teacher', '/staff-attendance', '/attendance', '/marks/entry', '/homework', '/leave', '/timetable', '/inbox']
-            : const ['/dashboard', '/students', '/staff-board', '/payroll', '/master-data', '/timetable', '/marks/approval', '/fees', '/inbox', '/settings'];
+            ? const ['/teacher', '/staff-attendance', '/attendance', '/marks/entry', '/homework', '/leave', '/timetable', '/session-closeout', '/inbox']
+            : const ['/dashboard', '/students', '/staff-board', '/payroll', '/session-closeout', '/master-data', '/timetable', '/marks/approval', '/fees', '/inbox', '/settings'];
 
     final destinations = isParent
         ? [
@@ -127,6 +127,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   label: 'Timetable',
                 ),
                 NavigationDestinationItem(
+                  icon: Icons.school_outlined,
+                  selectedIcon: Icons.school,
+                  label: 'Closeout',
+                ),
+                NavigationDestinationItem(
                   icon: Icons.inbox_outlined,
                   selectedIcon: Icons.inbox,
                   label: l10n.inboxTab,
@@ -152,6 +157,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   icon: Icons.payments_outlined,
                   selectedIcon: Icons.payments,
                   label: 'Payroll',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.school_outlined,
+                  selectedIcon: Icons.school,
+                  label: 'Closeout',
                 ),
                 NavigationDestinationItem(
                   icon: Icons.hub_outlined,

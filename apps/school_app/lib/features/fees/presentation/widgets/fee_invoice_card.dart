@@ -1,5 +1,6 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/profile_avatar.dart';
 
 class FeeInvoiceCard extends StatelessWidget {
   final Map<String, dynamic> invoice;
@@ -55,15 +56,10 @@ class FeeInvoiceCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
+                ProfileAvatar(
+                  resolvedPhotoUrl: null,
+                  fallbackText: ProfileAvatar.initialsFromName(invoice['studentName']?.toString() ?? 'Student'),
                   radius: 20,
-                  backgroundColor: AppColors.primary.withOpacity(0.1),
-                  child: Text(
-                    invoice['studentName']?.toString().isNotEmpty == true
-                        ? invoice['studentName'][0].toUpperCase()
-                        : 'S',
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
-                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

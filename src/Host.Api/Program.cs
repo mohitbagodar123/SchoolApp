@@ -243,6 +243,8 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapDevEndpoints();
+    var uploadsRoot = builder.Configuration["Storage:LocalUploadsPath"] ?? Path.Combine(AppContext.BaseDirectory, "uploads");
+    School.Host.Api.Seeding.DemoAvatarGenerator.EnsureDemoAvatars(uploadsRoot);
 }
 
 app.UseCors("AppCors");

@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddSingleton<IReportCardPdfGenerator, QuestPdfReportCardGenerator>();
         services.AddSingleton<IAdmitCardPdfGenerator, QuestPdfAdmitCardGenerator>();
         services.AddScoped<IAcademicsService, AcademicsService>();
+        services.AddScoped<ISessionAcademicsService, SessionAcademicsService>();
 
         // Validators
         services.AddScoped<IValidator<CreateExamCommand>, CreateExamCommandValidator>();
@@ -70,6 +71,8 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<DeleteTimetableSlotCommand, bool>, DeleteTimetableSlotCommandHandler>();
         services.AddScoped<ICommandHandler<AssignTeacherSubstitutionCommand, TeacherSubstitutionDto>, AssignTeacherSubstitutionCommandHandler>();
         services.AddScoped<ICommandHandler<CancelTeacherSubstitutionCommand, bool>, CancelTeacherSubstitutionCommandHandler>();
+        services.AddScoped<ICommandHandler<BulkPublishSessionReportCardsCommand, BulkReportCardResultDto>, BulkPublishSessionReportCardsCommandHandler>();
+        services.AddScoped<ICommandHandler<CloneTimetableToYearCommand, CloneTimetableResultDto>, CloneTimetableToYearCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<GetExamsQuery, List<ExamDto>>, GetExamsQueryHandler>();
@@ -86,6 +89,8 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<DownloadAdmitCardsPdfQuery, (byte[] FileBytes, string FileName)>, DownloadAdmitCardsPdfQueryHandler>();
         services.AddScoped<IQueryHandler<GetStudentIdCardsDataQuery, List<StudentIdCardDto>>, GetStudentIdCardsDataQueryHandler>();
         services.AddScoped<IQueryHandler<DownloadStudentIdCardsPdfQuery, (byte[] FileBytes, string FileName)>, DownloadStudentIdCardsPdfQueryHandler>();
+        services.AddScoped<IQueryHandler<GetSessionReadinessQuery, SessionReadinessDto>, GetSessionReadinessQueryHandler>();
+        services.AddScoped<IQueryHandler<GetClassAnnualSummaryQuery, List<SectionAnnualStudentSummaryDto>>, GetClassAnnualSummaryQueryHandler>();
 
         return services;
     }

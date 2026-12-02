@@ -21,6 +21,7 @@ import '../../features/parent_portal/presentation/child_dashboard_screen.dart';
 import '../../features/parent_portal/presentation/report_card_view_screen.dart';
 import '../../features/admit_cards/presentation/admit_cards_hub_screen.dart';
 import '../../features/payroll/presentation/payroll_screen.dart';
+import '../../features/session_closeout/presentation/session_closeout_screen.dart';
 import '../../features/shell/presentation/shell_screen.dart';
 import '../../features/staff_attendance/presentation/principal_staff_board_screen.dart';
 import '../../features/staff_attendance/presentation/staff_check_in_screen.dart';
@@ -193,6 +194,10 @@ class AppRouter {
             GoRoute(
               path: '/payroll',
               builder: (context, state) => const PayrollScreen(),
+            ),
+            GoRoute(
+              path: '/session-closeout',
+              builder: (context, state) => const SessionCloseoutScreen(),
             ),
           ],
         ),

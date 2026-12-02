@@ -196,5 +196,7 @@ public class AttendanceDbContext : DbContext, IAttendanceDbContext
             b.Property(h => h.Name).HasMaxLength(150).IsRequired();
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
+
+        School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);
     }
 }

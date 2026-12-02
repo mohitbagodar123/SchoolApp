@@ -43,7 +43,8 @@ public class StaffDirectoryService : IStaffDirectory
                     s.Email,
                     s.Mobile,
                     s.Role,
-                    s.Designation))
+                    s.Designation,
+                    s.PhotoUrl))
                 .ToListAsync(cancellationToken);
         }
     }
@@ -65,7 +66,8 @@ public class StaffDirectoryService : IStaffDirectory
                     s.Email,
                     s.Mobile,
                     s.Role,
-                    s.Designation))
+                    s.Designation,
+                    s.PhotoUrl))
                 .FirstOrDefaultAsync(cancellationToken);
         }
     }
@@ -99,7 +101,8 @@ public class StaffDirectoryService : IStaffDirectory
                     s.Email,
                     s.Mobile,
                     s.Role,
-                    s.Designation))
+                    s.Designation,
+                    s.PhotoUrl))
                 .FirstOrDefaultAsync(cancellationToken);
 
             return staff;

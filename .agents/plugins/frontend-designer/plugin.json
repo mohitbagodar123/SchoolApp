@@ -1,0 +1,11 @@
+{
+  "name": "frontend-designer",
+  "displayName": "Frontend Design Agent (Vidyalaya Flutter UI/UX)",
+  "version": "1.0.0",
+  "description": "UI/UX & Flutter frontend design specialist for Vidyalaya (Android & Windows Desktop). Designs clutter-free screens, responsive tables/grids, design-system components, and bilingual EN/HI flows.",
+  "suggestedPrompts": [
+    "Audit this Flutter screen for visual clutter, responsiveness, and design system compliance",
+    "Redesign this tab into a clean table/card layout for both Windows Desktop and Android",
+    "Review this widget for bilingual EN/HI text expansion and 2 GB RAM performance"
+  ]
+}

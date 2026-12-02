@@ -2,6 +2,7 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 import '../../master_data/models/class_item.dart';
 import '../../master_data/models/staff_item.dart';
@@ -20,7 +21,7 @@ class TimetableScreen extends ConsumerStatefulWidget {
 
 class _TimetableScreenState extends ConsumerState<TimetableScreen> {
   bool _isLoading = true;
-  String? _errorMessage;
+  Object? _error;
 
   List<ClassRoomItem> _classes = [];
   List<SubjectItem> _subjects = [];
@@ -41,7 +42,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
   Future<void> _loadMetadata() async {
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _error = null;
     });
 
     try {
@@ -88,7 +89,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+          _error = e;
         });
       }
     }
@@ -136,7 +137,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+          _error = e;
         });
       }
     }
@@ -161,6 +162,8 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = VidyalayaLocalizations.of(context);
+    final isHindi = l10n.isHindi;
+    final assignedProxiesCount = _substitutions.where((s) => s.status == 'Assigned').length;
 
     return DefaultTabController(
       length: 3,
@@ -168,87 +171,157 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
         backgroundColor: AppColors.background,
         appBar: AppBar(
           title: Text(
-            l10n.isHindi ? 'समय सारिणी एवं शिक्षक प्रतिस्थापन' : 'Timetable & Proxy Substitution',
+            isHindi ? 'समय सारिणी एवं शिक्षक प्रतिस्थापन' : 'Timetable & Proxy Substitution',
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
           ),
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
-              tooltip: 'Refresh',
+              tooltip: isHindi ? 'रीफ्रेश करें' : 'Refresh',
               onPressed: _loadMetadata,
             ),
           ],
-          bottom: const TabBar(
+          bottom: TabBar(
             indicatorColor: AppColors.primary,
             labelColor: AppColors.primary,
             unselectedLabelColor: AppColors.textSecondary,
-            labelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             tabs: [
-              Tab(icon: Icon(Icons.table_chart_outlined, size: 18), text: 'Class Timetable'),
-              Tab(icon: Icon(Icons.person_pin_outlined, size: 18), text: 'Teacher Schedule'),
-              Tab(icon: Icon(Icons.swap_horiz_rounded, size: 18), text: 'Daily Substitutions'),
+              Tab(
+                icon: const Icon(Icons.table_chart_outlined, size: 18),
+                text: isHindi ? 'कक्षा समय-सारणी' : 'Class Timetable',
+              ),
+              Tab(
+                icon: const Icon(Icons.person_pin_outlined, size: 18),
+                text: isHindi ? 'शिक्षक सारणी' : 'Teacher Schedule',
+              ),
+              Tab(
+                icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                text: isHindi ? 'दैनिक प्रतिस्थापन' : 'Daily Substitutions',
+              ),
             ],
           ),
         ),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
-            : _errorMessage != null
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.error_outline, size: 48, color: AppColors.error),
-                        const SizedBox(height: 12),
-                        Text(_errorMessage!, style: const TextStyle(color: AppColors.error)),
-                        const SizedBox(height: 12),
-                        ElevatedButton(onPressed: _loadMetadata, child: const Text('Retry')),
-                      ],
-                    ),
+            : _error != null
+                ? ErrorPresenter.buildStateCard(
+                    context,
+                    _error!,
+                    onRetry: _loadMetadata,
                   )
                 : TabBarView(
                     children: [
                       // Tab 1: Class Timetable Grid
                       Column(
                         children: [
-                          // Class & Section Selector Bar
+                          // Responsive Class & Section Selector Bar
                           Container(
+                            width: double.infinity,
                             color: AppColors.surface,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                            child: Row(
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+                            child: Wrap(
+                              spacing: AppSpacing.md,
+                              runSpacing: AppSpacing.sm,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                const Icon(Icons.meeting_room_outlined, color: AppColors.primary, size: 20),
-                                const SizedBox(width: 8),
-                                const Text('Select Classroom: ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                const SizedBox(width: 8),
-                                DropdownButton<String>(
-                                  value: _selectedClassId,
-                                  underline: const SizedBox(),
-                                  items: _classes.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
-                                  onChanged: (val) {
-                                    if (val != null) {
-                                      setState(() {
-                                        _selectedClassId = val;
-                                        final cls = _classes.firstWhere((c) => c.id == val);
-                                        if (cls.sections.isNotEmpty) {
-                                          _selectedSectionId = cls.sections.first.id;
-                                        }
-                                      });
-                                      _loadSectionTimetable();
-                                    }
-                                  },
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.meeting_room_outlined, color: AppColors.primary, size: 20),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Text(
+                                      isHindi ? 'कक्षा चुनें:' : 'Classroom:',
+                                      style: AppTypography.labelLarge,
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.background,
+                                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                                    border: Border.all(color: AppColors.border),
+                                  ),
+                                  child: DropdownButtonHideUnderline(
+                                    child: DropdownButton<String>(
+                                      value: _selectedClassId,
+                                      isDense: true,
+                                      items: _classes.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
+                                      onChanged: (val) {
+                                        if (val != null) {
+                                          setState(() {
+                                            _selectedClassId = val;
+                                            final cls = _classes.firstWhere((c) => c.id == val);
+                                            if (cls.sections.isNotEmpty) {
+                                              _selectedSectionId = cls.sections.first.id;
+                                            }
+                                          });
+                                          _loadSectionTimetable();
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                ),
                                 if (_currentClass != null && _currentClass!.sections.isNotEmpty)
-                                  DropdownButton<String>(
-                                    value: _selectedSectionId,
-                                    underline: const SizedBox(),
-                                    items: _currentClass!.sections.map((s) => DropdownMenuItem(value: s.id, child: Text('Section ${s.name}'))).toList(),
-                                    onChanged: (val) {
-                                      if (val != null) {
-                                        setState(() => _selectedSectionId = val);
-                                        _loadSectionTimetable();
-                                      }
-                                    },
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.background,
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                                      border: Border.all(color: AppColors.border),
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<String>(
+                                        value: _selectedSectionId,
+                                        isDense: true,
+                                        items: _currentClass!.sections
+                                            .map((s) => DropdownMenuItem(
+                                                  value: s.id,
+                                                  child: Text(isHindi ? 'अनुभाग ${s.name}' : 'Section ${s.name}'),
+                                                ))
+                                            .toList(),
+                                        onChanged: (val) {
+                                          if (val != null) {
+                                            setState(() => _selectedSectionId = val);
+                                            _loadSectionTimetable();
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                                  ),
+                                  child: Text(
+                                    isHindi ? '${_slots.length}/48 कालांश' : '${_slots.length}/48 slots',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                                if (assignedProxiesCount > 0)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.secondary.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                                    ),
+                                    child: Text(
+                                      isHindi
+                                          ? 'आज $assignedProxiesCount प्रॉक्सी'
+                                          : '$assignedProxiesCount proxy today',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.secondary,
+                                      ),
+                                    ),
                                   ),
                               ],
                             ),

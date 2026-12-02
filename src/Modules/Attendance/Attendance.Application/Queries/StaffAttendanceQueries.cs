@@ -176,14 +176,14 @@ public class GetDailyStaffPresenceBoardQueryHandler : IQueryHandler<GetDailyStaf
                     s.Id, s.EmployeeCode, s.FullName, s.Role, s.Designation,
                     r.Status.ToString(), r.VerificationStatus.ToString(),
                     r.CheckInAt, r.CheckOutAt, r.CheckInDistanceMeters,
-                    r.IsCheckInOffline, r.OverrideReason));
+                    r.IsCheckInOffline, r.OverrideReason, s.PhotoUrl));
             }
             else
             {
                 absent++;
                 items.Add(new StaffPresenceBoardItemDto(
                     s.Id, s.EmployeeCode, s.FullName, s.Role, s.Designation,
-                    "Absent", "None", null, null, null, false, null));
+                    "Absent", "None", null, null, null, false, null, s.PhotoUrl));
             }
         }
 

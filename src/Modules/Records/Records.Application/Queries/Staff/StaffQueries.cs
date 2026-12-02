@@ -69,7 +69,8 @@ public class GetStaffListQueryHandler : IQueryHandler<GetStaffListQuery, List<St
                     t.StaffId,
                     t.SectionId,
                     t.SubjectId,
-                    t.IsClassTeacher)).ToList()))
+                    t.IsClassTeacher)).ToList(),
+                s.PhotoUrl))
             .ToListAsync(cancellationToken);
 
         return Result<List<StaffDetailDto>>.Success(staffList);
@@ -124,7 +125,8 @@ public class GetStaffByIdQueryHandler : IQueryHandler<GetStaffByIdQuery, StaffDe
                 t.StaffId,
                 t.SectionId,
                 t.SubjectId,
-                t.IsClassTeacher)).ToList());
+                t.IsClassTeacher)).ToList(),
+            staff.PhotoUrl);
 
         return Result<StaffDetailDto>.Success(dto);
     }

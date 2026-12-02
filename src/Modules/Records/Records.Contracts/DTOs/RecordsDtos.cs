@@ -66,7 +66,8 @@ public record StaffDto(
     string Email,
     string Mobile,
     string Role,
-    string? Designation);
+    string? Designation,
+    string? PhotoUrl = null);
 
 public record StaffDetailDto(
     Guid Id,
@@ -78,7 +79,8 @@ public record StaffDetailDto(
     string Mobile,
     string Role,
     string? Designation,
-    List<TeachingAssignmentDto> TeachingAssignments);
+    List<TeachingAssignmentDto> TeachingAssignments,
+    string? PhotoUrl = null);
 
 public record TeachingAssignmentDto(
     Guid Id,

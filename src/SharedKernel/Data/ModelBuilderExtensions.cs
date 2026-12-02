@@ -2,11 +2,29 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using School.SharedKernel.MultiTenancy;
+using School.SharedKernel.Primitives;
 
 namespace School.SharedKernel.Data;
 
 public static class ModelBuilderExtensions
 {
+    public static void ApplyXminRowVersion(this ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (entityType.IsOwned() || !typeof(Entity).IsAssignableFrom(entityType.ClrType))
+            {
+                continue;
+            }
+
+            modelBuilder.Entity(entityType.ClrType)
+                .Property(nameof(Entity.RowVersion))
+                .IsRowVersion();
+        }
+    }
+
     public static void ApplyTenantQueryFilters(this ModelBuilder modelBuilder, ITenantContext tenantContext)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

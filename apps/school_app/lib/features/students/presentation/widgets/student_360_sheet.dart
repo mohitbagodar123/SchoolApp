@@ -1,8 +1,10 @@
 import 'package:design_system/design_system.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/state/app_providers.dart';
+import '../../../../core/widgets/profile_avatar.dart';
 import '../../../master_data/models/class_item.dart';
 import '../../models/student_item.dart';
 
@@ -185,21 +187,47 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
     );
   }
 
+  Future<void> _uploadStudentPhoto() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    if (picked == null || picked.files.isEmpty) return;
+    final file = picked.files.first;
+    final bytes = file.bytes;
+    if (bytes == null) return;
+
+    try {
+      final api = ref.read(apiClientProvider);
+      final uploadedUrl = await api.uploadProfilePhoto(bytes, file.name);
+      await api.updateStudentPhoto(widget.studentId, uploadedUrl);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Student photo updated.'), backgroundColor: AppColors.success),
+      );
+      await _loadAllStudentData();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload failed: $e')));
+      }
+    }
+  }
+
   Widget _buildProfileHeader() {
     final s = _student!;
     final classLabel = _resolveClassSectionLabel(s.classRoomId, s.sectionId);
+    final resolvedPhoto = ref.read(apiClientProvider).resolveMediaUrl(s.photoUrl);
+    final fallback = ProfileAvatar.initialsFromName(s.fullName);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
       child: Row(
         children: [
-          CircleAvatar(
+          ProfileAvatar(
+            resolvedPhotoUrl: resolvedPhoto,
+            fallbackText: fallback,
             radius: 28,
-            backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-            child: Text(
-              s.rollNumber != null && s.rollNumber!.isNotEmpty ? s.rollNumber! : '#',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
-            ),
+            onUploadTap: _uploadStudentPhoto,
           ),
           const SizedBox(width: 14),
           Expanded(

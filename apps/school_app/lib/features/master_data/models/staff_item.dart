@@ -34,6 +34,7 @@ class StaffItem {
   final String mobile;
   final String role;
   final String? designation;
+  final String? photoUrl;
   final List<TeachingAllocation> teachingAssignments;
 
   const StaffItem({
@@ -46,6 +47,7 @@ class StaffItem {
     required this.mobile,
     required this.role,
     this.designation,
+    this.photoUrl,
     this.teachingAssignments = const [],
   });
 
@@ -64,6 +66,7 @@ class StaffItem {
       mobile: (json['mobile'] ?? '').toString(),
       role: (json['role'] ?? 'Teacher').toString(),
       designation: json['designation']?.toString(),
+      photoUrl: json['photoUrl']?.toString(),
       teachingAssignments: assignmentsList,
     );
   }

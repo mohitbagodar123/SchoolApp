@@ -40,5 +40,7 @@ public class AuditDbContext : DbContext, IAuditDbContext
 
             b.HasQueryFilter(a => a.TenantId == _tenantContext.TenantId);
         });
+
+        School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);
     }
 }

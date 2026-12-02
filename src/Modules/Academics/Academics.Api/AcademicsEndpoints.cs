@@ -414,6 +414,43 @@ public static class AcademicsEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
         }).WithName("DownloadStudentIdCardsPdf");
 
+        // Session-End Readiness, Annual Summary, Bulk Report Cards & Timetable Clone
+        var session = endpoints.MapGroup("/api/v1/academics/session")
+            .WithTags("Academics - Session Closeout")
+            .RequireAuthorization();
+
+        session.MapGet("/readiness", async (Guid academicYearId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetSessionReadinessQuery(academicYearId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:students.read").WithName("GetSessionReadiness");
+
+        session.MapGet("/annual-summary", async (Guid academicYearId, Guid sectionId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetClassAnnualSummaryQuery(academicYearId, sectionId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:students.read").WithName("GetClassAnnualSummary");
+
+        session.MapPost("/report-cards/bulk", async (BulkPublishSessionReportCardsCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:marks.publish").WithName("BulkPublishSessionReportCards");
+
+        session.MapPost("/timetable/clone", async (CloneTimetableToYearCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:school.manage").WithName("CloneTimetableToYear");
+
         return endpoints;
     }
 

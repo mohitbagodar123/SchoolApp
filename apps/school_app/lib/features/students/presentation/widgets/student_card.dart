@@ -1,8 +1,11 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/state/app_providers.dart';
+import '../../../../core/widgets/profile_avatar.dart';
 import '../../models/student_item.dart';
 
-class StudentCard extends StatelessWidget {
+class StudentCard extends ConsumerWidget {
   final StudentDirectoryItem student;
   final String classSectionLabel;
   final VoidCallback onTap;
@@ -15,7 +18,9 @@ class StudentCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final resolvedPhoto = ref.read(apiClientProvider).resolveMediaUrl(student.photoUrl);
+    final fallback = ProfileAvatar.initialsFromName(student.fullName);
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
@@ -30,15 +35,10 @@ class StudentCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              CircleAvatar(
+              ProfileAvatar(
+                resolvedPhotoUrl: resolvedPhoto,
+                fallbackText: fallback,
                 radius: 22,
-                backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                child: Text(
-                  student.rollNumber != null && student.rollNumber!.isNotEmpty
-                      ? student.rollNumber!
-                      : '#',
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 14),
-                ),
               ),
               const SizedBox(width: 14),
               Expanded(

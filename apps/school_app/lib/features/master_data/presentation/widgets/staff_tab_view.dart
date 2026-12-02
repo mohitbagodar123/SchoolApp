@@ -1,7 +1,9 @@
 import 'package:design_system/design_system.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/state/app_providers.dart';
+import '../../../../core/widgets/profile_avatar.dart';
 import '../../models/class_item.dart';
 import '../../models/staff_item.dart';
 import '../../models/subject_item.dart';
@@ -329,9 +331,36 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
     );
   }
 
+  Future<void> _uploadStaffPhoto(StaffItem staff) async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    if (picked == null || picked.files.isEmpty) return;
+    final file = picked.files.first;
+    final bytes = file.bytes;
+    if (bytes == null) return;
+
+    try {
+      final api = ref.read(apiClientProvider);
+      final uploadedUrl = await api.uploadProfilePhoto(bytes, file.name);
+      await api.updateStaffPhoto(staff.id, uploadedUrl);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Staff photo updated.'), backgroundColor: AppColors.success),
+      );
+      await _loadStaff();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload failed: $e')));
+      }
+    }
+  }
+
   Widget _buildStaffCard(StaffItem staff) {
     final initials = (staff.firstName.isNotEmpty ? staff.firstName[0] : '') +
         (staff.lastName.isNotEmpty ? staff.lastName[0] : '');
+    final resolvedPhoto = ref.read(apiClientProvider).resolveMediaUrl(staff.photoUrl);
 
     return Card(
       elevation: 0,
@@ -349,13 +378,11 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
+                ProfileAvatar(
+                  resolvedPhotoUrl: resolvedPhoto,
+                  fallbackText: initials.toUpperCase(),
                   radius: 24,
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-                  child: Text(
-                    initials.toUpperCase(),
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 16),
-                  ),
+                  onUploadTap: () => _uploadStaffPhoto(staff),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

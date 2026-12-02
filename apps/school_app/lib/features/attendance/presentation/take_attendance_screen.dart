@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
+import '../../../core/widgets/profile_avatar.dart';
 
 enum AttendanceStatusState { present, absent, late, halfDay }
 
@@ -319,10 +320,10 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
             '/attendance/history?name=${Uri.encodeComponent(student.name)}&adm=${Uri.encodeComponent(student.admissionNumber)}&roll=${student.rollNumber}',
           );
         },
-        leading: CircleAvatar(
-          backgroundColor: AppColors.primary.withOpacity(0.1),
-          foregroundColor: AppColors.primary,
-          child: Text('${student.rollNumber}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        leading: ProfileAvatar(
+          resolvedPhotoUrl: null,
+          fallbackText: ProfileAvatar.initialsFromName(student.name),
+          radius: 20,
         ),
         title: Row(
           mainAxisSize: MainAxisSize.min,

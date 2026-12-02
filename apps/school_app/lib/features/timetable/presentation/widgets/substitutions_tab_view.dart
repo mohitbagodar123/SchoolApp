@@ -1,9 +1,12 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
+import '../../../../core/errors/error_presenter.dart';
 import '../../../../core/state/app_providers.dart';
 import '../../../master_data/models/class_item.dart';
 import '../../models/timetable_item.dart';
+import 'substitution_roster_card.dart';
 
 class SubstitutionsTabView extends ConsumerStatefulWidget {
   final List<ClassRoomItem> classes;
@@ -19,9 +22,10 @@ class SubstitutionsTabView extends ConsumerStatefulWidget {
 
 class _SubstitutionsTabViewState extends ConsumerState<SubstitutionsTabView> {
   bool _isLoading = true;
-  String? _errorMessage;
+  Object? _error;
   List<TeacherSubstitutionItem> _substitutions = [];
   DateTime _selectedDate = DateTime.now();
+  String _statusFilter = 'All';
 
   @override
   void initState() {
@@ -29,10 +33,13 @@ class _SubstitutionsTabViewState extends ConsumerState<SubstitutionsTabView> {
     _loadSubstitutions();
   }
 
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   Future<void> _loadSubstitutions() async {
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _error = null;
     });
 
     try {
@@ -57,24 +64,31 @@ class _SubstitutionsTabViewState extends ConsumerState<SubstitutionsTabView> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+          _error = e;
         });
       }
     }
   }
 
-  Future<void> _cancelSubstitution(TeacherSubstitutionItem item) async {
+  Future<void> _cancelSubstitution(TeacherSubstitutionItem item, bool isHindi) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cancel Proxy Duty'),
-        content: Text('Are you sure you want to cancel proxy assignment for ${item.substituteTeacherName} on Period ${item.periodNumber}?'),
+        title: Text(isHindi ? 'प्रॉक्सी ड्यूटी रद्द करें' : 'Cancel Proxy Duty'),
+        content: Text(
+          isHindi
+              ? 'क्या आप कालांश ${item.periodNumber} के लिए ${item.substituteTeacherName} का प्रतिस्थापन रद्द करना चाहते हैं?'
+              : 'Are you sure you want to cancel proxy assignment for ${item.substituteTeacherName} on Period ${item.periodNumber}?',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(isHindi ? 'रखें' : 'Keep'),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Cancel Duty'),
+            child: Text(isHindi ? 'रद्द करें' : 'Cancel Duty'),
           ),
         ],
       ),
@@ -87,9 +101,7 @@ class _SubstitutionsTabViewState extends ConsumerState<SubstitutionsTabView> {
         _loadSubstitutions();
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error),
-          );
+          ErrorPresenter.showSnackBar(context, e);
         }
       }
     }
@@ -101,194 +113,163 @@ class _SubstitutionsTabViewState extends ConsumerState<SubstitutionsTabView> {
         if (s.id == sectionId) return '${c.name} - Sec ${s.name}';
       }
     }
-    return 'Class 10-A';
+    return 'Class';
   }
 
   @override
   Widget build(BuildContext context) {
+    final isHindi = VidyalayaLocalizations.of(context).isHindi;
+    final filtered = _substitutions.where((s) {
+      if (_statusFilter == 'All') return true;
+      return s.status == _statusFilter;
+    }).toList();
+
     return Column(
       children: [
-        // Header Date Filter
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          color: AppColors.surface,
-          child: Row(
-            children: [
-              const Icon(Icons.swap_horiz_rounded, color: AppColors.primary, size: 24),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Daily Proxy & Substitution Roster', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                  Text(
-                    '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year} • ${_substitutions.length} proxy duty recorded',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: _selectedDate,
-                    firstDate: DateTime(2025),
-                    lastDate: DateTime(2027),
-                  );
-                  if (picked != null) {
-                    setState(() => _selectedDate = picked);
-                    _loadSubstitutions();
-                  }
-                },
-                icon: const Icon(Icons.calendar_today, size: 16),
-                label: const Text('Select Date', style: TextStyle(fontSize: 12)),
-              ),
-            ],
-          ),
-        ),
+        _buildFilterHeader(isHindi),
         const Divider(height: 1),
-
-        // List
         Expanded(
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
-              : _errorMessage != null
-                  ? Center(child: Text(_errorMessage!, style: const TextStyle(color: AppColors.error)))
-                  : _substitutions.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.check_circle_outline_rounded, size: 48, color: AppColors.success),
-                              const SizedBox(height: 12),
-                              const Text('All regular teachers present', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                              const SizedBox(height: 6),
-                              const Text('No proxy substitutions needed for this date.', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                            ],
-                          ),
-                        )
+              : _error != null
+                  ? ErrorPresenter.buildStateCard(context, _error!, onRetry: _loadSubstitutions)
+                  : filtered.isEmpty
+                      ? _buildEmptyState(isHindi)
                       : ListView.builder(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: _substitutions.length,
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          itemCount: filtered.length,
                           itemBuilder: (context, index) {
-                            final item = _substitutions[index];
-                            final isCancelled = item.status == 'Cancelled';
-
-                            return Card(
-                              elevation: 0,
-                              margin: const EdgeInsets.only(bottom: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                side: BorderSide(
-                                  color: isCancelled ? AppColors.divider : const Color(0xFFF59E0B).withValues(alpha: 0.4),
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                      decoration: BoxDecoration(
-                                        color: isCancelled
-                                            ? AppColors.divider
-                                            : const Color(0xFFF59E0B).withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          Text(
-                                            'P${item.periodNumber}',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16,
-                                              color: isCancelled ? AppColors.textSecondary : const Color(0xFFD97706),
-                                            ),
-                                          ),
-                                          const Text('Period', style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Text(
-                                                _resolveSectionLabel(item.sectionId),
-                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: AppColors.primary.withValues(alpha: 0.1),
-                                                  borderRadius: BorderRadius.circular(4),
-                                                ),
-                                                child: Text(
-                                                  item.subjectName,
-                                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Row(
-                                            children: [
-                                              Text(
-                                                item.originalTeacherName,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  color: AppColors.error,
-                                                  decoration: TextDecoration.lineThrough,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              const Icon(Icons.arrow_forward_rounded, size: 14, color: AppColors.textMuted),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                item.substituteTeacherName,
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: AppColors.success,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            'Reason: ${item.reason}',
-                                            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    if (!isCancelled)
-                                      IconButton(
-                                        tooltip: 'Cancel Proxy',
-                                        icon: const Icon(Icons.cancel_outlined, color: AppColors.error),
-                                        onPressed: () => _cancelSubstitution(item),
-                                      )
-                                    else
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.divider,
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: const Text('Cancelled', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                                      ),
-                                  ],
-                                ),
-                              ),
+                            final item = filtered[index];
+                            return SubstitutionRosterCard(
+                              item: item,
+                              sectionLabel: _resolveSectionLabel(item.sectionId),
+                              isHindi: isHindi,
+                              onCancel: () => _cancelSubstitution(item, isHindi),
                             );
                           },
                         ),
         ),
       ],
+    );
+  }
+
+  Widget _buildFilterHeader(bool isHindi) {
+    final today = DateTime.now();
+    final tomorrow = today.add(const Duration(days: 1));
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+      color: AppColors.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.swap_horiz_rounded, color: AppColors.primary, size: 22),
+                  const SizedBox(width: AppSpacing.sm),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isHindi ? 'दैनिक प्रॉक्सी एवं प्रतिस्थापन सूची' : 'Daily Proxy & Substitution Roster',
+                        style: AppTypography.titleSmall,
+                      ),
+                      Text(
+                        '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year} • ${_substitutions.length} ${isHindi ? 'प्रॉक्सी दर्ज' : 'proxy duties'}',
+                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  ChoiceChip(
+                    label: Text(isHindi ? 'आज' : 'Today'),
+                    selected: _isSameDay(_selectedDate, today),
+                    onSelected: (_) {
+                      setState(() => _selectedDate = today);
+                      _loadSubstitutions();
+                    },
+                  ),
+                  ChoiceChip(
+                    label: Text(isHindi ? 'कल' : 'Tomorrow'),
+                    selected: _isSameDay(_selectedDate, tomorrow),
+                    onSelected: (_) {
+                      setState(() => _selectedDate = tomorrow);
+                      _loadSubstitutions();
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _selectedDate,
+                        firstDate: DateTime(2025),
+                        lastDate: DateTime(2027),
+                      );
+                      if (picked != null) {
+                        setState(() => _selectedDate = picked);
+                        _loadSubstitutions();
+                      }
+                    },
+                    icon: const Icon(Icons.calendar_today, size: 15),
+                    label: Text(isHindi ? 'तिथि चुनें' : 'Select Date', style: const TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            children: [
+              for (final status in const ['All', 'Assigned', 'Cancelled'])
+                ChoiceChip(
+                  label: Text(
+                    isHindi
+                        ? (status == 'All' ? 'सभी' : status == 'Assigned' ? 'नियुक्त' : 'रद्द')
+                        : status,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  selected: _statusFilter == status,
+                  onSelected: (_) => setState(() => _statusFilter = status),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(bool isHindi) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.check_circle_outline_rounded, size: 48, color: AppColors.success),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            isHindi ? 'सभी नियमित शिक्षक उपस्थित हैं' : 'All regular teachers present',
+            style: AppTypography.titleMedium,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isHindi ? 'इस तिथि के लिए कोई प्रतिस्थापन नहीं मिला।' : 'No proxy substitutions matching this filter.',
+            style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,6 +1,8 @@
+import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/errors/error_presenter.dart';
 import '../../../../core/state/app_providers.dart';
 import '../../../master_data/models/staff_item.dart';
 import '../../../master_data/models/subject_item.dart';
@@ -42,7 +44,7 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
   final _roomNumberController = TextEditingController();
 
   bool _isSubmitting = false;
-  String? _errorMessage;
+  Object? _error;
 
   @override
   void initState() {
@@ -119,13 +121,18 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedSubjectId == null || _selectedTeacherId == null) {
-      setState(() => _errorMessage = 'Please select a subject and a teacher');
+      setState(
+        () => _error = const ApiErrorInfo(
+          category: ApiErrorCategory.validation,
+          message: 'Please select a subject and a teacher',
+        ),
+      );
       return;
     }
 
     setState(() {
       _isSubmitting = true;
-      _errorMessage = null;
+      _error = null;
     });
 
     try {
@@ -157,7 +164,7 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
       if (mounted) {
         setState(() {
           _isSubmitting = false;
-          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+          _error = e;
         });
       }
     }
@@ -194,7 +201,7 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
         if (mounted) {
           setState(() {
             _isSubmitting = false;
-            _errorMessage = e.toString().replaceAll('Exception:', '').trim();
+            _error = e;
           });
         }
       }
@@ -255,18 +262,11 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  if (_errorMessage != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.error.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-                      ),
-                      child: Text(
-                        _errorMessage!,
-                        style: const TextStyle(color: AppColors.error, fontSize: 13),
-                      ),
+                  if (_error != null) ...[
+                    ErrorPresenter.buildBanner(
+                      context,
+                      _error!,
+                      onDismiss: () => setState(() => _error = null),
                     ),
                     const SizedBox(height: 16),
                   ],

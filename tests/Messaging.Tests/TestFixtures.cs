@@ -173,6 +173,22 @@ public class TestSchoolSettingsService : ISchoolSettingsService
 
         return Task.FromResult<SchoolSettingsDto?>(dto);
     }
+
+    public Task<StaffAttendanceSettingsDto> GetStaffAttendanceSettingsAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(new StaffAttendanceSettingsDto(
+            tenantId,
+            28.6139,
+            77.2090,
+            150,
+            false,
+            new TimeSpan(8, 30, 0),
+            15,
+            TimeSpan.FromHours(11),
+            3,
+            "CalendarDays",
+            [DayOfWeek.Sunday]));
+    }
 }
 
 public class TestPushGateway : IPushGateway

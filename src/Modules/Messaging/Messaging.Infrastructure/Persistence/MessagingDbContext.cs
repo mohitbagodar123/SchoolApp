@@ -98,5 +98,7 @@ public class MessagingDbContext : DbContext, IMessagingDbContext
 
             b.HasQueryFilter(t => t.TenantId == _tenantContext.TenantId);
         });
+
+        School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);
     }
 }

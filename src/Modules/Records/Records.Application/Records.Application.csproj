@@ -12,6 +12,8 @@
     <ProjectReference Include="..\..\Identity\Identity.Contracts\Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\Tenancy\Tenancy.Contracts\Tenancy.Contracts.csproj" />
     <ProjectReference Include="..\..\Audit\Audit.Contracts\Audit.Contracts.csproj" />
+    <ProjectReference Include="..\..\Academics\Academics.Contracts\Academics.Contracts.csproj" />
+    <ProjectReference Include="..\..\Fees\Fees.Contracts\Fees.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

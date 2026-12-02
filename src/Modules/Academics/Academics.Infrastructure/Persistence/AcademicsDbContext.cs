@@ -187,5 +187,7 @@ public class AcademicsDbContext : DbContext, IAcademicsDbContext
             b.Property(s => s.Status).HasMaxLength(20).IsRequired();
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
+
+        School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);
     }
 }

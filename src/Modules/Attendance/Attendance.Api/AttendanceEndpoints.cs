@@ -280,6 +280,14 @@ public static class AttendanceEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
         }).RequireAuthorization("perm:staff_attendance.manage").WithName("UpsertSchoolHoliday");
 
+        staffAtt.MapPost("/leave-balances/rollover", async (RolloverStaffLeaveBalancesCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.manage").WithName("RolloverStaffLeaveBalances");
+
         return endpoints;
     }
 

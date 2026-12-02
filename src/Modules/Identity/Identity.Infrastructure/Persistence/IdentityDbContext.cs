@@ -84,5 +84,6 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
 
         // Identity lookup spans pre-login, token refresh, and school-switching across tenants,
         // so individual handlers filter explicitly by UserId / TenantId rather than a global TenantContext filter.
+        School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);
     }
 }

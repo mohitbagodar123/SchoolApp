@@ -13,6 +13,8 @@ public interface IRecordsDbContext
     DbSet<ConsentRecord> ConsentRecords { get; }
     DbSet<Staff> Staff { get; }
     DbSet<TeachingAssignment> TeachingAssignments { get; }
+    DbSet<PromotionBatch> PromotionBatches { get; }
+    DbSet<PromotionDecision> PromotionDecisions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

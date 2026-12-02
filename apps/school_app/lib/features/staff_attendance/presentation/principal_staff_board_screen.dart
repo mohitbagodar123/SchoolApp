@@ -1,7 +1,9 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
+import '../../../core/widgets/profile_avatar.dart';
 
 class PrincipalStaffBoardScreen extends ConsumerStatefulWidget {
   const PrincipalStaffBoardScreen({super.key});
@@ -52,7 +54,7 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to load staff board: $e')));
+        ErrorPresenter.showSnackBar(context, e, onRetry: _loadData);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -65,7 +67,7 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
       if (!mounted) return;
       await _loadData();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
     }
   }
 
@@ -75,7 +77,7 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
       if (!mounted) return;
       await _loadData();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
     }
   }
 
@@ -126,7 +128,7 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
       if (!mounted) return;
       await _loadData();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
     }
   }
 
@@ -193,9 +195,16 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
                         itemCount: staffList.length,
                         itemBuilder: (_, i) {
                           final s = staffList[i] as Map<String, dynamic>;
+                          final resolvedPhoto = ref.read(apiClientProvider).resolveMediaUrl(s['photoUrl']?.toString());
+                          final name = s['fullName']?.toString() ?? '';
                           return Card(
                             child: ListTile(
-                              title: Text('${s['fullName']} (${s['employeeCode']})'),
+                              leading: ProfileAvatar(
+                                resolvedPhotoUrl: resolvedPhoto,
+                                fallbackText: ProfileAvatar.initialsFromName(name),
+                                radius: 20,
+                              ),
+                              title: Text('$name (${s['employeeCode']})'),
                               subtitle: Text('${s['role']} • Status: ${s['status']}'),
                               trailing: IconButton(
                                 icon: const Icon(Icons.edit),

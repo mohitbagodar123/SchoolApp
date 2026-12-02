@@ -77,9 +77,13 @@ services:
       POSTGRES_DB: vidyalaya_prod
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_POSTGRES_PASSWORD}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?DB_OWNER_PASSWORD is required}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?DB_APP_PASSWORD is required}
+      DB_BYPASS_PASSWORD: ${DB_BYPASS_PASSWORD:?DB_BYPASS_PASSWORD is required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ../../db/migrations/0000_roles_and_rls_helpers.sql:/docker-entrypoint-initdb.d/0000_roles_and_rls_helpers.sql:ro
+      - ../../db/migrations/0000_init_roles.sh:/docker-entrypoint-initdb.d/0000_init_roles.sh:ro
+      - ../../db/migrations/0000_roles_and_rls_helpers.sql:/docker-entrypoint-initdb.d/0001_roles_and_rls_helpers.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d vidyalaya_prod"]
       interval: 5s

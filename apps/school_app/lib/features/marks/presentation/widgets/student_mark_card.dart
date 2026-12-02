@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../core/widgets/profile_avatar.dart';
 import '../../models/student_mark_row.dart';
 
 class StudentMarkCard extends StatelessWidget {
@@ -32,14 +33,11 @@ class StudentMarkCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            // Roll avatar
-            CircleAvatar(
+            // Student avatar
+            ProfileAvatar(
+              resolvedPhotoUrl: null,
+              fallbackText: ProfileAvatar.initialsFromName(row.studentName),
               radius: 18,
-              backgroundColor: AppColors.primary.withOpacity(0.1),
-              child: Text(
-                '${row.rollNumber}',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-              ),
             ),
             const SizedBox(width: 12),
             // Student details

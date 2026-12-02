@@ -45,5 +45,7 @@ public class DashboardDbContext : DbContext, IDashboardDbContext
 
             b.HasQueryFilter(x => x.TenantId == _tenantContext.TenantId);
         });
+
+        School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);
     }
 }

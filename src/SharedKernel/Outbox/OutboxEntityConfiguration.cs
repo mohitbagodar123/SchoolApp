@@ -36,7 +36,8 @@ public class OutboxEntityConfiguration : IEntityTypeConfiguration<OutboxMessage>
             .HasMaxLength(2048);
 
         // Indices for high performance polling by Hangfire
-        builder.HasIndex(x => new { x.ProcessedAt, x.Queue, x.CreatedAt })
+        builder.HasIndex(x => new { x.Queue, x.CreatedAt })
+            .HasFilter("\"ProcessedAt\" IS NULL")
             .HasDatabaseName("ix_platform_outbox_unprocessed");
     }
 }

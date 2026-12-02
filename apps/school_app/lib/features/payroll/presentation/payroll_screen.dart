@@ -1,7 +1,9 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
+import '../../../core/widgets/profile_avatar.dart';
 
 class PayrollScreen extends ConsumerStatefulWidget {
   const PayrollScreen({super.key});
@@ -53,7 +55,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to load payroll: $e')));
+        ErrorPresenter.showSnackBar(context, e, onRetry: _loadData);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -65,7 +67,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
       final detail = await ref.read(apiClientProvider).getPayrollRunDetail(runId);
       if (mounted) setState(() => _selectedRunDetail = detail);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
     }
   }
 
@@ -80,7 +82,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
       );
       await _loadData();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
     }
   }
 
@@ -94,7 +96,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
       await _loadRunDetail(runId);
       await _loadData();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
     }
   }
 
@@ -222,7 +224,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
       );
       await _loadData();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
     }
   }
 
@@ -291,9 +293,15 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                               itemCount: items.length,
                               itemBuilder: (_, i) {
                                 final item = items[i] as Map<String, dynamic>;
+                                final name = item['staffName']?.toString() ?? '';
                                 return Card(
                                   child: ListTile(
-                                    title: Text('${item['staffName']} (${item['employeeCode']})'),
+                                    leading: ProfileAvatar(
+                                      resolvedPhotoUrl: null,
+                                      fallbackText: ProfileAvatar.initialsFromName(name),
+                                      radius: 20,
+                                    ),
+                                    title: Text('$name (${item['employeeCode']})'),
                                     subtitle: Text(
                                       'Payable Days: ${item['payableDays']} • LOP: ₹${item['lopDeduction']} • Fixed Ded: ₹${item['fixedDeductions']}',
                                     ),
@@ -330,9 +338,15 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                               itemCount: _structures.length,
                               itemBuilder: (_, i) {
                                 final s = _structures[i] as Map<String, dynamic>;
+                                final name = s['staffName']?.toString() ?? '';
                                 return Card(
                                   child: ListTile(
-                                    title: Text('${s['staffName']} (${s['employeeCode']})'),
+                                    leading: ProfileAvatar(
+                                      resolvedPhotoUrl: null,
+                                      fallbackText: ProfileAvatar.initialsFromName(name),
+                                      radius: 20,
+                                    ),
+                                    title: Text('$name (${s['employeeCode']})'),
                                     subtitle: Text(
                                       'Role: ${s['role']} • Basic: ₹${s['basicSalary']} • HRA: ₹${s['hraAmount']} • Ded: ₹${s['totalFixedDeductions']}',
                                     ),

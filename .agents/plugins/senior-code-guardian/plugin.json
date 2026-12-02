@@ -1,0 +1,11 @@
+{
+  "name": "senior-code-guardian",
+  "displayName": "Senior Code Guardian (Vidyalaya Architecture & Review)",
+  "version": "1.0.0",
+  "description": "Senior software engineering guardian for Vidyalaya (.NET 10 modular monolith & Flutter). Enforces ADR boundaries, CQRS, PostgreSQL RLS multi-tenancy safety, scenario-appropriate design patterns, and strict no-unsolicited-refactoring.",
+  "suggestedPrompts": [
+    "Review my changes against Vidyalaya ADRs, RLS safety, and the no-unsolicited-refactoring rule",
+    "Select the right design pattern for this new .NET 10 module feature",
+    "Run a pre-completion check on backend and Flutter code quality"
+  ]
+}

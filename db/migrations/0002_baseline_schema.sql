@@ -99,7 +99,7 @@ CREATE SCHEMA IF NOT EXISTS tenancy;
 -- Name: apply_tenant_rls(text); Type: FUNCTION; Schema: platform; Owner: -
 --
 
-CREATE FUNCTION platform.apply_tenant_rls(table_name text) RETURNS void
+CREATE OR REPLACE FUNCTION platform.apply_tenant_rls(table_name text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     AS $$
 BEGIN
@@ -1218,6 +1218,7 @@ CREATE TABLE records.staff (
     "Mobile" character varying(20) NOT NULL,
     "Role" character varying(50) NOT NULL,
     "Designation" character varying(100),
+    "PhotoUrl" character varying(500),
     "DeletedAt" timestamp with time zone,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
@@ -3390,6 +3391,61 @@ CREATE POLICY tenant_isolation ON attendance.staff_leave_balances USING (("Tenan
 ALTER TABLE ONLY attendance.staff_leave_requests ADD CONSTRAINT "PK_staff_leave_requests" PRIMARY KEY ("Id");
 ALTER TABLE attendance.staff_leave_requests ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON attendance.staff_leave_requests USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+--
+-- Records Promotion Batches & Decisions
+--
+
+CREATE TABLE records.promotion_batches (
+    "Id" uuid NOT NULL,
+    "SourceAcademicYearId" uuid NOT NULL,
+    "TargetAcademicYearId" uuid NOT NULL,
+    "SourceSectionId" uuid NOT NULL,
+    "RollNumberStrategy" character varying(20) NOT NULL,
+    "Status" character varying(20) NOT NULL,
+    "ExecutedByUserId" uuid,
+    "ExecutedAt" timestamp with time zone,
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint NOT NULL,
+    CONSTRAINT "PK_promotion_batches" PRIMARY KEY ("Id")
+);
+
+ALTER TABLE ONLY records.promotion_batches FORCE ROW LEVEL SECURITY;
+ALTER TABLE records.promotion_batches ENABLE ROW LEVEL SECURITY;
+CREATE UNIQUE INDEX "IX_promotion_batches_TenantId_SourceAcademicYearId_TargetAcademicYearId_SourceSectionId" ON records.promotion_batches USING btree ("TenantId", "SourceAcademicYearId", "TargetAcademicYearId", "SourceSectionId");
+CREATE POLICY tenant_isolation ON records.promotion_batches USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+CREATE TABLE records.promotion_decisions (
+    "Id" uuid NOT NULL,
+    "BatchId" uuid NOT NULL,
+    "StudentId" uuid NOT NULL,
+    "StudentName" character varying(200) NOT NULL,
+    "AdmissionNumber" character varying(50) NOT NULL,
+    "AnnualPercentage" numeric(5,2) NOT NULL,
+    "AttendancePercentage" numeric(5,2) NOT NULL,
+    "MeritRank" integer NOT NULL,
+    "PendingFeeDues" numeric(14,2) NOT NULL,
+    "Outcome" character varying(20) NOT NULL,
+    "TargetClassRoomId" uuid,
+    "TargetSectionId" uuid,
+    "NewRollNumber" character varying(20),
+    "Remarks" character varying(300),
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint NOT NULL,
+    CONSTRAINT "PK_promotion_decisions" PRIMARY KEY ("Id"),
+    CONSTRAINT "FK_promotion_decisions_promotion_batches_BatchId" FOREIGN KEY ("BatchId") REFERENCES records.promotion_batches("Id") ON DELETE CASCADE
+);
+
+ALTER TABLE ONLY records.promotion_decisions FORCE ROW LEVEL SECURITY;
+ALTER TABLE records.promotion_decisions ENABLE ROW LEVEL SECURITY;
+CREATE UNIQUE INDEX "IX_promotion_decisions_TenantId_BatchId_StudentId" ON records.promotion_decisions USING btree ("TenantId", "BatchId", "StudentId");
+CREATE POLICY tenant_isolation ON records.promotion_decisions USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
 
 
 --
