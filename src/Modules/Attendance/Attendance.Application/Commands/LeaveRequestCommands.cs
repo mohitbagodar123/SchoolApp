@@ -7,6 +7,7 @@ using School.Attendance.Contracts.Events;
 using School.Attendance.Domain.Entities;
 using School.Attendance.Domain.Enums;
 using School.Identity.Contracts;
+using School.Messaging.Contracts;
 using School.Records.Contracts;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
@@ -54,6 +55,7 @@ public class SubmitLeaveRequestCommandHandler : ICommandHandler<SubmitLeaveReque
     private readonly ILogger<SubmitLeaveRequestCommandHandler> _logger;
     private readonly IUserDirectory? _userDirectory;
     private readonly IGuardianLinks? _guardianLinks;
+    private readonly IMessagingService? _messagingService;
 
     public SubmitLeaveRequestCommandHandler(
         IAttendanceDbContext db,
@@ -62,7 +64,8 @@ public class SubmitLeaveRequestCommandHandler : ICommandHandler<SubmitLeaveReque
         IOutboxWriter outboxWriter,
         ILogger<SubmitLeaveRequestCommandHandler> logger,
         IUserDirectory? userDirectory = null,
-        IGuardianLinks? guardianLinks = null)
+        IGuardianLinks? guardianLinks = null,
+        IMessagingService? messagingService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
@@ -71,6 +74,7 @@ public class SubmitLeaveRequestCommandHandler : ICommandHandler<SubmitLeaveReque
         _logger = logger;
         _userDirectory = userDirectory;
         _guardianLinks = guardianLinks;
+        _messagingService = messagingService;
     }
 
     public async Task<Result<LeaveRequestDto>> HandleAsync(SubmitLeaveRequestCommand command, CancellationToken cancellationToken = default)
@@ -135,6 +139,23 @@ public class SubmitLeaveRequestCommandHandler : ICommandHandler<SubmitLeaveReque
         await _db.SaveChangesAsync(cancellationToken);
         _logger.LogInformation("Submitted leave request {LeaveId} for student {StudentId}", leave.Id, leave.StudentId);
 
+        if (_messagingService is not null)
+        {
+            await _messagingService.SendRoleNotificationAsync(
+                tenantId.Value,
+                "Teacher",
+                "New Leave Request",
+                $"A {leave.Category} leave request ({leave.StartDate:dd MMM} - {leave.EndDate:dd MMM}) is awaiting review.",
+                type: "LeaveUpdate",
+                targetRoute: "/leave",
+                metadata: new Dictionary<string, string>
+                {
+                    ["leaveId"] = leave.Id.ToString(),
+                    ["studentId"] = leave.StudentId.ToString()
+                },
+                cancellationToken: cancellationToken);
+        }
+
         return Result<LeaveRequestDto>.Success(ToDto(leave));
     }
 
@@ -176,19 +197,22 @@ public class DecideLeaveRequestCommandHandler : ICommandHandler<DecideLeaveReque
     private readonly ICurrentUser _currentUser;
     private readonly IOutboxWriter _outboxWriter;
     private readonly ILogger<DecideLeaveRequestCommandHandler> _logger;
+    private readonly IMessagingService? _messagingService;
 
     public DecideLeaveRequestCommandHandler(
         IAttendanceDbContext db,
         ITenantContext tenantContext,
         ICurrentUser currentUser,
         IOutboxWriter outboxWriter,
-        ILogger<DecideLeaveRequestCommandHandler> logger)
+        ILogger<DecideLeaveRequestCommandHandler> logger,
+        IMessagingService? messagingService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _currentUser = currentUser;
         _outboxWriter = outboxWriter;
         _logger = logger;
+        _messagingService = messagingService;
     }
 
     public async Task<Result<LeaveRequestDto>> HandleAsync(DecideLeaveRequestCommand command, CancellationToken cancellationToken = default)
@@ -242,6 +266,26 @@ public class DecideLeaveRequestCommandHandler : ICommandHandler<DecideLeaveReque
 
         await _db.SaveChangesAsync(cancellationToken);
         _logger.LogInformation("Leave request {LeaveId} decided as {Decision}", leave.Id, leave.Status);
+
+        if (_messagingService is not null)
+        {
+            var statusLabel = leave.Status == LeaveStatus.Approved ? "Approved" : "Rejected";
+            await _messagingService.SendTargetedNotificationAsync(
+                tenantId.Value,
+                $"Leave Request {statusLabel}",
+                $"Leave request for {leave.StartDate:dd MMM} - {leave.EndDate:dd MMM} has been {statusLabel.ToLowerInvariant()}.",
+                type: "LeaveUpdate",
+                priority: "Default",
+                audienceType: "Student",
+                targetId: leave.StudentId,
+                targetRoute: "/leave",
+                metadata: new Dictionary<string, string>
+                {
+                    ["leaveId"] = leave.Id.ToString(),
+                    ["studentId"] = leave.StudentId.ToString()
+                },
+                cancellationToken: cancellationToken);
+        }
 
         return Result<LeaveRequestDto>.Success(SubmitLeaveRequestCommandHandler.ToDto(leave));
     }

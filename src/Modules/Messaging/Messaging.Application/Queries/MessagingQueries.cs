@@ -62,7 +62,9 @@ public class GetInboxQueryHandler : IQueryHandler<GetInboxQuery, List<InboxItemD
                 d.Notification.RequiresAction,
                 d.ActionResponse,
                 d.ReadAt != null,
-                d.SentAt ?? d.CreatedAt))
+                d.SentAt ?? d.CreatedAt,
+                d.Notification.TargetRoute,
+                d.Notification.Metadata))
             .ToListAsync(cancellationToken);
 
         return Result<List<InboxItemDto>>.Success(items);
@@ -153,5 +155,41 @@ public class GetSmsUsageQueryHandler : IQueryHandler<GetSmsUsageQuery, SmsUsageD
             ledger.IsAtOrAbove80Percent);
 
         return Result<SmsUsageDto>.Success(dto);
+    }
+}
+
+public record GetUnreadCountQuery : IQuery<UnreadCountDto>;
+
+public class GetUnreadCountQueryHandler : IQueryHandler<GetUnreadCountQuery, UnreadCountDto>
+{
+    private readonly IMessagingDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUser _currentUser;
+
+    public GetUnreadCountQueryHandler(IMessagingDbContext db, ITenantContext tenantContext, ICurrentUser currentUser)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<UnreadCountDto>> HandleAsync(GetUnreadCountQuery query, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenantContext.TenantId;
+        var userId = _currentUser.UserId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty || !userId.HasValue || userId.Value == Guid.Empty)
+        {
+            return Result<UnreadCountDto>.Success(new UnreadCountDto(0));
+        }
+
+        var ninetyDaysAgo = DateTimeOffset.UtcNow.AddDays(-90);
+        var count = await _db.Deliveries
+            .AsNoTracking()
+            .CountAsync(d => d.TenantId == tenantId.Value &&
+                             d.RecipientId == userId.Value &&
+                             d.ReadAt == null &&
+                             d.CreatedAt >= ninetyDaysAgo, cancellationToken);
+
+        return Result<UnreadCountDto>.Success(new UnreadCountDto(count));
     }
 }

@@ -139,7 +139,7 @@ CREATE TABLE academics.exam_subjects (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL,
     "ExamDate" date,
     "StartTime" character varying(20),
@@ -166,7 +166,7 @@ CREATE TABLE academics.exams (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -214,7 +214,7 @@ CREATE TABLE academics.grade_scales (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -240,7 +240,7 @@ CREATE TABLE academics.homework_assignments (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL
+    "RowVersion" bigint DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY academics.homework_assignments FORCE ROW LEVEL SECURITY;
@@ -261,7 +261,7 @@ CREATE TABLE academics.homework_completions (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL
+    "RowVersion" bigint DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY academics.homework_completions FORCE ROW LEVEL SECURITY;
@@ -283,7 +283,7 @@ CREATE TABLE academics.mark_entries (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -309,7 +309,7 @@ CREATE TABLE academics.mark_entry_versions (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -372,7 +372,7 @@ CREATE TABLE academics.report_cards (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -399,7 +399,7 @@ CREATE TABLE academics.teacher_substitutions (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     timetableslotid uuid,
     "TimetableSlotId" uuid
 );
@@ -430,7 +430,7 @@ CREATE TABLE academics.timetable_slots (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL
+    "RowVersion" bigint DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY academics.timetable_slots FORCE ROW LEVEL SECURITY;
@@ -454,7 +454,7 @@ CREATE TABLE attendance.attendance_audits (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -480,7 +480,7 @@ CREATE TABLE attendance.attendance_edit_requests (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -553,7 +553,7 @@ CREATE TABLE attendance.leave_requests (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL
+    "RowVersion" bigint DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY attendance.leave_requests FORCE ROW LEVEL SECURITY;
@@ -575,7 +575,7 @@ CREATE TABLE attendance.processed_sync_ops (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -595,7 +595,7 @@ CREATE TABLE attendance.school_holidays (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL
+    "RowVersion" bigint DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY attendance.school_holidays FORCE ROW LEVEL SECURITY;
@@ -622,7 +622,7 @@ CREATE TABLE attendance.staff_attendance_override_requests (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL
+    "RowVersion" bigint DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY attendance.staff_attendance_override_requests FORCE ROW LEVEL SECURITY;
@@ -657,7 +657,7 @@ CREATE TABLE attendance.staff_attendance_records (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL
+    "RowVersion" bigint DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY attendance.staff_attendance_records FORCE ROW LEVEL SECURITY;
@@ -678,7 +678,7 @@ CREATE TABLE attendance.staff_leave_balances (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL
+    "RowVersion" bigint DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY attendance.staff_leave_balances FORCE ROW LEVEL SECURITY;
@@ -705,7 +705,7 @@ CREATE TABLE attendance.staff_leave_requests (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL
+    "RowVersion" bigint DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY attendance.staff_leave_requests FORCE ROW LEVEL SECURITY;
@@ -743,7 +743,7 @@ CREATE TABLE audit.audit_logs (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -765,7 +765,7 @@ CREATE TABLE dashboard.substitute_grants (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -786,7 +786,7 @@ CREATE TABLE dashboard.teacher_assignments (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -844,7 +844,7 @@ CREATE TABLE fees.fee_invoices (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -873,7 +873,7 @@ CREATE TABLE fees.fee_payments (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -924,7 +924,7 @@ CREATE TABLE fees.fee_structures (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1041,7 +1041,7 @@ CREATE TABLE messaging.deliveries (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1065,7 +1065,7 @@ CREATE TABLE messaging.message_templates (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1093,7 +1093,7 @@ CREATE TABLE messaging.notifications (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1114,7 +1114,7 @@ CREATE TABLE messaging.sms_ledgers (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1155,7 +1155,7 @@ CREATE TABLE records.consent_records (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1176,7 +1176,7 @@ CREATE TABLE records.guardian_student_links (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1198,7 +1198,7 @@ CREATE TABLE records.guardians (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1223,7 +1223,7 @@ CREATE TABLE records.staff (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1247,7 +1247,7 @@ CREATE TABLE records.student_enrollments (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1268,7 +1268,7 @@ CREATE TABLE records.student_sensitive_info (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1316,7 +1316,7 @@ CREATE TABLE records.teaching_assignments (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1336,7 +1336,7 @@ CREATE TABLE tenancy.academic_terms (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1356,7 +1356,7 @@ CREATE TABLE tenancy.academic_years (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1374,7 +1374,7 @@ CREATE TABLE tenancy.classes (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1400,7 +1400,7 @@ CREATE TABLE tenancy.import_jobs (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1422,7 +1422,7 @@ CREATE TABLE tenancy.import_row_errors (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1453,7 +1453,7 @@ CREATE TABLE tenancy.school_settings (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1497,7 +1497,7 @@ CREATE TABLE tenancy.sections (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1516,7 +1516,7 @@ CREATE TABLE tenancy.subjects (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -3289,7 +3289,7 @@ CREATE TABLE payroll.staff_salary_structures (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     CONSTRAINT "PK_staff_salary_structures" PRIMARY KEY ("Id")
 );
 
@@ -3314,7 +3314,7 @@ CREATE TABLE payroll.payroll_runs (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     CONSTRAINT "PK_payroll_runs" PRIMARY KEY ("Id")
 );
 
@@ -3355,7 +3355,7 @@ CREATE TABLE payroll.payroll_line_items (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     CONSTRAINT "PK_payroll_line_items" PRIMARY KEY ("Id"),
     CONSTRAINT "FK_payroll_line_items_payroll_runs_PayrollRunId" FOREIGN KEY ("PayrollRunId") REFERENCES payroll.payroll_runs("Id") ON DELETE CASCADE
 );
@@ -3409,7 +3409,7 @@ CREATE TABLE records.promotion_batches (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     CONSTRAINT "PK_promotion_batches" PRIMARY KEY ("Id")
 );
 
@@ -3437,7 +3437,7 @@ CREATE TABLE records.promotion_decisions (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint NOT NULL,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
     CONSTRAINT "PK_promotion_decisions" PRIMARY KEY ("Id"),
     CONSTRAINT "FK_promotion_decisions_promotion_batches_BatchId" FOREIGN KEY ("BatchId") REFERENCES records.promotion_batches("Id") ON DELETE CASCADE
 );

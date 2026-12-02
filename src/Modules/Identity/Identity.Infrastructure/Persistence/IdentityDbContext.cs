@@ -21,6 +21,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<DeviceSession> DeviceSessions => Set<DeviceSession>();
+    public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
     public DbSet<OtpChallenge> OtpChallenges => Set<OtpChallenge>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -66,6 +67,19 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
             b.HasIndex(x => x.RefreshTokenHash).IsUnique();
             b.HasIndex(x => x.FamilyId);
             b.HasIndex(x => new { x.UserId, x.IsRevoked });
+        });
+
+        // DeviceToken Configuration
+        modelBuilder.Entity<DeviceToken>(b =>
+        {
+            b.ToTable("device_tokens", "identity");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Token).HasMaxLength(512).IsRequired();
+            b.Property(x => x.Platform).HasMaxLength(32).IsRequired();
+            b.Property(x => x.DeviceName).HasMaxLength(128).IsRequired();
+            b.HasIndex(x => new { x.TenantId, x.UserId, x.IsActive });
+            b.HasIndex(x => new { x.TenantId, x.UserId, x.Token }).IsUnique();
         });
 
         // OtpChallenge Configuration

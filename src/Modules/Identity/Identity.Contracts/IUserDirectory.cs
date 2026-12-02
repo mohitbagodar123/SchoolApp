@@ -6,4 +6,6 @@ namespace School.Identity.Contracts;
 public interface IUserDirectory
 {
     Task<string?> GetUserMobileAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Guid>> GetUserIdsByRoleAsync(Guid tenantId, string role, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Guid>> GetActiveUserIdsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 }

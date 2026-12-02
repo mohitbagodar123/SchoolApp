@@ -1,36 +1,87 @@
-using System.Collections.Concurrent;
+using Microsoft.EntityFrameworkCore;
+using School.Identity.Application.Common;
 using School.Identity.Contracts;
+using School.Identity.Domain.Entities;
 
 namespace School.Identity.Infrastructure.Services;
 
 public class DeviceTokenRegistry : IDeviceTokenRegistry
 {
-    // (TenantId, UserId) -> DeviceToken
-    private static readonly ConcurrentDictionary<(Guid TenantId, Guid UserId), string> UserTokens = new();
+    private readonly IIdentityDbContext _db;
 
-    public Task<string?> GetActiveDeviceTokenAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken = default)
+    public DeviceTokenRegistry(IIdentityDbContext db)
     {
-        UserTokens.TryGetValue((tenantId, userId), out var token);
-        return Task.FromResult(token);
+        _db = db;
     }
 
-    public Task InvalidateDeviceTokenAsync(Guid tenantId, string deviceToken, CancellationToken cancellationToken = default)
+    public async Task<string?> GetActiveDeviceTokenAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken = default)
     {
-        var keysToRemove = UserTokens.Where(kvp => kvp.Key.TenantId == tenantId && kvp.Value == deviceToken)
-                                     .Select(kvp => kvp.Key)
-                                     .ToList();
+        return await _db.DeviceTokens
+            .AsNoTracking()
+            .Where(t => t.TenantId == tenantId && t.UserId == userId && t.IsActive)
+            .OrderByDescending(t => t.LastSeenAt)
+            .Select(t => t.Token)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
 
-        foreach (var key in keysToRemove)
+    public async Task<IReadOnlyList<string>> GetActiveDeviceTokensAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await _db.DeviceTokens
+            .AsNoTracking()
+            .Where(t => t.TenantId == tenantId && t.UserId == userId && t.IsActive)
+            .OrderByDescending(t => t.LastSeenAt)
+            .Select(t => t.Token)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task InvalidateDeviceTokenAsync(Guid tenantId, string deviceToken, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(deviceToken))
         {
-            UserTokens.TryRemove(key, out _);
+            return;
         }
 
-        return Task.CompletedTask;
+        var trimmed = deviceToken.Trim();
+        var tokens = await _db.DeviceTokens
+            .Where(t => t.TenantId == tenantId && t.Token == trimmed && t.IsActive)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (tokens.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var token in tokens)
+        {
+            token.Deactivate();
+        }
+
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public Task RegisterDeviceTokenAsync(Guid tenantId, Guid userId, string deviceToken, string platform, CancellationToken cancellationToken = default)
+    public async Task RegisterDeviceTokenAsync(Guid tenantId, Guid userId, string deviceToken, string platform, CancellationToken cancellationToken = default)
     {
-        UserTokens[(tenantId, userId)] = deviceToken.Trim();
-        return Task.CompletedTask;
+        ArgumentException.ThrowIfNullOrWhiteSpace(deviceToken);
+        ArgumentException.ThrowIfNullOrWhiteSpace(platform);
+
+        var trimmed = deviceToken.Trim();
+        var existing = await _db.DeviceTokens
+            .FirstOrDefaultAsync(t => t.TenantId == tenantId && t.UserId == userId && t.Token == trimmed, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (existing != null)
+        {
+            existing.Refresh(platform);
+        }
+        else
+        {
+            var entity = DeviceToken.Create(tenantId, userId, trimmed, platform);
+            await _db.DeviceTokens.AddAsync(entity, cancellationToken).ConfigureAwait(false);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 }

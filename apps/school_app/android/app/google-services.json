@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "192887246686",
+    "project_id": "vidyalaya-3705f",
+    "storage_bucket": "vidyalaya-3705f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:192887246686:android:24be0caf3741743b8a89cf",
+        "android_client_info": {
+          "package_name": "com.vidyalaya.school_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAWdLSrl3cUgCvXoIx9nSgLn7VHcrVEweo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

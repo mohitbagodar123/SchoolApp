@@ -68,17 +68,27 @@ public class DispatchDeliveriesCommandHandler : ICommandHandler<DispatchDeliveri
 
             if (delivery.Channel == DeliveryChannel.Push)
             {
+                var data = new Dictionary<string, string>
+                {
+                    ["notificationId"] = delivery.NotificationId.ToString(),
+                    ["deliveryId"] = delivery.Id.ToString(),
+                    ["type"] = delivery.Notification.Type.ToString()
+                };
+                if (!string.IsNullOrWhiteSpace(delivery.Notification.TargetRoute))
+                {
+                    data["targetRoute"] = delivery.Notification.TargetRoute;
+                }
+                foreach (var kvp in delivery.Notification.Metadata)
+                {
+                    data[kvp.Key] = kvp.Value;
+                }
+
                 var pushResult = await _pushGateway.SendPushAsync(
                     delivery.TenantId,
                     delivery.Destination,
                     delivery.Notification.Title,
                     delivery.Notification.Body,
-                    new Dictionary<string, string>
-                    {
-                        ["notificationId"] = delivery.NotificationId.ToString(),
-                        ["deliveryId"] = delivery.Id.ToString(),
-                        ["type"] = delivery.Notification.Type.ToString()
-                    },
+                    data,
                     cancellationToken);
 
                 if (pushResult.Success)

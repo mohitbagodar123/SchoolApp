@@ -332,14 +332,13 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
   }
 
   Future<void> _uploadStaffPhoto(StaffItem staff) async {
-    final picked = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFiles(
       type: FileType.image,
-      withData: true,
     );
-    if (picked == null || picked.files.isEmpty) return;
-    final file = picked.files.first;
-    final bytes = file.bytes;
-    if (bytes == null) return;
+    if (picked.isEmpty) return;
+    final file = picked.first;
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) return;
 
     try {
       final api = ref.read(apiClientProvider);

@@ -10,7 +10,10 @@ public record SendNotificationRequestDto(
     List<Guid>? RecipientIds,
     DateTimeOffset? ScheduledAt,
     bool RequiresAction,
-    List<string>? Attachments);
+    List<string>? Attachments,
+    string? TargetRoute = null,
+    Dictionary<string, string>? Metadata = null,
+    string? TargetRole = null);
 
 public record NotificationDto(
     Guid Id,
@@ -69,7 +72,11 @@ public record InboxItemDto(
     bool RequiresAction,
     string? ActionResponse,
     bool IsRead,
-    DateTimeOffset SentAt);
+    DateTimeOffset SentAt,
+    string? TargetRoute = null,
+    Dictionary<string, string>? Metadata = null);
+
+public record UnreadCountDto(int UnreadCount);
 
 public record SmsUsageDto(
     Guid TenantId,

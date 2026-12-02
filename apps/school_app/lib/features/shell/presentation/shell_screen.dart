@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
+import '../../messaging/state/notification_providers.dart';
 import '../../search/presentation/omni_search_dialog.dart';
 
 class ShellScreen extends ConsumerStatefulWidget {
@@ -47,8 +48,35 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     final isTeacher = auth.isTeacher;
     final syncManager = ref.watch(syncManagerProvider);
     final pendingSyncCount = ref.watch(pendingSyncCountProvider).valueOrNull ?? syncManager.pendingCount;
+    final unreadNotifications = ref.watch(notificationCenterProvider.select((s) => s.unreadCount));
     final locale = ref.watch(localeProvider);
     final isHindi = locale.languageCode == 'hi';
+
+    ref.listen<InboxNotification?>(incomingNotificationProvider, (prev, next) {
+      if (next == null || prev?.deliveryId == next.deliveryId || !mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: next.isCritical ? AppColors.error : AppColors.primary,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(next.title, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+              Text(next.body, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white)),
+            ],
+          ),
+          action: SnackBarAction(
+            label: 'View',
+            textColor: Colors.white,
+            onPressed: () {
+              final route = next.targetRoute;
+              context.go((route != null && route.isNotEmpty) ? route : '/inbox');
+            },
+          ),
+        ),
+      );
+    });
 
     final routes = isParent
         ? const ['/parent', '/homework', '/leave', '/fees', '/inbox', '/settings']
@@ -305,6 +333,15 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   ref.read(localeProvider.notifier).setLanguageCode(isHindi ? 'en' : 'hi');
                 },
                 child: Text(isHindi ? 'EN' : 'हिं'),
+              ),
+              IconButton(
+                tooltip: l10n.inboxTab,
+                onPressed: () => context.go('/inbox'),
+                icon: Badge(
+                  isLabelVisible: unreadNotifications > 0,
+                  label: Text(unreadNotifications > 99 ? '99+' : '$unreadNotifications'),
+                  child: const Icon(Icons.notifications_outlined),
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.only(right: 8),

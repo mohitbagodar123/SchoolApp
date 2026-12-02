@@ -37,7 +37,10 @@ public static class MessagingEndpoints
                 request.RecipientIds,
                 request.ScheduledAt,
                 request.RequiresAction,
-                request.Attachments);
+                request.Attachments,
+                request.TargetRoute,
+                request.Metadata,
+                request.TargetRole);
 
             var result = await handler.HandleAsync(command, ct);
             return result.IsSuccess
@@ -73,6 +76,28 @@ public static class MessagingEndpoints
                 : Results.BadRequest(new { error = result.Error.Code, message = result.Error.Description });
         })
         .WithName("GetInbox");
+
+        group.MapGet("/inbox/unread-count", async (
+            IQueryHandler<GetUnreadCountQuery, UnreadCountDto> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(new GetUnreadCountQuery(), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.BadRequest(new { error = result.Error.Code, message = result.Error.Description });
+        })
+        .WithName("GetUnreadNotificationCount");
+
+        group.MapPost("/inbox/read-all", async (
+            ICommandHandler<MarkAllNotificationsReadCommand, int> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(new MarkAllNotificationsReadCommand(), ct);
+            return result.IsSuccess
+                ? Results.Ok(new { markedRead = result.Value })
+                : Results.BadRequest(new { error = result.Error.Code, message = result.Error.Description });
+        })
+        .WithName("MarkAllNotificationsRead");
 
         // Delivery Tracking
         group.MapPost("/deliveries/{id:guid}/ack", async (

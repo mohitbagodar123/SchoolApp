@@ -32,8 +32,11 @@ using School.Fees.Infrastructure;
 using School.Payroll.Api;
 using School.Payroll.Infrastructure;
 using School.Host.Api;
+using School.Host.Api.Hubs;
 using School.Host.Api.Middleware;
 using School.Host.Api.Security;
+using School.Host.Api.Services;
+using School.Messaging.Application.Common;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -90,6 +93,8 @@ builder.Services.AddAcademicsModule(builder.Configuration);
 
 // Register Messaging Module
 builder.Services.AddMessagingModule(builder.Configuration);
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IRealtimeNotifier, SignalRRealtimeNotifier>();
 
 // Register Audit Module
 builder.Services.AddAuditModule(builder.Configuration);
@@ -125,6 +130,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         options.Events = new JwtBearerEvents
         {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken) &&
+                    path.StartsWithSegments("/hubs/notifications", StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Token = accessToken;
+                }
+                return Task.CompletedTask;
+            },
             OnTokenValidated = async context =>
             {
                 var subClaim = context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
@@ -293,6 +309,9 @@ app.MapFeesEndpoints();
 
 // Map Payroll Module Endpoints
 app.MapPayrollEndpoints();
+
+// Map SignalR Notification Hub
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();
 

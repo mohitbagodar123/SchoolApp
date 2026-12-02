@@ -132,12 +132,30 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ],
                     ),
                   ),
-                  FilledButton.tonalIcon(
-                    onPressed: _loading ? null : _loadMetrics,
-                    icon: _loading
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.refresh, size: 18),
-                    label: const Text('Refresh'),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton.outlined(
+                        tooltip: Theme.of(context).brightness == Brightness.dark
+                            ? 'Switch to Light Mode'
+                            : 'Switch to Dark Mode',
+                        onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
+                        icon: Icon(
+                          Theme.of(context).brightness == Brightness.dark
+                              ? LucideIcons.sun
+                              : LucideIcons.moon,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      FilledButton.tonalIcon(
+                        onPressed: _loading ? null : _loadMetrics,
+                        icon: _loading
+                            ? const AppLoader.inline(size: 16)
+                            : const Icon(LucideIcons.refreshCw, size: 16),
+                        label: const Text('Refresh'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -224,6 +242,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   );
                 },
               ),
+              const SizedBox(height: AppSpacing.xxl),
+
+              // 3b. Visual Analytics (fl_chart)
+              const _DashboardAnalyticsRow()
+                  .animate()
+                  .fadeIn(duration: 320.ms, delay: 80.ms)
+                  .slideY(begin: 0.04, end: 0, duration: 320.ms),
               const SizedBox(height: AppSpacing.xxl),
 
               // 4. Categorized Command Center (replaces old 17-chip dump + duplicate cards)
@@ -341,7 +366,7 @@ class _AlertBanner extends StatelessWidget {
   }
 }
 
-class _KpiCard extends StatelessWidget {
+class _KpiCard extends StatefulWidget {
   final double width;
   final String title;
   final String value;
@@ -361,52 +386,321 @@ class _KpiCard extends StatelessWidget {
   });
 
   @override
+  State<_KpiCard> createState() => _KpiCardState();
+}
+
+class _KpiCardState extends State<_KpiCard> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseBorder = isDark ? AppColors.darkBorder : AppColors.border;
+
     return SizedBox(
-      width: width,
-      child: Card(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
+      width: widget.width,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          transform: Matrix4.translationValues(0, _hovered ? -3 : 0, 0),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkCard : AppColors.card,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(
+              color: _hovered ? widget.accentColor.withValues(alpha: 0.55) : baseBorder,
+              width: _hovered ? 1.5 : 1,
+            ),
+            boxShadow: _hovered
+                ? [
+                    BoxShadow(
+                      color: widget.accentColor.withValues(alpha: 0.10),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
                     ),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ]
+                : null,
+          ),
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        widget.title,
+                        style: AppTypography.bodySmall.copyWith(
+                          color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      child: Icon(icon, color: accentColor, size: 18),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: widget.accentColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: Icon(widget.icon, color: widget.accentColor, size: 18),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    widget.value,
+                    style: AppTypography.displayLarge.copyWith(
+                      color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(value, style: AppTypography.displayLarge),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.subtitle,
+                    style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
+    ).animate().fadeIn(duration: 260.ms).slideY(begin: 0.05, end: 0, duration: 260.ms);
+  }
+}
+
+class _DashboardAnalyticsRow extends StatelessWidget {
+  const _DashboardAnalyticsRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 860;
+        if (isWide) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: const [
+              Expanded(flex: 3, child: _AttendanceTrendCard()),
+              SizedBox(width: AppSpacing.lg),
+              Expanded(flex: 2, child: _FeeBreakdownCard()),
+            ],
+          );
+        }
+        return const Column(
+          children: [
+            _AttendanceTrendCard(),
+            SizedBox(height: AppSpacing.lg),
+            _FeeBreakdownCard(),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _AttendanceTrendCard extends StatelessWidget {
+  const _AttendanceTrendCard();
+
+  static const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  static const _values = [93.2, 94.8, 91.5, 95.1, 94.2, 89.6];
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(LucideIcons.barChart3, size: 18, color: AppColors.primaryLight),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'Weekly Attendance Trend (%)',
+                  style: AppTypography.titleMedium.copyWith(
+                    color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              height: 180,
+              child: BarChart(
+                BarChartData(
+                  maxY: 100,
+                  minY: 75,
+                  gridData: FlGridData(
+                    show: true,
+                    drawVerticalLine: false,
+                    horizontalInterval: 5,
+                    getDrawingHorizontalLine: (_) => FlLine(
+                      color: (isDark ? AppColors.darkBorder : AppColors.divider),
+                      strokeWidth: 1,
+                    ),
+                  ),
+                  borderData: FlBorderData(show: false),
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 34,
+                        interval: 5,
+                        getTitlesWidget: (val, _) => Text(
+                          '${val.toInt()}%',
+                          style: AppTypography.bodySmall.copyWith(fontSize: 10),
+                        ),
+                      ),
+                    ),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        getTitlesWidget: (val, _) {
+                          final idx = val.toInt();
+                          if (idx < 0 || idx >= _days.length) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(_days[idx], style: AppTypography.bodySmall),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  barGroups: List.generate(_values.length, (i) {
+                    return BarChartGroupData(
+                      x: i,
+                      barRods: [
+                        BarChartRodData(
+                          toY: _values[i],
+                          width: 22,
+                          color: i == 4 ? AppColors.success : AppColors.primaryLight,
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                        ),
+                      ],
+                    );
+                  }),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FeeBreakdownCard extends StatelessWidget {
+  const _FeeBreakdownCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(LucideIcons.pieChart, size: 18, color: AppColors.secondary),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'Fee Collection Status',
+                  style: AppTypography.titleMedium.copyWith(
+                    color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              height: 180,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: PieChart(
+                      PieChartData(
+                        centerSpaceRadius: 36,
+                        sectionsSpace: 3,
+                        sections: [
+                          PieChartSectionData(
+                            value: 74,
+                            color: AppColors.success,
+                            radius: 26,
+                            title: '74%',
+                            titleStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                          ),
+                          PieChartSectionData(
+                            value: 18,
+                            color: AppColors.warning,
+                            radius: 24,
+                            title: '18%',
+                            titleStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                          ),
+                          PieChartSectionData(
+                            value: 8,
+                            color: AppColors.error,
+                            radius: 22,
+                            title: '8%',
+                            titleStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _LegendDot(color: AppColors.success, label: 'Collected (74%)'),
+                      SizedBox(height: AppSpacing.sm),
+                      _LegendDot(color: AppColors.warning, label: 'Pending (18%)'),
+                      SizedBox(height: AppSpacing.sm),
+                      _LegendDot(color: AppColors.error, label: 'Overdue (8%)'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _LegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Text(label, style: AppTypography.bodySmall),
+      ],
     );
   }
 }

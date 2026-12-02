@@ -144,7 +144,7 @@ class _TeacherDashboardScreenState extends ConsumerState<TeacherDashboardScreen>
                   FilledButton.tonalIcon(
                     onPressed: _loading ? null : _loadTeacherData,
                     icon: _loading
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        ? const AppLoader.inline(size: 16)
                         : const Icon(Icons.refresh, size: 18),
                     label: const Text('Refresh'),
                   ),

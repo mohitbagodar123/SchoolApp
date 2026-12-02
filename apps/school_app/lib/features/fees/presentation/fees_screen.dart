@@ -465,7 +465,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const AppLoader.page()
           : RefreshIndicator(
               onRefresh: _loadData,
               child: ListView(

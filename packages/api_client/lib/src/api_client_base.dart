@@ -370,13 +370,51 @@ class VidyalayaApiClient {
     return response.data as List<dynamic>;
   }
 
+  Future<int> getUnreadNotificationCount() async {
+    final response = await dio.get('/api/v1/inbox/unread-count');
+    final data = response.data as Map<String, dynamic>;
+    return (data['unreadCount'] as num?)?.toInt() ?? 0;
+  }
+
   Future<Map<String, dynamic>> sendNotification(Map<String, dynamic> payload) async {
     final response = await dio.post('/api/v1/notifications', data: payload);
     return response.data as Map<String, dynamic>;
   }
 
-  Future<void> markNotificationRead(String deliveryId) async {
-    await dio.post('/api/v1/notifications/$deliveryId/read');
+  Future<void> markNotificationRead(String notificationId) async {
+    await dio.post('/api/v1/notifications/$notificationId/read');
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    await dio.post('/api/v1/inbox/read-all');
+  }
+
+  Future<void> acknowledgeDelivery(String deliveryId) async {
+    await dio.post('/api/v1/deliveries/$deliveryId/ack', data: {
+      'timestamp': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  Future<void> submitDeliveryAction(String deliveryId, String actionResponse) async {
+    await dio.post('/api/v1/deliveries/$deliveryId/action', data: {
+      'response': actionResponse,
+    });
+  }
+
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+    String? deviceName,
+  }) async {
+    await dio.post('/api/v1/devices/register', data: {
+      'token': token,
+      'platform': platform,
+      if (deviceName != null) 'deviceName': deviceName,
+    });
+  }
+
+  Future<void> unregisterDeviceToken(String token) async {
+    await dio.post('/api/v1/devices/unregister', data: {'token': token});
   }
 
   // Dashboard & School Settings

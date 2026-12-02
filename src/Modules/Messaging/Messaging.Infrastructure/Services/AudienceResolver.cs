@@ -10,15 +10,18 @@ public class AudienceResolver : IAudienceResolver
     private readonly IStudentDirectory _studentDirectory;
     private readonly IGuardianLinks _guardianLinks;
     private readonly IDeviceTokenRegistry _deviceTokenRegistry;
+    private readonly IUserDirectory? _userDirectory;
 
     public AudienceResolver(
         IStudentDirectory studentDirectory,
         IGuardianLinks guardianLinks,
-        IDeviceTokenRegistry deviceTokenRegistry)
+        IDeviceTokenRegistry deviceTokenRegistry,
+        IUserDirectory? userDirectory = null)
     {
         _studentDirectory = studentDirectory;
         _guardianLinks = guardianLinks;
         _deviceTokenRegistry = deviceTokenRegistry;
+        _userDirectory = userDirectory;
     }
 
     public async Task<List<RecipientTarget>> ResolveAudienceAsync(
@@ -26,6 +29,7 @@ public class AudienceResolver : IAudienceResolver
         AudienceType audienceType,
         Guid? targetId,
         List<Guid>? specificRecipientIds,
+        string? targetRole,
         CancellationToken cancellationToken = default)
     {
         var targets = new List<RecipientTarget>();
@@ -33,35 +37,67 @@ public class AudienceResolver : IAudienceResolver
         if (audienceType == AudienceType.Section && targetId.HasValue)
         {
             var students = await _studentDirectory.GetStudentsBySectionAsync(tenantId, targetId.Value, cancellationToken);
-            foreach (var student in students)
-            {
-                var guardians = await _guardianLinks.GetGuardiansForStudentAsync(tenantId, student.Id, cancellationToken);
-                foreach (var g in guardians)
-                {
-                    var token = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(tenantId, g.GuardianId, cancellationToken);
-                    targets.Add(new RecipientTarget(g.GuardianId, "Guardian", token, g.Mobile, "en"));
-                }
-            }
+            await AddGuardiansForStudentsAsync(tenantId, students.Select(s => s.Id), targets, cancellationToken);
+        }
+        else if (audienceType == AudienceType.ClassRoom && targetId.HasValue)
+        {
+            var students = await _studentDirectory.GetStudentsByClassAsync(tenantId, targetId.Value, cancellationToken);
+            await AddGuardiansForStudentsAsync(tenantId, students.Select(s => s.Id), targets, cancellationToken);
         }
         else if (audienceType == AudienceType.Student && targetId.HasValue)
         {
-            var guardians = await _guardianLinks.GetGuardiansForStudentAsync(tenantId, targetId.Value, cancellationToken);
-            foreach (var g in guardians)
+            await AddGuardiansForStudentsAsync(tenantId, [targetId.Value], targets, cancellationToken);
+        }
+        else if (audienceType == AudienceType.Role && _userDirectory != null && !string.IsNullOrWhiteSpace(targetRole))
+        {
+            var userIds = await _userDirectory.GetUserIdsByRoleAsync(tenantId, targetRole, cancellationToken);
+            foreach (var userId in userIds)
             {
-                var token = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(tenantId, g.GuardianId, cancellationToken);
-                targets.Add(new RecipientTarget(g.GuardianId, "Guardian", token, g.Mobile, "en"));
+                var tokens = await _deviceTokenRegistry.GetActiveDeviceTokensAsync(tenantId, userId, cancellationToken);
+                var mobile = await _userDirectory.GetUserMobileAsync(userId, cancellationToken);
+                targets.Add(new RecipientTarget(userId, targetRole.Trim(), tokens.Count > 0 ? tokens[0] : null, mobile, "en", tokens));
+            }
+        }
+        else if (audienceType == AudienceType.School && _userDirectory != null)
+        {
+            var userIds = await _userDirectory.GetActiveUserIdsAsync(tenantId, cancellationToken);
+            foreach (var userId in userIds)
+            {
+                var tokens = await _deviceTokenRegistry.GetActiveDeviceTokensAsync(tenantId, userId, cancellationToken);
+                var mobile = await _userDirectory.GetUserMobileAsync(userId, cancellationToken);
+                targets.Add(new RecipientTarget(userId, "SchoolMember", tokens.Count > 0 ? tokens[0] : null, mobile, "en", tokens));
             }
         }
         else if (specificRecipientIds != null && specificRecipientIds.Count > 0)
         {
             foreach (var id in specificRecipientIds)
             {
-                var token = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(tenantId, id, cancellationToken);
-                targets.Add(new RecipientTarget(id, "Individual", token, null, "en"));
+                var tokens = await _deviceTokenRegistry.GetActiveDeviceTokensAsync(tenantId, id, cancellationToken);
+                var mobile = _userDirectory != null
+                    ? await _userDirectory.GetUserMobileAsync(id, cancellationToken)
+                    : null;
+                targets.Add(new RecipientTarget(id, "Individual", tokens.Count > 0 ? tokens[0] : null, mobile, "en", tokens));
             }
         }
 
         // Deduplicate targets by RecipientId
         return targets.DistinctBy(t => t.RecipientId).ToList();
+    }
+
+    private async Task AddGuardiansForStudentsAsync(
+        Guid tenantId,
+        IEnumerable<Guid> studentIds,
+        List<RecipientTarget> targets,
+        CancellationToken cancellationToken)
+    {
+        foreach (var studentId in studentIds)
+        {
+            var guardians = await _guardianLinks.GetGuardiansForStudentAsync(tenantId, studentId, cancellationToken);
+            foreach (var g in guardians)
+            {
+                var tokens = await _deviceTokenRegistry.GetActiveDeviceTokensAsync(tenantId, g.GuardianId, cancellationToken);
+                targets.Add(new RecipientTarget(g.GuardianId, "Guardian", tokens.Count > 0 ? tokens[0] : null, g.Mobile, "en", tokens));
+            }
+        }
     }
 }

@@ -295,11 +295,12 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
                             width: 220,
                             child: DropdownButtonFormField<String>(
                               initialValue: _sourceSectionId,
+                              isExpanded: true,
                               decoration: const InputDecoration(labelText: 'From Class/Section'),
                               items: sections
                                   .map((s) => DropdownMenuItem<String>(
                                         value: s['sectionId']?.toString(),
-                                        child: Text(s['label']?.toString() ?? ''),
+                                        child: Text(s['label']?.toString() ?? '', overflow: TextOverflow.ellipsis),
                                       ))
                                   .toList(),
                               onChanged: (v) => setState(() => _sourceSectionId = v),
@@ -309,13 +310,17 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
                             width: 220,
                             child: DropdownButtonFormField<String>(
                               initialValue: _targetSectionId,
+                              isExpanded: true,
                               decoration: const InputDecoration(labelText: 'Promote To (blank = Graduate)'),
                               items: <DropdownMenuItem<String>>[
-                                const DropdownMenuItem<String>(value: null, child: Text('Outgoing / Graduate')),
+                                const DropdownMenuItem<String>(
+                                  value: null,
+                                  child: Text('Outgoing / Graduate', overflow: TextOverflow.ellipsis),
+                                ),
                                 ...sections.map(
                                   (s) => DropdownMenuItem<String>(
                                     value: s['sectionId']?.toString(),
-                                    child: Text(s['label']?.toString() ?? ''),
+                                    child: Text(s['label']?.toString() ?? '', overflow: TextOverflow.ellipsis),
                                   ),
                                 ),
                               ],
@@ -329,14 +334,15 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
                             ),
                           ),
                           SizedBox(
-                            width: 180,
+                            width: 210,
                             child: DropdownButtonFormField<String>(
                               initialValue: _rollStrategy,
+                              isExpanded: true,
                               decoration: const InputDecoration(labelText: 'Roll No. Order'),
                               items: const [
-                                DropdownMenuItem(value: 'MeritOrder', child: Text('Merit (Marks Rank)')),
-                                DropdownMenuItem(value: 'Alphabetical', child: Text('Alphabetical')),
-                                DropdownMenuItem(value: 'KeepExisting', child: Text('Keep Existing')),
+                                DropdownMenuItem(value: 'MeritOrder', child: Text('Merit (Marks Rank)', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'Alphabetical', child: Text('Alphabetical', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'KeepExisting', child: Text('Keep Existing', overflow: TextOverflow.ellipsis)),
                               ],
                               onChanged: (v) => setState(() => _rollStrategy = v ?? 'MeritOrder'),
                             ),

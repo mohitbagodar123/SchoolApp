@@ -90,6 +90,58 @@ public class MessagingService : IMessagingService
         return result.IsSuccess ? result.Value : null;
     }
 
+    public async Task<NotificationDto?> SendRoleNotificationAsync(
+        Guid tenantId,
+        string role,
+        string title,
+        string body,
+        string type = "Announcement",
+        string? targetRoute = null,
+        Dictionary<string, string>? metadata = null,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new SendNotificationCommand(
+            Title: title.Length > 80 ? title[..80] : title,
+            Body: body.Length > 500 ? body[..500] : body,
+            Type: type,
+            Priority: "Default",
+            AudienceType: "Role",
+            TargetRoute: targetRoute,
+            Metadata: metadata,
+            TargetRole: role);
+
+        var result = await _sendHandler.HandleAsync(command, cancellationToken).ConfigureAwait(false);
+        return result.IsSuccess ? result.Value : null;
+    }
+
+    public async Task<NotificationDto?> SendTargetedNotificationAsync(
+        Guid tenantId,
+        string title,
+        string body,
+        string type,
+        string priority,
+        string audienceType,
+        Guid? targetId = null,
+        List<Guid>? specificRecipientIds = null,
+        string? targetRoute = null,
+        Dictionary<string, string>? metadata = null,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new SendNotificationCommand(
+            Title: title.Length > 80 ? title[..80] : title,
+            Body: body.Length > 500 ? body[..500] : body,
+            Type: type,
+            Priority: priority,
+            AudienceType: audienceType,
+            TargetId: targetId,
+            SpecificRecipientIds: specificRecipientIds,
+            TargetRoute: targetRoute,
+            Metadata: metadata);
+
+        var result = await _sendHandler.HandleAsync(command, cancellationToken).ConfigureAwait(false);
+        return result.IsSuccess ? result.Value : null;
+    }
+
     public async Task<List<InboxItemDto>> GetInboxAsync(
         Guid tenantId,
         Guid userId,

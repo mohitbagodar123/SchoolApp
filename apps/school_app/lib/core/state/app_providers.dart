@@ -358,6 +358,33 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
 
 final localeProvider = StateNotifierProvider<LocaleNotifier, Locale>((ref) => LocaleNotifier());
 
+class ThemeModeNotifier extends StateNotifier<ThemeMode> {
+  static const _themeKey = 'vidyalaya_theme_mode';
+
+  ThemeModeNotifier() : super(ThemeMode.light) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_themeKey);
+    if (raw == 'dark') {
+      state = ThemeMode.dark;
+    } else if (raw == 'system') {
+      state = ThemeMode.system;
+    }
+  }
+
+  Future<void> toggle() async {
+    final next = state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    state = next;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_themeKey, next == ThemeMode.dark ? 'dark' : 'light');
+  }
+}
+
+final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>((ref) => ThemeModeNotifier());
+
 final syncManagerProvider = Provider<OfflineSyncManager>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   final manager = OfflineSyncManager(

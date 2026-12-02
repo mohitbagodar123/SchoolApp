@@ -7,7 +7,8 @@ public record RecipientTarget(
     string RecipientType,
     string? DeviceToken,
     string? MobileNumber,
-    string PreferredLanguage);
+    string PreferredLanguage,
+    IReadOnlyList<string>? DeviceTokens = null);
 
 public interface IAudienceResolver
 {
@@ -16,5 +17,14 @@ public interface IAudienceResolver
         AudienceType audienceType,
         Guid? targetId,
         List<Guid>? specificRecipientIds,
+        CancellationToken cancellationToken = default)
+        => ResolveAudienceAsync(tenantId, audienceType, targetId, specificRecipientIds, null, cancellationToken);
+
+    Task<List<RecipientTarget>> ResolveAudienceAsync(
+        Guid tenantId,
+        AudienceType audienceType,
+        Guid? targetId,
+        List<Guid>? specificRecipientIds,
+        string? targetRole,
         CancellationToken cancellationToken = default);
 }

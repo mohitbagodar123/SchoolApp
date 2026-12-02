@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<SendNotificationCommand, NotificationDto>, SendNotificationCommandHandler>();
         services.AddScoped<ICommandHandler<AcknowledgeDeliveryCommand, bool>, AcknowledgeDeliveryCommandHandler>();
         services.AddScoped<ICommandHandler<ReadNotificationCommand, bool>, ReadNotificationCommandHandler>();
+        services.AddScoped<ICommandHandler<MarkAllNotificationsReadCommand, int>, MarkAllNotificationsReadCommandHandler>();
         services.AddScoped<ICommandHandler<SubmitDeliveryActionCommand, bool>, SubmitDeliveryActionCommandHandler>();
         services.AddScoped<ICommandHandler<ProcessSmsDlrCommand, bool>, ProcessSmsDlrCommandHandler>();
         services.AddScoped<ICommandHandler<ProcessAbsenceAlertCommand, bool>, ProcessAbsenceAlertCommandHandler>();
@@ -64,6 +65,7 @@ public static class DependencyInjection
 
         // Query Handlers
         services.AddScoped<IQueryHandler<GetInboxQuery, List<InboxItemDto>>, GetInboxQueryHandler>();
+        services.AddScoped<IQueryHandler<GetUnreadCountQuery, UnreadCountDto>, GetUnreadCountQueryHandler>();
         services.AddScoped<IQueryHandler<GetNotificationStatsQuery, NotificationStatsDto>, GetNotificationStatsQueryHandler>();
         services.AddScoped<IQueryHandler<GetSmsUsageQuery, SmsUsageDto>, GetSmsUsageQueryHandler>();
 

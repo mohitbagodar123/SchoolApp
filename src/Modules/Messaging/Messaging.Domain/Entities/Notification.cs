@@ -21,6 +21,8 @@ public class Notification : TenantEntity
     public bool RequiresAction { get; private set; }
     public NotificationStatus Status { get; private set; } = NotificationStatus.Draft;
     public List<string> Attachments { get; private set; } = [];
+    public string? TargetRoute { get; private set; }
+    public Dictionary<string, string> Metadata { get; private set; } = [];
 
     public IReadOnlyCollection<Delivery> Deliveries => _deliveries.AsReadOnly();
 
@@ -36,7 +38,9 @@ public class Notification : TenantEntity
         Guid? targetId = null,
         DateTimeOffset? scheduledAt = null,
         bool requiresAction = false,
-        List<string>? attachments = null)
+        List<string>? attachments = null,
+        string? targetRoute = null,
+        Dictionary<string, string>? metadata = null)
     {
         var notification = new Notification
         {
@@ -56,6 +60,8 @@ public class Notification : TenantEntity
                 ? NotificationStatus.Scheduled
                 : NotificationStatus.Draft,
             Attachments = attachments ?? [],
+            TargetRoute = string.IsNullOrWhiteSpace(targetRoute) ? null : targetRoute.Trim(),
+            Metadata = metadata ?? [],
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         };

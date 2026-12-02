@@ -130,7 +130,11 @@ class _SubstitutionsTabViewState extends ConsumerState<SubstitutionsTabView> {
         const Divider(height: 1),
         Expanded(
           child: _isLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? ListView.builder(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  itemCount: 5,
+                  itemBuilder: (_, __) => const AppSkeletonCard(),
+                )
               : _error != null
                   ? ErrorPresenter.buildStateCard(context, _error!, onRetry: _loadSubstitutions)
                   : filtered.isEmpty

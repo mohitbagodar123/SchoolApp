@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using School.Messaging.Application.Common;
 using School.Messaging.Domain.Entities;
 using School.SharedKernel.MultiTenancy;
@@ -37,6 +39,17 @@ public class MessagingDbContext : DbContext, IMessagingDbContext
             b.Property(n => n.Priority).HasConversion<int>().IsRequired();
             b.Property(n => n.AudienceType).HasConversion<int>().IsRequired();
             b.Property(n => n.Status).HasConversion<int>().IsRequired();
+            b.Property(n => n.TargetRoute).HasMaxLength(256);
+            b.Property(n => n.Metadata)
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => string.IsNullOrWhiteSpace(v)
+                        ? new Dictionary<string, string>()
+                        : JsonSerializer.Deserialize<Dictionary<string, string>>(v, (JsonSerializerOptions?)null) ?? new Dictionary<string, string>())
+                .Metadata.SetValueComparer(new ValueComparer<Dictionary<string, string>>(
+                    (c1, c2) => c1 != null && c2 != null && c1.Count == c2.Count && !c1.Except(c2).Any(),
+                    c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.Key.GetHashCode(), v.Value.GetHashCode())),
+                    c => new Dictionary<string, string>(c)));
 
             b.HasIndex(n => new { n.TenantId, n.Status, n.CreatedAt });
 

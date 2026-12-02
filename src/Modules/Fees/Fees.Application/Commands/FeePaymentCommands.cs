@@ -10,6 +10,7 @@ using School.Fees.Contracts.DTOs;
 using School.Fees.Contracts.Events;
 using School.Fees.Domain.Enums;
 using School.Identity.Contracts;
+using School.Messaging.Contracts;
 using School.Records.Contracts;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
@@ -147,17 +148,20 @@ public class RecordOfflineFeePaymentCommandHandler : ICommandHandler<RecordOffli
     private readonly ITenantContext _tenantContext;
     private readonly ICurrentUser _currentUser;
     private readonly IOutboxWriter _outboxWriter;
+    private readonly IMessagingService? _messagingService;
 
     public RecordOfflineFeePaymentCommandHandler(
         IFeesDbContext db,
         ITenantContext tenantContext,
         ICurrentUser currentUser,
-        IOutboxWriter outboxWriter)
+        IOutboxWriter outboxWriter,
+        IMessagingService? messagingService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _currentUser = currentUser;
         _outboxWriter = outboxWriter;
+        _messagingService = messagingService;
     }
 
     public async Task<Result<FeeInvoiceDto>> HandleAsync(RecordOfflineFeePaymentCommand command, CancellationToken cancellationToken = default)
@@ -220,6 +224,27 @@ public class RecordOfflineFeePaymentCommandHandler : ICommandHandler<RecordOffli
             cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
+
+        if (_messagingService is not null)
+        {
+            await _messagingService.SendTargetedNotificationAsync(
+                tenantId.Value,
+                "Fee Payment Receipt",
+                $"Received INR {payment.Amount:N2} for {invoice.TermName} (Receipt #{receiptNo}).",
+                type: "FeeReceipt",
+                priority: "Default",
+                audienceType: "Student",
+                targetId: invoice.StudentId,
+                targetRoute: "/fees",
+                metadata: new Dictionary<string, string>
+                {
+                    ["studentId"] = invoice.StudentId.ToString(),
+                    ["studentName"] = invoice.StudentName,
+                    ["receiptNo"] = receiptNo
+                },
+                cancellationToken: cancellationToken);
+        }
+
         return Result<FeeInvoiceDto>.Success(FeeMapping.ToInvoiceDto(invoice));
     }
 }
@@ -351,15 +376,18 @@ public class DispatchFeeRemindersCommandHandler : ICommandHandler<DispatchFeeRem
     private readonly IFeesDbContext _db;
     private readonly ITenantContext _tenantContext;
     private readonly IOutboxWriter _outboxWriter;
+    private readonly IMessagingService? _messagingService;
 
     public DispatchFeeRemindersCommandHandler(
         IFeesDbContext db,
         ITenantContext tenantContext,
-        IOutboxWriter outboxWriter)
+        IOutboxWriter outboxWriter,
+        IMessagingService? messagingService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _outboxWriter = outboxWriter;
+        _messagingService = messagingService;
     }
 
     public async Task<Result<int>> HandleAsync(DispatchFeeRemindersCommand command, CancellationToken cancellationToken = default)
@@ -400,6 +428,29 @@ public class DispatchFeeRemindersCommandHandler : ICommandHandler<DispatchFeeRem
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+
+        if (_messagingService is not null)
+        {
+            foreach (var inv in dueInvoices)
+            {
+                await _messagingService.SendTargetedNotificationAsync(
+                    tenantId.Value,
+                    $"Fee Reminder: {inv.TermName}",
+                    $"Fee balance of INR {inv.BalanceAmount:N2} for {inv.StudentName} is due on {inv.DueDate:dd MMM yyyy}.",
+                    type: "FeeReminder",
+                    priority: "Default",
+                    audienceType: "Student",
+                    targetId: inv.StudentId,
+                    targetRoute: "/fees",
+                    metadata: new Dictionary<string, string>
+                    {
+                        ["studentId"] = inv.StudentId.ToString(),
+                        ["studentName"] = inv.StudentName
+                    },
+                    cancellationToken: cancellationToken);
+            }
+        }
+
         return Result<int>.Success(dueInvoices.Count);
     }
 }

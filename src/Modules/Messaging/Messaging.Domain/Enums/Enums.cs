@@ -9,7 +9,11 @@ public enum NotificationType
     Announcement = 5,
     Reminder = 6,
     Otp = 7,
-    Emergency = 8
+    Emergency = 8,
+    LeaveUpdate = 9,
+    FeeReminder = 10,
+    FeeReceipt = 11,
+    HomeworkAssigned = 12
 }
 
 public enum NotificationPriority
@@ -42,7 +46,8 @@ public enum DeliveryChannel
 {
     Push = 1,
     Sms = 2,
-    WhatsApp = 3
+    WhatsApp = 3,
+    InApp = 4
 }
 
 public enum DeliveryStatus

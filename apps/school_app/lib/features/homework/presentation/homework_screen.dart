@@ -246,17 +246,17 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         onPressed: () async {
-                          final result = await FilePicker.platform.pickFiles(
+                          final result = await FilePicker.pickFiles(
                             type: FileType.custom,
                             allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg', 'doc', 'docx'],
-                            withData: true,
                           );
-                          if (result != null && result.files.isNotEmpty) {
-                            final f = result.files.first;
-                            if (f.bytes != null) {
+                          if (result.isNotEmpty) {
+                            final f = result.first;
+                            final bytes = await f.readAsBytes();
+                            if (bytes.isNotEmpty) {
                               setDialogState(() {
                                 pickedFileName = f.name;
-                                pickedBytes = f.bytes;
+                                pickedBytes = bytes;
                               });
                             }
                           }
@@ -438,25 +438,17 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
             ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? ListView.builder(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    itemCount: 5,
+                    itemBuilder: (_, __) => const AppSkeletonCard(),
+                  )
                 : _assignments.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.menu_book_outlined, size: 52, color: AppColors.textMuted),
-                            const SizedBox(height: 12),
-                            const Text('No homework posted yet for this section.', style: AppTypography.titleMedium),
-                            if (canPublish) ...[
-                              const SizedBox(height: 12),
-                              FilledButton.icon(
-                                onPressed: _openPublishDialog,
-                                icon: const Icon(Icons.add),
-                                label: Text(l10n.publishHomework),
-                              ),
-                            ],
-                          ],
-                        ),
+                    ? AppEmptyState(
+                        icon: LucideIcons.bookOpen,
+                        title: 'No homework posted yet for this section.',
+                        actionLabel: canPublish ? l10n.publishHomework : null,
+                        onAction: canPublish ? _openPublishDialog : null,
                       )
                     : ListView.separated(
                         padding: const EdgeInsets.all(16),

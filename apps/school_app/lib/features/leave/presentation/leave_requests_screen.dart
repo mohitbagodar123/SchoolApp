@@ -307,23 +307,17 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
             ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? ListView.builder(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    itemCount: 5,
+                    itemBuilder: (_, __) => const AppSkeletonCard(),
+                  )
                 : _requests.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.event_available_outlined, size: 52, color: AppColors.textMuted),
-                            const SizedBox(height: 12),
-                            const Text('No student leave requests found.', style: AppTypography.titleMedium),
-                            const SizedBox(height: 12),
-                            FilledButton.icon(
-                              onPressed: _openApplyDialog,
-                              icon: const Icon(Icons.add),
-                              label: Text(l10n.applyLeave),
-                            ),
-                          ],
-                        ),
+                    ? AppEmptyState(
+                        icon: LucideIcons.calendarCheck,
+                        title: 'No student leave requests found.',
+                        actionLabel: l10n.applyLeave,
+                        onAction: _openApplyDialog,
                       )
                     : ListView.separated(
                         padding: const EdgeInsets.all(16),

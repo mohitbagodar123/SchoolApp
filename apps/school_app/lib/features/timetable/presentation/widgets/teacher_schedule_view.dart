@@ -138,7 +138,7 @@ class _TeacherScheduleViewState extends ConsumerState<TeacherScheduleView> {
         _buildSummaryRow(daySlots.length, _slots.length, isHindi),
         const SizedBox(height: AppSpacing.lg),
         if (_isLoading)
-          const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
+          for (var i = 0; i < 5; i++) const AppSkeletonCard()
         else if (_error != null)
           ErrorPresenter.buildBanner(context, _error!, onRetry: _loadSchedule)
         else

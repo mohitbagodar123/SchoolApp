@@ -22,7 +22,10 @@ public record SendNotificationCommand(
     List<Guid>? SpecificRecipientIds = null,
     DateTimeOffset? ScheduledAt = null,
     bool RequiresAction = false,
-    List<string>? Attachments = null) : ICommand<NotificationDto>;
+    List<string>? Attachments = null,
+    string? TargetRoute = null,
+    Dictionary<string, string>? Metadata = null,
+    string? TargetRole = null) : ICommand<NotificationDto>;
 
 public class SendNotificationCommandValidator : AbstractValidator<SendNotificationCommand>
 {
@@ -53,6 +56,7 @@ public class SendNotificationCommandHandler : ICommandHandler<SendNotificationCo
     private readonly IAudienceResolver _audienceResolver;
     private readonly ILogger<SendNotificationCommandHandler> _logger;
     private readonly IPermissionChecker? _permissionChecker;
+    private readonly IRealtimeNotifier? _realtimeNotifier;
 
     public SendNotificationCommandHandler(
         IMessagingDbContext db,
@@ -60,7 +64,8 @@ public class SendNotificationCommandHandler : ICommandHandler<SendNotificationCo
         ICurrentUser currentUser,
         IAudienceResolver audienceResolver,
         ILogger<SendNotificationCommandHandler> logger,
-        IPermissionChecker? permissionChecker = null)
+        IPermissionChecker? permissionChecker = null,
+        IRealtimeNotifier? realtimeNotifier = null)
     {
         _db = db;
         _tenantContext = tenantContext;
@@ -68,6 +73,7 @@ public class SendNotificationCommandHandler : ICommandHandler<SendNotificationCo
         _audienceResolver = audienceResolver;
         _logger = logger;
         _permissionChecker = permissionChecker;
+        _realtimeNotifier = realtimeNotifier;
     }
 
     public async Task<Result<NotificationDto>> HandleAsync(SendNotificationCommand command, CancellationToken cancellationToken = default)
@@ -117,7 +123,9 @@ public class SendNotificationCommandHandler : ICommandHandler<SendNotificationCo
             command.TargetId,
             command.ScheduledAt,
             command.RequiresAction,
-            command.Attachments);
+            command.Attachments,
+            command.TargetRoute,
+            command.Metadata);
 
         await _db.Notifications.AddAsync(notification, cancellationToken);
 
@@ -127,22 +135,28 @@ public class SendNotificationCommandHandler : ICommandHandler<SendNotificationCo
             audienceType,
             command.TargetId,
             command.SpecificRecipientIds,
+            command.TargetRole,
             cancellationToken);
 
+        var createdDeliveries = new List<Delivery>();
         foreach (var recipient in recipients)
         {
-            // Default to Push if device token exists, otherwise SMS if mobile exists
-            var channel = !string.IsNullOrWhiteSpace(recipient.DeviceToken)
-                ? DeliveryChannel.Push
-                : DeliveryChannel.Sms;
-
-            var destination = channel == DeliveryChannel.Push
-                ? recipient.DeviceToken!
-                : recipient.MobileNumber ?? string.Empty;
-
-            if (string.IsNullOrWhiteSpace(destination))
+            DeliveryChannel channel;
+            string destination;
+            if (!string.IsNullOrWhiteSpace(recipient.DeviceToken))
             {
-                continue;
+                channel = DeliveryChannel.Push;
+                destination = recipient.DeviceToken!;
+            }
+            else if (priority == NotificationPriority.Critical && !string.IsNullOrWhiteSpace(recipient.MobileNumber))
+            {
+                channel = DeliveryChannel.Sms;
+                destination = recipient.MobileNumber!;
+            }
+            else
+            {
+                channel = DeliveryChannel.InApp;
+                destination = recipient.RecipientId.ToString();
             }
 
             var dedupeKey = $"{notification.Id}:{recipient.RecipientId}:{channel}";
@@ -156,11 +170,39 @@ public class SendNotificationCommandHandler : ICommandHandler<SendNotificationCo
                 recipient.PreferredLanguage,
                 dedupeKey);
 
+            if (channel == DeliveryChannel.InApp)
+            {
+                delivery.MarkDelivered(DateTimeOffset.UtcNow);
+            }
+
             notification.AddDelivery(delivery);
+            createdDeliveries.Add(delivery);
             await _db.Deliveries.AddAsync(delivery, cancellationToken);
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+
+        if (_realtimeNotifier != null && notification.Status != NotificationStatus.Scheduled)
+        {
+            foreach (var delivery in createdDeliveries)
+            {
+                var item = new InboxItemDto(
+                    delivery.Id,
+                    notification.Id,
+                    notification.Title,
+                    notification.Body,
+                    notification.Type.ToString(),
+                    notification.Priority.ToString(),
+                    delivery.Channel.ToString(),
+                    notification.RequiresAction,
+                    delivery.ActionResponse,
+                    delivery.ReadAt != null,
+                    delivery.SentAt ?? delivery.CreatedAt,
+                    notification.TargetRoute,
+                    notification.Metadata);
+                await _realtimeNotifier.NotifyUserAsync(tenantId.Value, delivery.RecipientId, item, cancellationToken);
+            }
+        }
 
         var dto = new NotificationDto(
             notification.Id,
@@ -373,5 +415,48 @@ public class ProcessSmsDlrCommandHandler : ICommandHandler<ProcessSmsDlrCommand,
 
         await _db.SaveChangesAsync(cancellationToken);
         return Result<bool>.Success(true);
+    }
+}
+
+public record MarkAllNotificationsReadCommand : ICommand<int>;
+
+public class MarkAllNotificationsReadCommandHandler : ICommandHandler<MarkAllNotificationsReadCommand, int>
+{
+    private readonly IMessagingDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly ICurrentUser _currentUser;
+
+    public MarkAllNotificationsReadCommandHandler(IMessagingDbContext db, ITenantContext tenantContext, ICurrentUser currentUser)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<int>> HandleAsync(MarkAllNotificationsReadCommand command, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _tenantContext.TenantId;
+        var userId = _currentUser.UserId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty || !userId.HasValue || userId.Value == Guid.Empty)
+        {
+            return Result<int>.Success(0);
+        }
+
+        var unread = await _db.Deliveries
+            .Where(d => d.TenantId == tenantId.Value && d.RecipientId == userId.Value && d.ReadAt == null)
+            .ToListAsync(cancellationToken);
+
+        var now = DateTimeOffset.UtcNow;
+        foreach (var delivery in unread)
+        {
+            delivery.MarkRead(now);
+        }
+
+        if (unread.Count > 0)
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        return Result<int>.Success(unread.Count);
     }
 }

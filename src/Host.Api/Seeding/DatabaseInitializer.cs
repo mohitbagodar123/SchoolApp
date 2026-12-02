@@ -160,7 +160,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_leave_requests" PRIMARY KEY ("Id")
                 );
                 ALTER TABLE attendance.leave_requests ALTER COLUMN "CreatedBy" DROP NOT NULL;
@@ -184,7 +184,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_homework_assignments" PRIMARY KEY ("Id")
                 );
                 ALTER TABLE academics.homework_assignments ALTER COLUMN "CreatedBy" DROP NOT NULL;
@@ -202,7 +202,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_homework_completions" PRIMARY KEY ("Id"),
                     CONSTRAINT "FK_homework_completions_homework_assignments_HomeworkAssignmentId"
                         FOREIGN KEY ("HomeworkAssignmentId") REFERENCES academics.homework_assignments ("Id") ON DELETE CASCADE
@@ -230,7 +230,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_timetable_slots" PRIMARY KEY ("Id")
                 );
                 ALTER TABLE academics.timetable_slots ALTER COLUMN "CreatedBy" DROP NOT NULL;
@@ -256,7 +256,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_teacher_substitutions" PRIMARY KEY ("Id")
                 );
                 ALTER TABLE academics.teacher_substitutions ADD COLUMN IF NOT EXISTS "TimetableSlotId" uuid;
@@ -287,7 +287,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_staff" PRIMARY KEY ("Id")
                 );
                 ALTER TABLE records.staff ADD COLUMN IF NOT EXISTS "PhotoUrl" character varying(500);
@@ -305,7 +305,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_teaching_assignments" PRIMARY KEY ("Id"),
                     CONSTRAINT "FK_teaching_assignments_staff_StaffId"
                         FOREIGN KEY ("StaffId") REFERENCES records.staff ("Id") ON DELETE CASCADE
@@ -350,7 +350,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_staff_attendance_records" PRIMARY KEY ("Id")
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS "IX_staff_attendance_records_TenantId_StaffId_Date"
@@ -373,7 +373,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_staff_attendance_override_requests" PRIMARY KEY ("Id")
                 );
 
@@ -394,7 +394,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_staff_leave_requests" PRIMARY KEY ("Id")
                 );
 
@@ -409,7 +409,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_staff_leave_balances" PRIMARY KEY ("Id")
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS "IX_staff_leave_balances_TenantId_StaffId_Year_LeaveType"
@@ -424,7 +424,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_school_holidays" PRIMARY KEY ("Id")
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS "IX_school_holidays_TenantId_Date"
@@ -443,7 +443,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_promotion_batches" PRIMARY KEY ("Id")
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS "IX_promotion_batches_TenantId_SourceAcademicYearId_TargetAcademicYearId_SourceSectionId"
@@ -468,7 +468,7 @@ public static class DatabaseInitializer
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
                     "CreatedBy" uuid,
-                    "RowVersion" bigint NOT NULL,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_promotion_decisions" PRIMARY KEY ("Id"),
                     CONSTRAINT "FK_promotion_decisions_promotion_batches_BatchId"
                         FOREIGN KEY ("BatchId") REFERENCES records.promotion_batches ("Id") ON DELETE CASCADE

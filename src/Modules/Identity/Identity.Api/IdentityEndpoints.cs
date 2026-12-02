@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using School.Identity.Application.Commands;
 using School.Identity.Application.Queries;
+using School.Identity.Contracts;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
 
 namespace School.Identity.Api;
@@ -124,6 +126,51 @@ public static class IdentityEndpoints
         })
         .WithName("RevokeDevice");
 
+        devicesGroup.MapPost("/register", async (
+            RegisterDeviceTokenRequest req,
+            ICurrentUser currentUser,
+            ITenantContext tenantContext,
+            IDeviceTokenRegistry registry,
+            CancellationToken ct) =>
+        {
+            if (currentUser.UserId is null || tenantContext.TenantId is null)
+            {
+                return Results.Unauthorized();
+            }
+            if (string.IsNullOrWhiteSpace(req.Token) || string.IsNullOrWhiteSpace(req.Platform))
+            {
+                return Results.BadRequest(new { error = "INVALID_DEVICE_TOKEN", message = "Token and platform are required." });
+            }
+
+            await registry.RegisterDeviceTokenAsync(
+                tenantContext.TenantId.Value,
+                currentUser.UserId.Value,
+                req.Token,
+                req.Platform,
+                ct).ConfigureAwait(false);
+
+            return Results.Ok(new { registered = true });
+        })
+        .WithName("RegisterDeviceToken");
+
+        devicesGroup.MapPost("/unregister", async (
+            UnregisterDeviceTokenRequest req,
+            ITenantContext tenantContext,
+            IDeviceTokenRegistry registry,
+            CancellationToken ct) =>
+        {
+            if (tenantContext.TenantId is null)
+            {
+                return Results.Unauthorized();
+            }
+            if (!string.IsNullOrWhiteSpace(req.Token))
+            {
+                await registry.InvalidateDeviceTokenAsync(tenantContext.TenantId.Value, req.Token, ct).ConfigureAwait(false);
+            }
+            return Results.Ok(new { unregistered = true });
+        })
+        .WithName("UnregisterDeviceToken");
+
         return endpoints;
     }
 
@@ -152,3 +199,5 @@ public record VerifyOtpRequest(string Mobile, string Otp, string DeviceName, str
 public record StaffLoginRequest(string Email, string Password, string DeviceName, string Platform);
 public record RefreshTokenRequest(string RefreshToken);
 public record SwitchSchoolRequest(Guid TargetTenantId);
+public record RegisterDeviceTokenRequest(string Token, string Platform, string? DeviceName = null);
+public record UnregisterDeviceTokenRequest(string Token);

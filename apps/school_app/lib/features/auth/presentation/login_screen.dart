@@ -254,11 +254,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           ElevatedButton(
             onPressed: isLoading ? null : _verifyOtp,
             child: isLoading
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
+                ? const AppLoader.inline(color: Colors.white, size: 20)
                 : Text(l10n.verifyOtpButton),
           ),
         ] else ...[
@@ -266,11 +262,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           ElevatedButton(
             onPressed: isLoading ? null : _requestOtp,
             child: isLoading
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
+                ? const AppLoader.inline(color: Colors.white, size: 20)
                 : Text(l10n.requestOtpButton),
           ),
         ],
@@ -309,11 +301,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         ElevatedButton(
           onPressed: isLoading ? null : _staffLogin,
           child: isLoading
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                )
+              ? const AppLoader.inline(color: Colors.white, size: 20)
               : Text(l10n.loginTitle),
         ),
       ],

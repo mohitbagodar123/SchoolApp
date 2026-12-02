@@ -41,7 +41,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
         services.AddScoped<IPermissionChecker>(sp => sp.GetRequiredService<CurrentUser>());
         services.AddScoped<IUserDirectory, UserDirectory>();
-        services.AddSingleton<IDeviceTokenRegistry, DeviceTokenRegistry>();
+        services.AddScoped<IDeviceTokenRegistry, DeviceTokenRegistry>();
         services.AddSingleton<IOtpSmsSender, TwilioOtpSmsSender>();
 
         // Validators

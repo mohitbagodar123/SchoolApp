@@ -248,7 +248,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const AppLoader.page()
           : TabBarView(
               controller: _tabController,
               children: [

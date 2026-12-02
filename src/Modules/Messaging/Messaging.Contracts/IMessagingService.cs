@@ -23,6 +23,29 @@ public interface IMessagingService
         List<string>? attachments = null,
         CancellationToken cancellationToken = default);
 
+    Task<NotificationDto?> SendRoleNotificationAsync(
+        Guid tenantId,
+        string role,
+        string title,
+        string body,
+        string type = "Announcement",
+        string? targetRoute = null,
+        Dictionary<string, string>? metadata = null,
+        CancellationToken cancellationToken = default);
+
+    Task<NotificationDto?> SendTargetedNotificationAsync(
+        Guid tenantId,
+        string title,
+        string body,
+        string type,
+        string priority,
+        string audienceType,
+        Guid? targetId = null,
+        List<Guid>? specificRecipientIds = null,
+        string? targetRoute = null,
+        Dictionary<string, string>? metadata = null,
+        CancellationToken cancellationToken = default);
+
     Task<List<InboxItemDto>> GetInboxAsync(
         Guid tenantId,
         Guid userId,

@@ -71,6 +71,30 @@ public class StudentDirectoryService : IStudentDirectory
         return students;
     }
 
+    public async Task<List<StudentSummaryDto>> GetStudentsByClassAsync(Guid tenantId, Guid classRoomId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Student Class roster lookup");
+
+        return await _db.Students
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.CurrentClassRoomId == classRoomId && s.IsActive && s.DeletedAt == null)
+            .OrderBy(s => s.RollNumber)
+            .ThenBy(s => s.LastName)
+            .Select(s => new StudentSummaryDto(
+                s.Id,
+                s.AdmissionNumber,
+                s.FirstName,
+                s.LastName,
+                s.FullName,
+                s.CurrentClassRoomId,
+                s.CurrentSectionId,
+                s.RollNumber,
+                s.PhotoUrl,
+                s.IsActive))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<int> GetActiveStudentCountAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         using var scope = _systemScope.Begin("Cross-module Active Student count lookup");

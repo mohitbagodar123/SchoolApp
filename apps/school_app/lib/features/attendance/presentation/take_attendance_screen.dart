@@ -117,16 +117,19 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          syncedNow
-              ? 'Attendance synced (${widget.className} - ${widget.sectionName}: $_presentCount P, $_absentCount A)'
-              : 'Saved offline (op ${op.opId.substring(0, 8)}): $_presentCount P, $_absentCount A — will sync automatically.',
-        ),
-        backgroundColor: syncedNow ? AppColors.success : AppColors.warning,
-      ),
-    );
+    if (syncedNow) {
+      AppToast.success(
+        context,
+        title: 'Attendance synced',
+        description: '${widget.className} - ${widget.sectionName}: $_presentCount P, $_absentCount A',
+      );
+    } else {
+      AppToast.warning(
+        context,
+        title: 'Saved offline (op ${op.opId.substring(0, 8)})',
+        description: '$_presentCount P, $_absentCount A — will sync automatically.',
+      );
+    }
   }
 
   @override
@@ -240,7 +243,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   icon: _isSubmitting
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      ? const AppLoader.inline(color: Colors.white, size: 20)
                       : const Icon(Icons.save_outlined),
                   label: Text(l10n.submitAttendance, style: AppTypography.labelLarge.copyWith(color: Colors.white)),
                 ),
