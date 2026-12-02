@@ -311,43 +311,47 @@ class _PeriodRailCell extends StatelessWidget {
     return Container(
       height: 108,
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
       decoration: BoxDecoration(
         color: isCurrent ? AppColors.primary.withValues(alpha: 0.08) : AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: isCurrent ? AppColors.primary : AppColors.border),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            isHindi ? 'कालांश ${period.periodNumber}' : 'Period ${period.periodNumber}',
-            style: AppTypography.titleSmall.copyWith(
-              color: isCurrent ? AppColors.primary : AppColors.textPrimary,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            period.timeRange,
-            style: AppTypography.bodySmall.copyWith(fontSize: 11),
-            textAlign: TextAlign.center,
-          ),
-          if (isCurrent) ...[
-            const SizedBox(height: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              isHindi ? 'कालांश ${period.periodNumber}' : 'Period ${period.periodNumber}',
+              style: AppTypography.titleSmall.copyWith(
+                color: isCurrent ? AppColors.primary : AppColors.textPrimary,
               ),
-              child: Text(
-                isHindi ? 'अभी' : 'NOW',
-                style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
-              ),
+              textAlign: TextAlign.center,
             ),
+            const SizedBox(height: 2),
+            Text(
+              period.timeRange,
+              style: AppTypography.bodySmall.copyWith(fontSize: 11),
+              textAlign: TextAlign.center,
+            ),
+            if (isCurrent) ...[
+              const SizedBox(height: 2),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  isHindi ? 'अभी' : 'NOW',
+                  style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

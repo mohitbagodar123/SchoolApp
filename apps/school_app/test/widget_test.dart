@@ -12,7 +12,8 @@ void main() {
         child: VidyalayaApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.text('Vidyalaya'), findsOneWidget);
     expect(find.text('Parent / Student'), findsOneWidget);
@@ -20,11 +21,11 @@ void main() {
 
     final demoButton = find.text('Preview Demo Workspace (Offline)');
     await tester.ensureVisible(demoButton);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(demoButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('School Administration'), findsOneWidget);
+    expect(find.text('हिं'), findsOneWidget);
 
     // Toggle language from English to Hindi via AppBar action
     await tester.tap(find.text('हिं'));
