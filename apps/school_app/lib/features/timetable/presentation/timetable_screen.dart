@@ -54,9 +54,9 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
         client.getStaffList(role: 'Teacher'),
       ]);
 
-      final rawClasses = futures[0] as List<dynamic>;
-      final rawSubjects = futures[1] as List<dynamic>;
-      final rawStaff = futures[2] as List<dynamic>;
+      final rawClasses = futures[0];
+      final rawSubjects = futures[1];
+      final rawStaff = futures[2];
 
       final classes = rawClasses
           .whereType<Map<String, dynamic>>()
@@ -113,8 +113,8 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
         client.getSubstitutions(date: dateFormatted, sectionId: _selectedSectionId!),
       ]);
 
-      final rawSlots = results[0] as List<dynamic>;
-      final rawSubstitutions = results[1] as List<dynamic>;
+      final rawSlots = results[0];
+      final rawSubstitutions = results[1];
 
       final slots = rawSlots
           .whereType<Map<String, dynamic>>()
@@ -203,7 +203,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
           ),
         ),
         body: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const AppLoader.page()
             : _error != null
                 ? ErrorPresenter.buildStateCard(
                     context,

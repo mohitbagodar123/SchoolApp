@@ -47,8 +47,8 @@ class _MarksApprovalScreenState extends ConsumerState<MarksApprovalScreen> {
       final classesFuture = client.getAcademicClasses();
 
       final results = await Future.wait([examsFuture, classesFuture]);
-      final examsList = (results[0] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      final classesList = (results[1] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final examsList = results[0].map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final classesList = results[1].map((e) => Map<String, dynamic>.from(e as Map)).toList();
 
       if (!mounted) return;
 
@@ -457,20 +457,15 @@ class _MarksApprovalScreenState extends ConsumerState<MarksApprovalScreen> {
           // Subject Cards List
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? ListView.builder(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    itemCount: 5,
+                    itemBuilder: (_, __) => const AppSkeletonCard(),
+                  )
                 : _items.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.fact_check_outlined, size: 48, color: AppColors.textSecondary),
-                            const SizedBox(height: 12),
-                            Text(
-                              l10n.isHindi ? 'कोई विषय नहीं मिला' : 'No subjects assigned for this exam and class.',
-                              style: AppTypography.titleSmall.copyWith(color: AppColors.textSecondary),
-                            ),
-                          ],
-                        ),
+                    ? AppEmptyState(
+                        icon: LucideIcons.clipboardCheck,
+                        title: l10n.isHindi ? 'कोई विषय नहीं मिला' : 'No subjects assigned for this exam and class.',
                       )
                     : ListView.separated(
                         padding: const EdgeInsets.all(16),

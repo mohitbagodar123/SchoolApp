@@ -58,8 +58,8 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
         ),
       ]);
 
-      final rawClasses = futures[0] as List<dynamic>;
-      final rawStudents = futures[1] as List<dynamic>;
+      final rawClasses = futures[0];
+      final rawStudents = futures[1];
 
       final classes = rawClasses
           .whereType<Map<String, dynamic>>()
@@ -279,7 +279,11 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
           // Students List
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? ListView.builder(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    itemCount: 6,
+                    itemBuilder: (_, __) => const AppSkeletonCard(),
+                  )
                 : _errorMessage != null
                     ? Center(
                         child: Column(

@@ -59,8 +59,8 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
       final classesFuture = client.getAcademicClasses();
 
       final results = await Future.wait([examsFuture, classesFuture]);
-      final examsList = (results[0] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      final classesList = (results[1] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final examsList = results[0].map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final classesList = results[1].map((e) => Map<String, dynamic>.from(e as Map)).toList();
 
       if (!mounted) return;
 
@@ -471,7 +471,11 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
           // Student Marks Table
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? ListView.builder(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    itemCount: 6,
+                    itemBuilder: (_, __) => const AppSkeletonCard(),
+                  )
                 : _rows.isEmpty
                     ? Center(
                         child: Column(
@@ -529,7 +533,7 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       icon: _isSaving
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                          ? const AppLoader.inline(color: Colors.white, size: 18)
                           : const Icon(Icons.send),
                       label: Text(l10n.submitForApproval),
                     ),

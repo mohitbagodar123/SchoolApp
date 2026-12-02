@@ -21,7 +21,6 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
   late TabController _tabController;
 
   bool _isLoading = true;
-  String? _errorMessage;
 
   List<ClassRoomItem> _classes = [];
   List<Map<String, dynamic>> _exams = [];
@@ -57,7 +56,6 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
   Future<void> _loadMetadata() async {
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
     });
 
     try {
@@ -89,8 +87,8 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
         client.getExams(),
       ]);
 
-      final rawClasses = futures[0] as List<dynamic>;
-      final rawExams = futures[1] as List<dynamic>;
+      final rawClasses = futures[0];
+      final rawExams = futures[1];
 
       _classes = rawClasses
           .whereType<Map<String, dynamic>>()
@@ -111,11 +109,10 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
       }
 
       await _fetchActiveData();
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString().replaceAll('Exception:', '').trim();
           _populateDemoData();
         });
       }
@@ -363,7 +360,7 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Downloading Hall Ticket PDF for ${card.fullName}...'),
+        content: Text('Downloading Hall Ticket PDF for ${card.fullName}... ($url)'),
         backgroundColor: AppColors.primary,
       ),
     );
@@ -395,7 +392,7 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Downloading Student ID Card PDF for ${card.fullName}...'),
+        content: Text('Downloading Student ID Card PDF for ${card.fullName}... ($url)'),
         backgroundColor: AppColors.primary,
       ),
     );
@@ -574,7 +571,7 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
           // Main View Tabs
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const AppLoader.page()
                 : TabBarView(
                     controller: _tabController,
                     children: [
