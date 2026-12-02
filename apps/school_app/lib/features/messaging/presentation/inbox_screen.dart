@@ -228,7 +228,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               Text(msg.body, style: AppTypography.bodyMedium),
               if (msg.requiresAction || (msg.targetRoute != null && msg.targetRoute != '/inbox')) ...[
                 const SizedBox(height: 12),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (msg.requiresAction && !msg.isAcknowledged)
                       ElevatedButton.icon(
@@ -244,6 +247,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       )
                     else if (msg.requiresAction && msg.isAcknowledged)
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(Icons.verified, color: AppColors.success, size: 18),
                           const SizedBox(width: 6),
@@ -256,7 +260,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           ),
                         ],
                       ),
-                    const Spacer(),
                     if (msg.targetRoute != null && msg.targetRoute!.isNotEmpty && msg.targetRoute != '/inbox')
                       TextButton.icon(
                         onPressed: () => _openNotification(msg),

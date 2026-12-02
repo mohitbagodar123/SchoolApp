@@ -339,13 +339,15 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
                                       Chip(
                                         label: Text(req['category']?.toString() ?? 'Leave'),
                                         backgroundColor: AppColors.primary.withOpacity(0.1),
                                       ),
-                                      const SizedBox(width: 8),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                         decoration: BoxDecoration(
@@ -357,7 +359,6 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
                                           style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12),
                                         ),
                                       ),
-                                      const Spacer(),
                                       Text(
                                         '${req['startDate']} → ${req['endDate']}',
                                         style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),

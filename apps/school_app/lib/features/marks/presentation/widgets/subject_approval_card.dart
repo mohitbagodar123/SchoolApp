@@ -125,8 +125,11 @@ class SubjectApprovalCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
-            // Action Buttons Row
-            Row(
+            // Action Buttons
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 // View Student Scores
                 OutlinedButton.icon(
@@ -138,17 +141,14 @@ class SubjectApprovalCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   ),
                 ),
-                const Spacer(),
 
                 // Reopen button if submitted or approved
-                if (item.isSubmitted || item.isApproved) ...[
+                if (item.isSubmitted || item.isApproved)
                   TextButton.icon(
                     onPressed: isProcessing ? null : onReopen,
                     icon: const Icon(Icons.replay, size: 16, color: AppColors.warning),
                     label: const Text('Reopen', style: TextStyle(color: AppColors.warning)),
                   ),
-                  const SizedBox(width: 8),
-                ],
 
                 // Approve button
                 if (item.isSubmitted)
@@ -178,6 +178,7 @@ class SubjectApprovalCard extends StatelessWidget {
 
                 if (item.isPublished)
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(Icons.verified, color: AppColors.success, size: 18),
                       const SizedBox(width: 4),

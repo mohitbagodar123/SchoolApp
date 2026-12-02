@@ -466,30 +466,24 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                         style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
                       ),
                       const SizedBox(height: 16),
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              icon: const Icon(Icons.hub_outlined, size: 18),
-                              label: const Text('Master Data Hub'),
-                              onPressed: () => context.push('/master-data'),
-                            ),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.hub_outlined, size: 18),
+                            label: const Text('Master Data Hub'),
+                            onPressed: () => context.push('/master-data'),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              icon: const Icon(Icons.apartment, size: 18),
-                              label: const Text('Onboarding'),
-                              onPressed: () => context.push('/admin/onboard'),
-                            ),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.apartment, size: 18),
+                            label: const Text('Onboarding'),
+                            onPressed: () => context.push('/admin/onboard'),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: FilledButton.tonalIcon(
-                              icon: const Icon(Icons.cloud_upload, size: 18),
-                              label: const Text('CSV Import'),
-                              onPressed: () => context.push('/admin/import'),
-                            ),
+                          FilledButton.tonalIcon(
+                            icon: const Icon(Icons.cloud_upload, size: 18),
+                            label: const Text('CSV Import'),
+                            onPressed: () => context.push('/admin/import'),
                           ),
                         ],
                       ),

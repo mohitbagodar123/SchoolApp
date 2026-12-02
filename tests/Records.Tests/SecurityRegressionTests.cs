@@ -82,5 +82,11 @@ public class SecurityRegressionTests
     {
         public Task<string?> GetUserMobileAsync(Guid userId, CancellationToken cancellationToken = default) =>
             Task.FromResult(mobile);
+
+        public Task<IReadOnlyList<Guid>> GetUserIdsByRoleAsync(Guid tenantId, string role, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Guid>>([]);
+
+        public Task<IReadOnlyList<Guid>> GetActiveUserIdsAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Guid>>([]);
     }
 }

@@ -483,11 +483,14 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                 children: [
                   const Icon(Icons.school_outlined, size: 16, color: AppColors.textSecondary),
                   const SizedBox(width: 6),
-                  const Text(
-                    'Classroom & Subject Allocations:',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  const Expanded(
+                    child: Text(
+                      'Classroom & Subject Allocations:',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   InkWell(
                     onTap: () => _openAllocation(staff),
                     borderRadius: BorderRadius.circular(4),

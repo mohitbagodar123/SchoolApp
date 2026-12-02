@@ -472,14 +472,16 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
                                       Chip(
                                         label: Text(hw['subjectName']?.toString() ?? 'Subject'),
                                         backgroundColor: AppColors.primary.withOpacity(0.1),
                                         labelStyle: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600),
                                       ),
-                                      const Spacer(),
                                       Text(
                                         'Due: ${hw['dueDate']}',
                                         style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),

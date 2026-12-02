@@ -195,7 +195,10 @@ class FeeInvoiceCard extends StatelessWidget {
             const SizedBox(height: 12),
 
             // Action Buttons
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (balance > 0) ...[
                   FilledButton.icon(
@@ -203,19 +206,21 @@ class FeeInvoiceCard extends StatelessWidget {
                     label: const Text('Pay via UPI'),
                     onPressed: onPayViaUpi,
                   ),
-                  const SizedBox(width: 8),
                   if (canManage)
                     OutlinedButton.icon(
                       icon: const Icon(Icons.point_of_sale, size: 16),
                       label: const Text('Record Counter Payment'),
                       onPressed: onRecordCounterPayment,
                     ),
-                ] else ...[
-                  const Icon(Icons.check_circle, size: 18, color: AppColors.success),
-                  const SizedBox(width: 6),
-                  Text('Fees fully settled', style: AppTypography.bodySmall.copyWith(color: AppColors.success)),
-                ],
-                const Spacer(),
+                ] else
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.check_circle, size: 18, color: AppColors.success),
+                      const SizedBox(width: 6),
+                      Text('Fees fully settled', style: AppTypography.bodySmall.copyWith(color: AppColors.success)),
+                    ],
+                  ),
                 if (payments.isNotEmpty)
                   OutlinedButton.icon(
                     icon: const Icon(Icons.receipt_long, size: 16),
