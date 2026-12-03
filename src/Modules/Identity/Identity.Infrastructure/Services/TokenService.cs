@@ -74,7 +74,73 @@ public class TokenService : ITokenService
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshToken,
-            ExpiresInSeconds: expiresMinutes * 60);
+            ExpiresInSeconds: expiresMinutes * 60,
+            MustChangePassword: user.MustChangePassword);
+    }
+
+    public string GenerateMfaChallengeToken(Guid userId, string deviceName, string platform)
+    {
+        var tokenHandler = new JwtSecurityTokenHandler();
+        var claims = new List<Claim>
+        {
+            new(JwtRegisteredClaimNames.Sub, userId.ToString()),
+            new("typ", "superadmin_mfa"),
+            new("dev_name", deviceName),
+            new("plat", platform)
+        };
+
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Subject = new ClaimsIdentity(claims),
+            Expires = DateTime.UtcNow.AddMinutes(2),
+            Issuer = _issuer,
+            Audience = _audience,
+            SigningCredentials = new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256Signature)
+        };
+
+        var token = tokenHandler.CreateToken(descriptor);
+        return tokenHandler.WriteToken(token);
+    }
+
+    public MfaChallengePayload? ValidateMfaChallengeToken(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
+
+        var tokenHandler = new JwtSecurityTokenHandler();
+        try
+        {
+            var principal = tokenHandler.ValidateToken(token, new TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = _signingKey,
+                ValidateIssuer = true,
+                ValidIssuer = _issuer,
+                ValidateAudience = true,
+                ValidAudience = _audience,
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.FromSeconds(15)
+            }, out _);
+
+            var typ = principal.FindFirst("typ")?.Value;
+            var sub = principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+                      ?? principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!string.Equals(typ, "superadmin_mfa", StringComparison.Ordinal) ||
+                !Guid.TryParse(sub, out var userId))
+            {
+                return null;
+            }
+
+            var deviceName = principal.FindFirst("dev_name")?.Value ?? "Workstation";
+            var platform = principal.FindFirst("plat")?.Value ?? "Windows";
+            return new MfaChallengePayload(userId, deviceName, platform);
+        }
+        catch (SecurityTokenException)
+        {
+            return null;
+        }
     }
 
     public string GenerateOpaqueRefreshToken()

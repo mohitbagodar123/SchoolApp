@@ -265,6 +265,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("AppCors");
 app.UseRateLimiter();
+app.UseMiddleware<PlatformIpAllowlistMiddleware>();
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthorization();
@@ -312,6 +313,18 @@ app.MapPayrollEndpoints();
 
 // Map SignalR Notification Hub
 app.MapHub<NotificationHub>("/hubs/notifications");
+
+if (!string.IsNullOrWhiteSpace(app.Configuration["SuperAdmin:Email"]))
+{
+    try
+    {
+        await School.Host.Api.Seeding.DatabaseInitializer.SeedSuperAdminFromConfigAsync(app.Services, app.Configuration);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Skipped SuperAdmin startup seed (database may not be initialized yet).");
+    }
+}
 
 app.Run();
 

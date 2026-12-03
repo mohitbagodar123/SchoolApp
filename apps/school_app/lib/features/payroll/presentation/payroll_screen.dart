@@ -1,8 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
+import '../../../core/utils/file_download_helper.dart';
 import '../../../core/widgets/profile_avatar.dart';
 
 class PayrollScreen extends ConsumerStatefulWidget {
@@ -16,6 +20,9 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   bool _loading = true;
+  bool _generating = false;
+  int _selectedYear = DateTime.now().year;
+  int _selectedMonth = DateTime.now().month;
   List<dynamic> _runs = [];
   List<dynamic> _structures = [];
   List<dynamic> _staffList = [];
@@ -71,16 +78,166 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
     }
   }
 
-  Future<void> _generateCurrentMonth() async {
-    final now = DateTime.now();
+  Future<void> _generateSelectedMonth() async {
+    if (_generating) return;
+    setState(() => _generating = true);
     try {
-      final detail = await ref.read(apiClientProvider).generatePayrollRun(now.year, now.month);
+      final detail = await ref.read(apiClientProvider).generatePayrollRun(_selectedYear, _selectedMonth);
       if (!mounted) return;
       setState(() => _selectedRunDetail = detail);
+      final count = (detail['lineItems'] as List<dynamic>?)?.length ?? 0;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Draft payroll generated.'), backgroundColor: AppColors.success),
+        SnackBar(
+          content: Text('Generated draft payroll for $_selectedMonth/$_selectedYear ($count staff included).'),
+          backgroundColor: AppColors.success,
+        ),
       );
       await _loadData();
+    } catch (e) {
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  Future<void> _showAdjustmentDialog(String runId, Map<String, dynamic> item) async {
+    final existingAdj = (item['manualAdjustment'] as num?)?.toDouble() ?? 0.0;
+    var isDeduction = existingAdj <= 0;
+    final amountCtrl = TextEditingController(
+      text: existingAdj == 0 ? '' : existingAdj.abs().toStringAsFixed(0),
+    );
+    final reasonCtrl = TextEditingController(
+      text: item['adjustmentReason']?.toString() ?? (isDeduction ? 'Salary advance recovery' : ''),
+    );
+    final formKey = GlobalKey<FormState>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text('Advance / Adjustment: ${item['staffName']}'),
+          content: SizedBox(
+            width: 400,
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment<bool>(
+                        value: true,
+                        icon: Icon(Icons.remove_circle_outline, size: 16),
+                        label: Text('Advance / Deduction (-)'),
+                      ),
+                      ButtonSegment<bool>(
+                        value: false,
+                        icon: Icon(Icons.add_circle_outline, size: 16),
+                        label: Text('Bonus / Addition (+)'),
+                      ),
+                    ],
+                    selected: {isDeduction},
+                    onSelectionChanged: (sel) {
+                      setDlg(() {
+                        isDeduction = sel.first;
+                        if (reasonCtrl.text.trim().isEmpty ||
+                            reasonCtrl.text == 'Salary advance recovery' ||
+                            reasonCtrl.text == 'Bonus / reimbursement') {
+                          reasonCtrl.text = isDeduction ? 'Salary advance recovery' : 'Bonus / reimbursement';
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: amountCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Amount (₹)',
+                      prefixIcon: Icon(Icons.currency_rupee),
+                    ),
+                    validator: (v) {
+                      final parsed = double.tryParse((v ?? '').trim());
+                      if (parsed == null || parsed <= 0) return 'Enter a valid positive amount';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: reasonCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Reason / Note',
+                      hintText: 'e.g. Salary advance recovery (Oct)',
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Reason is required' : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+    final rawAmount = double.parse(amountCtrl.text.trim());
+    final signedAmount = isDeduction ? -rawAmount : rawAmount;
+
+    try {
+      await ref.read(apiClientProvider).adjustPayrollLineItem(
+            runId,
+            item['id'].toString(),
+            adjustment: signedAmount,
+            reason: reasonCtrl.text.trim(),
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Payroll adjustment applied.'), backgroundColor: AppColors.success),
+      );
+      await _loadRunDetail(runId);
+    } catch (e) {
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
+    }
+  }
+
+  Future<void> _downloadCsv(String runId, int month, int year) async {
+    try {
+      final bytes = Uint8List.fromList(await ref.read(apiClientProvider).downloadPayrollCsvBytes(runId));
+      if (bytes.isEmpty || !mounted) return;
+      final saved = await saveDownloadedBytes('payroll-$year-${month.toString().padLeft(2, '0')}.csv', bytes);
+      if (!mounted || saved == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Payroll CSV exported.'), backgroundColor: AppColors.success),
+      );
+    } catch (e) {
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
+    }
+  }
+
+  Future<void> _downloadPayslip(String runId, String staffId, String employeeCode) async {
+    final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+    try {
+      final bytes = Uint8List.fromList(
+        await ref.read(apiClientProvider).downloadStaffPayslipPdfBytes(runId, staffId, lang: lang),
+      );
+      if (bytes.isEmpty || !mounted) return;
+      final safeCode = employeeCode.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final saved = await saveDownloadedBytes('payslip-$safeCode.pdf', bytes);
+      if (!mounted || saved == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saved payslip for $employeeCode'), backgroundColor: AppColors.success),
+      );
     } catch (e) {
       if (mounted) ErrorPresenter.showSnackBar(context, e);
     }
@@ -130,12 +287,16 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                   if (existing == null)
                     DropdownButtonFormField<String>(
                       initialValue: selectedStaffId,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Staff Member'),
                       items: _staffList.map((s) {
                         final m = s as Map<String, dynamic>;
                         return DropdownMenuItem<String>(
                           value: m['id'].toString(),
-                          child: Text('${m['fullName']} (${m['employeeCode']} • ${m['role']})'),
+                          child: Text(
+                            '${m['fullName']} (${m['employeeCode']} • ${m['role']})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         );
                       }).toList(),
                       onChanged: (v) => setDlg(() => selectedStaffId = v),
@@ -256,23 +417,95 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(12),
-                      child: Row(
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          ElevatedButton.icon(
-                            onPressed: _generateCurrentMonth,
-                            icon: const Icon(Icons.calculate),
-                            label: const Text('Generate Current Month'),
+                          DropdownButton<int>(
+                            value: _selectedMonth,
+                            items: List.generate(
+                              12,
+                              (i) => DropdownMenuItem(value: i + 1, child: Text('Month ${i + 1}')),
+                            ),
+                            onChanged: (v) {
+                              if (v != null) setState(() => _selectedMonth = v);
+                            },
                           ),
-                          const SizedBox(width: 12),
+                          DropdownButton<int>(
+                            value: _selectedYear,
+                            items: [DateTime.now().year - 1, DateTime.now().year, DateTime.now().year + 1]
+                                .map((y) => DropdownMenuItem(value: y, child: Text('$y')))
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) setState(() => _selectedYear = v);
+                            },
+                          ),
+                          ElevatedButton.icon(
+                            onPressed: _generating ? null : _generateSelectedMonth,
+                            icon: _generating
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.calculate),
+                            label: Text(_generating ? 'Generating...' : 'Generate Payroll'),
+                          ),
+                          if (_runs.length > 1)
+                            DropdownButton<String>(
+                              value: summary?['id']?.toString(),
+                              hint: const Text('Select Run'),
+                              items: _runs.map((r) {
+                                final rm = r as Map<String, dynamic>;
+                                return DropdownMenuItem<String>(
+                                  value: rm['id'].toString(),
+                                  child: Text('${rm['month']}/${rm['year']} (${rm['status']})'),
+                                );
+                              }).toList(),
+                              onChanged: (id) {
+                                if (id != null) _loadRunDetail(id);
+                              },
+                            ),
                           if (summary != null && summary['status'] == 'Draft')
                             OutlinedButton.icon(
                               onPressed: () => _finalizeRun(summary['id'].toString()),
                               icon: const Icon(Icons.lock),
                               label: const Text('Finalize Run'),
                             ),
+                          if (summary != null)
+                            OutlinedButton.icon(
+                              onPressed: () => _downloadCsv(
+                                summary['id'].toString(),
+                                (summary['month'] as num?)?.toInt() ?? _selectedMonth,
+                                (summary['year'] as num?)?.toInt() ?? _selectedYear,
+                              ),
+                              icon: const Icon(Icons.download),
+                              label: const Text('Export CSV'),
+                            ),
                         ],
                       ),
                     ),
+                    if (_staffList.length > _structures.length)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                        child: Material(
+                          color: AppColors.warning.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          child: ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.info_outline, color: AppColors.warning),
+                            title: Text(
+                              '${_staffList.length - _structures.length} active staff member(s) have no salary structure configured and are excluded from payroll runs.',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: TextButton(
+                              onPressed: () => _tabController.animateTo(1),
+                              child: const Text('Configure'),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (summary != null)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -294,6 +527,11 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                               itemBuilder: (_, i) {
                                 final item = items[i] as Map<String, dynamic>;
                                 final name = item['staffName']?.toString() ?? '';
+                                final empCode = item['employeeCode']?.toString() ?? '';
+                                final adj = (item['manualAdjustment'] as num?)?.toDouble() ?? 0.0;
+                                final adjReason = item['adjustmentReason']?.toString() ?? '';
+                                final isDraft = summary?['status'] == 'Draft';
+                                final runId = summary?['id']?.toString() ?? '';
                                 return Card(
                                   child: ListTile(
                                     leading: ProfileAvatar(
@@ -301,13 +539,36 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                                       fallbackText: ProfileAvatar.initialsFromName(name),
                                       radius: 20,
                                     ),
-                                    title: Text('$name (${item['employeeCode']})'),
+                                    title: Text('$name ($empCode)'),
                                     subtitle: Text(
-                                      'Payable Days: ${item['payableDays']} • LOP: ₹${item['lopDeduction']} • Fixed Ded: ₹${item['fixedDeductions']}',
+                                      'Payable Days: ${item['payableDays']} • LOP: ₹${item['lopDeduction']} • Fixed Ded: ₹${item['fixedDeductions']}'
+                                      '${adj != 0 ? '\nAdjustment: ${adj > 0 ? '+' : ''}₹${adj.toStringAsFixed(0)} ($adjReason)' : ''}',
                                     ),
-                                    trailing: Text(
-                                      '₹${item['netPayable']}',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                    isThreeLine: adj != 0,
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          '₹${item['netPayable']}',
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                        ),
+                                        if (isDraft && runId.isNotEmpty)
+                                          IconButton(
+                                            tooltip: 'Advance / Adjustment',
+                                            icon: const Icon(Icons.tune, size: 20),
+                                            onPressed: () => _showAdjustmentDialog(runId, item),
+                                          ),
+                                        if (runId.isNotEmpty)
+                                          IconButton(
+                                            tooltip: 'Download Payslip PDF',
+                                            icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
+                                            onPressed: () => _downloadPayslip(
+                                              runId,
+                                              item['staffId'].toString(),
+                                              empCode,
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                   ),
                                 );

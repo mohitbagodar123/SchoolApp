@@ -5,14 +5,16 @@ import '../../../../core/widgets/profile_avatar.dart';
 class FeeInvoiceCard extends StatelessWidget {
   final Map<String, dynamic> invoice;
   final bool canManage;
+  final bool canPayViaUpi;
   final VoidCallback onPayViaUpi;
   final VoidCallback onRecordCounterPayment;
-  final ValueChanged<String> onDownloadReceipt;
+  final void Function(String paymentId, String receiptNumber) onDownloadReceipt;
 
   const FeeInvoiceCard({
     super.key,
     required this.invoice,
     required this.canManage,
+    this.canPayViaUpi = false,
     required this.onPayViaUpi,
     required this.onRecordCounterPayment,
     required this.onDownloadReceipt,
@@ -201,11 +203,12 @@ class FeeInvoiceCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (balance > 0) ...[
-                  FilledButton.icon(
-                    icon: const Icon(Icons.qr_code, size: 16),
-                    label: const Text('Pay via UPI'),
-                    onPressed: onPayViaUpi,
-                  ),
+                  if (canPayViaUpi)
+                    FilledButton.icon(
+                      icon: const Icon(Icons.qr_code, size: 16),
+                      label: const Text('Pay via UPI'),
+                      onPressed: onPayViaUpi,
+                    ),
                   if (canManage)
                     OutlinedButton.icon(
                       icon: const Icon(Icons.point_of_sale, size: 16),
@@ -226,8 +229,10 @@ class FeeInvoiceCard extends StatelessWidget {
                     icon: const Icon(Icons.receipt_long, size: 16),
                     label: const Text('Receipt PDF'),
                     onPressed: () {
-                      final receiptNo = payments.last['receiptNumber']?.toString() ?? 'Receipt';
-                      onDownloadReceipt(receiptNo);
+                      final latestPayment = payments.last as Map<String, dynamic>;
+                      final paymentId = latestPayment['id']?.toString() ?? '';
+                      final receiptNo = latestPayment['receiptNumber']?.toString() ?? 'Receipt';
+                      onDownloadReceipt(paymentId, receiptNo);
                     },
                   ),
               ],

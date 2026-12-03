@@ -324,11 +324,20 @@ public class GetFeeReceiptDownloadQueryHandler : IQueryHandler<GetFeeReceiptDown
 
         var school = await _tenantService.GetSchoolByIdAsync(tenantId.Value, cancellationToken);
         var schoolName = school?.Name ?? "Vidyalaya School";
+        var schoolInfo = school is null
+            ? null
+            : new FeeReceiptSchoolInfo(
+                school.Name,
+                school.Code,
+                school.Board,
+                school.ContactEmail,
+                school.ContactMobile);
         var bytes = _pdfGenerator.GenerateReceiptPdf(
             FeeMapping.ToInvoiceDto(invoice),
             FeeMapping.ToPaymentDto(payment),
             schoolName,
-            query.Language);
+            query.Language,
+            schoolInfo);
 
         var fileName = $"{payment.ReceiptNumber ?? "fee-receipt"}.pdf";
         return Result<(byte[] FileBytes, string FileName)>.Success((bytes, fileName));

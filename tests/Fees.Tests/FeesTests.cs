@@ -236,6 +236,231 @@ public class FeesTests
         upiOfflineRes.Error.Code.Should().Be("INVALID_PAYMENT_METHOD");
     }
 
+    [Fact]
+    public async Task FeeStructure_CreateUpdateClassPublishAndDelete_ShouldSucceed()
+    {
+        var (db, tenantId, tc) = CreateInMemory();
+        var admin = new TestCurrentUser { TenantId = tenantId, Role = "SchoolAdmin" };
+        var classId = Guid.CreateVersion7();
+        var secA = Guid.CreateVersion7();
+        var secB = Guid.CreateVersion7();
+        var yearId = Guid.CreateVersion7();
+
+        var studentDir = new TestStudentDirectory
+        {
+            Students =
+            [
+                new StudentSummaryDto(Guid.CreateVersion7(), "ADM-101", "Aarav", "Sharma", "Aarav Sharma", classId, secA, "1", null, true),
+                new StudentSummaryDto(Guid.CreateVersion7(), "ADM-102", "Diya", "Verma", "Diya Verma", classId, secB, "2", null, true),
+            ]
+        };
+
+        var createHandler = new CreateFeeStructureCommandHandler(db, tc, admin, NullLogger<CreateFeeStructureCommandHandler>.Instance);
+        var created = await createHandler.HandleAsync(new CreateFeeStructureCommand(
+            yearId,
+            classId,
+            "Class 8",
+            "April 2026",
+            DateOnly.FromDateTime(DateTime.UtcNow.AddDays(10)),
+            "school@sbi",
+            [
+                new FeeHeadItemDto("Tuition Fee", "Tuition", 3000m, true),
+                new FeeHeadItemDto("Annual Charges", "Annual", 1500m, true),
+                new FeeHeadItemDto("Extra-Curricular & Sports", "Sports", 500m, false),
+            ]));
+
+        created.IsSuccess.Should().BeTrue();
+        created.Value.TotalAmount.Should().Be(5000m);
+        created.Value.Items.Should().HaveCount(3);
+
+        // Update items
+        var updateHandler = new UpdateFeeStructureCommandHandler(db, tc, NullLogger<UpdateFeeStructureCommandHandler>.Instance);
+        var updated = await updateHandler.HandleAsync(new UpdateFeeStructureCommand(
+            created.Value.Id,
+            "April 2026",
+            DateOnly.FromDateTime(DateTime.UtcNow.AddDays(15)),
+            "school@sbi",
+            true,
+            [
+                new FeeHeadItemDto("Tuition Fee", "Tuition", 3200m, true),
+                new FeeHeadItemDto("Smart Class / Tech", "Technology", 400m, true),
+            ]));
+
+        updated.IsSuccess.Should().BeTrue();
+        updated.Value.TotalAmount.Should().Be(3600m);
+        updated.Value.Items.Should().HaveCount(2);
+
+        // Publish to entire class (both sections)
+        var publishClass = new GenerateInvoicesForClassCommandHandler(
+            db, tc, admin, studentDir, NullLogger<GenerateInvoicesForClassCommandHandler>.Instance);
+        var invoices = await publishClass.HandleAsync(new GenerateInvoicesForClassCommand(created.Value.Id, 100m));
+        invoices.IsSuccess.Should().BeTrue();
+        invoices.Value.Should().HaveCount(2);
+        invoices.Value.All(i => i.NetAmount == 3500m).Should().BeTrue();
+
+        // Deleting a structure that has invoices should soft-deactivate it
+        var deleteHandler = new DeleteFeeStructureCommandHandler(db, tc, NullLogger<DeleteFeeStructureCommandHandler>.Instance);
+        var deleted = await deleteHandler.HandleAsync(new DeleteFeeStructureCommand(created.Value.Id));
+        deleted.IsSuccess.Should().BeTrue();
+        var reloaded = await db.FeeStructures.FirstOrDefaultAsync(s => s.Id == created.Value.Id);
+        reloaded.Should().NotBeNull();
+        reloaded!.IsActive.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ApplyOverdueLateFees_ShouldRespectGraceDaysAndCap()
+    {
+        var (db, tenantId, tc) = CreateInMemory();
+        var admin = new TestCurrentUser { TenantId = tenantId, Role = "SchoolAdmin" };
+        var studentId = Guid.CreateVersion7();
+        var classId = Guid.CreateVersion7();
+        var sectionId = Guid.CreateVersion7();
+        var yearId = Guid.CreateVersion7();
+        var dueDate = new DateOnly(2026, 4, 10);
+
+        var studentDir = new TestStudentDirectory
+        {
+            Students = [new StudentSummaryDto(studentId, "ADM-201", "Rohan", "Gupta", "Rohan Gupta", classId, sectionId, "1", null, true)]
+        };
+
+        var createStruct = new CreateFeeStructureCommandHandler(db, tc, admin, NullLogger<CreateFeeStructureCommandHandler>.Instance);
+        var structRes = await createStruct.HandleAsync(new CreateFeeStructureCommand(
+            yearId,
+            classId,
+            "Class 5",
+            "Term 1",
+            dueDate,
+            "school@sbi",
+            [new FeeHeadItemDto("Tuition Fee", "Tuition", 4000m)],
+            LateFeeGraceDays: 5,
+            LateFeeFlatAmount: 100m,
+            LateFeePerDayAmount: 25m,
+            LateFeeMaxAmount: 200m));
+        structRes.IsSuccess.Should().BeTrue();
+
+        var genInvoices = new GenerateInvoicesForSectionCommandHandler(
+            db, tc, admin, studentDir, NullLogger<GenerateInvoicesForSectionCommandHandler>.Instance);
+        var invRes = await genInvoices.HandleAsync(new GenerateInvoicesForSectionCommand(structRes.Value.Id, sectionId));
+        invRes.IsSuccess.Should().BeTrue();
+
+        var applyHandler = new ApplyOverdueLateFeesCommandHandler(db, tc, NullLogger<ApplyOverdueLateFeesCommandHandler>.Instance);
+
+        // Within grace period (April 15 <= April 10 + 5) -> 0 late fee
+        var withinGrace = await applyHandler.HandleAsync(new ApplyOverdueLateFeesCommand(new DateOnly(2026, 4, 15)));
+        withinGrace.IsSuccess.Should().BeTrue();
+        withinGrace.Value.UpdatedInvoices.Should().Be(0);
+
+        // 2 days past grace (April 17) -> 100 + 2*25 = 150
+        var afterGrace = await applyHandler.HandleAsync(new ApplyOverdueLateFeesCommand(new DateOnly(2026, 4, 17)));
+        afterGrace.IsSuccess.Should().BeTrue();
+        afterGrace.Value.UpdatedInvoices.Should().Be(1);
+        afterGrace.Value.TotalLateFeeAdded.Should().Be(150m);
+
+        // 10 days past grace (April 25) -> 100 + 10*25 = 350, capped at 200 (+50 delta)
+        var capped = await applyHandler.HandleAsync(new ApplyOverdueLateFeesCommand(new DateOnly(2026, 4, 25)));
+        capped.IsSuccess.Should().BeTrue();
+        capped.Value.UpdatedInvoices.Should().Be(1);
+        capped.Value.TotalLateFeeAdded.Should().Be(50m);
+
+        var invoice = await db.FeeInvoices.FirstAsync(i => i.StudentId == studentId);
+        invoice.LateFeeAmount.Should().Be(200m);
+        invoice.NetAmount.Should().Be(4200m);
+        invoice.Status.Should().Be(School.Fees.Domain.Enums.InvoiceStatus.Overdue);
+    }
+
+    [Fact]
+    public async Task AdvanceFeeCredit_ShouldRecordAndApplyToInvoice()
+    {
+        var (db, tenantId, tc) = CreateInMemory();
+        var admin = new TestCurrentUser { TenantId = tenantId, Role = "SchoolAdmin" };
+        var outbox = new TestOutboxWriter();
+        var studentId = Guid.CreateVersion7();
+        var classId = Guid.CreateVersion7();
+        var sectionId = Guid.CreateVersion7();
+        var yearId = Guid.CreateVersion7();
+
+        var studentDir = new TestStudentDirectory
+        {
+            Students = [new StudentSummaryDto(studentId, "ADM-301", "Meera", "Nair", "Meera Nair", classId, sectionId, "3", null, true)]
+        };
+
+        // Deposit 5000 advance
+        var recordAdv = new RecordAdvanceFeeCommandHandler(db, tc, admin, studentDir, NullLogger<RecordAdvanceFeeCommandHandler>.Instance);
+        var advRes = await recordAdv.HandleAsync(new RecordAdvanceFeeCommand(studentId, 5000m, "Cash", Notes: "Annual advance"));
+        advRes.IsSuccess.Should().BeTrue();
+        advRes.Value.Amount.Should().Be(5000m);
+
+        // Create invoice of 3500
+        var createInv = new CreateStudentInvoiceCommandHandler(db, tc, admin);
+        var invRes = await createInv.HandleAsync(new CreateStudentInvoiceCommand(
+            studentId, "Meera Nair", "ADM-301", "Class 6", "Term 1",
+            DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5)), "school@sbi",
+            [new FeeHeadItemDto("Tuition", "Tuition", 3500m)]));
+        invRes.IsSuccess.Should().BeTrue();
+
+        // Apply credit to invoice
+        var applyCredit = new ApplyStudentCreditToInvoiceCommandHandler(db, tc, admin, outbox);
+        var paidRes = await applyCredit.HandleAsync(new ApplyStudentCreditToInvoiceCommand(invRes.Value.Id));
+        paidRes.IsSuccess.Should().BeTrue();
+        paidRes.Value.Status.Should().Be("Paid");
+        paidRes.Value.BalanceAmount.Should().Be(0m);
+        paidRes.Value.Payments.Should().ContainSingle(p => p.Method == "AdvanceCredit" && p.Amount == 3500m);
+        outbox.EnqueuedEvents.Should().ContainSingle(e => e.Event is FeePaymentSucceededEvent);
+
+        // Remaining balance should be 1500
+        var creditQuery = new GetStudentFeeCreditQueryHandler(db, tc);
+        var summary = await creditQuery.HandleAsync(new GetStudentFeeCreditQuery(studentId));
+        summary.IsSuccess.Should().BeTrue();
+        summary.Value.AvailableBalance.Should().Be(1500m);
+        summary.Value.Entries.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task CashCounterSession_ShouldOpenTrackExpectedTotalsAndCloseWithVariance()
+    {
+        var (db, tenantId, tc) = CreateInMemory();
+        var cashier = new TestCurrentUser { TenantId = tenantId, Role = "Accountant" };
+        var outbox = new TestOutboxWriter();
+        var studentId = Guid.CreateVersion7();
+
+        // Open counter session with 1000 opening float
+        var openHandler = new OpenCashCounterSessionCommandHandler(db, tc, cashier);
+        var openRes = await openHandler.HandleAsync(new OpenCashCounterSessionCommand(1000m, "Ramesh Clerk", "Morning shift"));
+        openRes.IsSuccess.Should().BeTrue();
+        openRes.Value.Status.Should().Be("Open");
+
+        // Second open by same user should fail with Conflict
+        var dupOpen = await openHandler.HandleAsync(new OpenCashCounterSessionCommand(500m));
+        dupOpen.IsFailure.Should().BeTrue();
+
+        // Create invoice & collect 2500 Cash
+        var createInv = new CreateStudentInvoiceCommandHandler(db, tc, cashier);
+        var invRes = await createInv.HandleAsync(new CreateStudentInvoiceCommand(
+            studentId, "Kabir Das", "ADM-401", "Class 4", "Term 1",
+            DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5)), "school@sbi",
+            [new FeeHeadItemDto("Tuition", "Tuition", 2500m)]));
+        invRes.IsSuccess.Should().BeTrue();
+
+        var offlineHandler = new RecordOfflineFeePaymentCommandHandler(db, tc, cashier, outbox);
+        var payRes = await offlineHandler.HandleAsync(new RecordOfflineFeePaymentCommand(invRes.Value.Id, 2500m, "Cash", null, "Paid at desk"));
+        payRes.IsSuccess.Should().BeTrue();
+
+        // Active session should show live expected cash = 2500
+        var activeQuery = new GetActiveCashCounterSessionQueryHandler(db, tc, cashier);
+        var activeRes = await activeQuery.HandleAsync(new GetActiveCashCounterSessionQuery());
+        activeRes.IsSuccess.Should().BeTrue();
+        activeRes.Value.Should().NotBeNull();
+        activeRes.Value!.ExpectedCashAmount.Should().Be(2500m);
+
+        // Close session with 3450 declared (1000 + 2500 = 3500 expected -> -50 variance)
+        var closeHandler = new CloseCashCounterSessionCommandHandler(db, tc, cashier);
+        var closeRes = await closeHandler.HandleAsync(new CloseCashCounterSessionCommand(openRes.Value.Id, 3450m, "Short by 50"));
+        closeRes.IsSuccess.Should().BeTrue();
+        closeRes.Value.Status.Should().Be("Closed");
+        closeRes.Value.ExpectedCashAmount.Should().Be(2500m);
+        closeRes.Value.VarianceAmount.Should().Be(-50m);
+    }
+
     private sealed class TestCurrentUser : ICurrentUser
     {
         public Guid? UserId { get; set; } = Guid.CreateVersion7();
@@ -254,6 +479,8 @@ public class FeesTests
             Task.FromResult(Students.FirstOrDefault(s => s.Id == studentId));
         public Task<List<StudentSummaryDto>> GetStudentsBySectionAsync(Guid tenantId, Guid sectionId, CancellationToken ct = default) =>
             Task.FromResult(Students.Where(s => s.SectionId == sectionId).ToList());
+        public Task<List<StudentSummaryDto>> GetStudentsByClassAsync(Guid tenantId, Guid classRoomId, CancellationToken ct = default) =>
+            Task.FromResult(Students.Where(s => s.ClassRoomId == classRoomId).ToList());
         public Task<int> GetActiveStudentCountAsync(Guid tenantId, CancellationToken ct = default) => Task.FromResult(Students.Count);
         public Task<int> GetActiveStaffCountAsync(Guid tenantId, CancellationToken ct = default) => Task.FromResult(5);
     }

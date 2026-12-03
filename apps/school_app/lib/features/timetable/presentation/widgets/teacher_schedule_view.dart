@@ -176,6 +176,7 @@ class _TeacherScheduleViewState extends ConsumerState<TeacherScheduleView> {
           children: [
             DropdownButtonFormField<String>(
               initialValue: _selectedTeacherId,
+              isExpanded: true,
               decoration: InputDecoration(
                 labelText: isHindi ? 'शिक्षक चुनें' : 'Select Teacher',
                 prefixIcon: const Icon(Icons.person_search_outlined),

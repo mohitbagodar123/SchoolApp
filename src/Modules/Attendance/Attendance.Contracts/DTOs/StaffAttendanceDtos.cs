@@ -93,6 +93,26 @@ public record SchoolHolidayDto(
     string Name,
     bool IsPaidHoliday);
 
+public record SchoolEventDto(
+    Guid Id,
+    string Title,
+    string? Description,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    string Category,
+    string Audience);
+
+public record SchoolCalendarItemDto(
+    Guid Id,
+    string ItemType,
+    string Title,
+    string? Description,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    string Category,
+    string Audience,
+    bool IsPaidHoliday);
+
 public record StaffMonthlyAttendanceSummaryDto(
     Guid StaffId,
     int CalendarDays,

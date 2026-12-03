@@ -1,6 +1,9 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using School.Audit.Contracts;
+using School.Audit.Contracts.DTOs;
+using School.Identity.Contracts;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Outbox;
@@ -21,7 +24,11 @@ public record CreateSchoolCommand(
     int MaxStudents,
     int SmsMonthlyCap,
     string ContactEmail,
-    string ContactMobile) : ICommand<SchoolDto>;
+    string ContactMobile,
+    string? PrincipalName = null,
+    string? PrincipalEmail = null,
+    string? PrincipalMobile = null,
+    string? PrincipalTemporaryPassword = null) : ICommand<OnboardSchoolResultDto>;
 
 public class CreateSchoolCommandValidator : AbstractValidator<CreateSchoolCommand>
 {
@@ -35,29 +42,50 @@ public class CreateSchoolCommandValidator : AbstractValidator<CreateSchoolComman
         RuleFor(x => x.SmsMonthlyCap).GreaterThanOrEqualTo(0);
         RuleFor(x => x.ContactEmail).NotEmpty().EmailAddress();
         RuleFor(x => x.ContactMobile).NotEmpty().Matches(@"^\+?[0-9]{10,13}$");
+        When(x => !string.IsNullOrWhiteSpace(x.PrincipalEmail), () =>
+        {
+            RuleFor(x => x.PrincipalEmail!).EmailAddress();
+        });
+        When(x => !string.IsNullOrWhiteSpace(x.PrincipalMobile), () =>
+        {
+            RuleFor(x => x.PrincipalMobile!).Matches(@"^\+?[0-9]{10,13}$");
+        });
+        When(x => !string.IsNullOrWhiteSpace(x.PrincipalTemporaryPassword), () =>
+        {
+            RuleFor(x => x.PrincipalTemporaryPassword!).MinimumLength(8).MaximumLength(128);
+        });
     }
 }
 
-public class CreateSchoolCommandHandler : ICommandHandler<CreateSchoolCommand, SchoolDto>
+public class CreateSchoolCommandHandler : ICommandHandler<CreateSchoolCommand, OnboardSchoolResultDto>
 {
     private readonly ITenancyDbContext _db;
     private readonly ISystemScope _systemScope;
     private readonly IOutboxWriter _outbox;
+    private readonly IUserProvisioningService _userProvisioning;
+    private readonly ICurrentUser _currentUser;
+    private readonly IAuditWriter _auditWriter;
     private readonly ILogger<CreateSchoolCommandHandler> _logger;
 
     public CreateSchoolCommandHandler(
         ITenancyDbContext db,
         ISystemScope systemScope,
         IOutboxWriter outbox,
+        IUserProvisioningService userProvisioning,
+        ICurrentUser currentUser,
+        IAuditWriter auditWriter,
         ILogger<CreateSchoolCommandHandler> logger)
     {
         _db = db;
         _systemScope = systemScope;
         _outbox = outbox;
+        _userProvisioning = userProvisioning;
+        _currentUser = currentUser;
+        _auditWriter = auditWriter;
         _logger = logger;
     }
 
-    public async Task<Result<SchoolDto>> HandleAsync(CreateSchoolCommand command, CancellationToken cancellationToken = default)
+    public async Task<Result<OnboardSchoolResultDto>> HandleAsync(CreateSchoolCommand command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -70,7 +98,7 @@ public class CreateSchoolCommandHandler : ICommandHandler<CreateSchoolCommand, S
 
         if (existing is not null)
         {
-            return Result<SchoolDto>.Failure(
+            return Result<OnboardSchoolResultDto>.Failure(
                 Error.Conflict("SCHOOL_CODE_EXISTS", $"School with code '{codeNormalized}' already exists."));
         }
 
@@ -86,6 +114,25 @@ public class CreateSchoolCommandHandler : ICommandHandler<CreateSchoolCommand, S
             ContactMobile = command.ContactMobile.Trim(),
             Status = "Active"
         };
+
+        var principalEmail = string.IsNullOrWhiteSpace(command.PrincipalEmail)
+            ? school.ContactEmail
+            : command.PrincipalEmail.Trim().ToLowerInvariant();
+        var principalMobile = string.IsNullOrWhiteSpace(command.PrincipalMobile)
+            ? school.ContactMobile
+            : command.PrincipalMobile.Trim();
+
+        var principalResult = await _userProvisioning.ProvisionSchoolPrincipalAsync(
+            school.Id,
+            principalEmail,
+            principalMobile,
+            command.PrincipalTemporaryPassword,
+            cancellationToken);
+
+        if (principalResult.IsFailure)
+        {
+            return Result<OnboardSchoolResultDto>.Failure(principalResult.Error);
+        }
 
         _db.Schools.Add(school);
 
@@ -112,10 +159,19 @@ public class CreateSchoolCommandHandler : ICommandHandler<CreateSchoolCommand, S
         await _outbox.EnqueueAsync(domainEvent, tenantId: school.Id, cancellationToken: cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
+        await _auditWriter.WriteAsync(new CreateAuditEntryDto(
+            school.Id,
+            _currentUser.UserId,
+            _currentUser.Role ?? "SuperAdmin",
+            "SCHOOL_ONBOARDED",
+            "School",
+            school.Id.ToString()),
+            cancellationToken);
+
         _logger.LogInformation("School '{SchoolName}' ({SchoolCode}) created successfully with ID {SchoolId}",
             school.Name, school.Code, school.Id);
 
-        return Result<SchoolDto>.Success(new SchoolDto(
+        var schoolDto = new SchoolDto(
             school.Id,
             school.Name,
             school.Code,
@@ -129,6 +185,12 @@ public class CreateSchoolCommandHandler : ICommandHandler<CreateSchoolCommand, S
             school.SmsUsedThisMonth,
             school.ContactEmail,
             school.ContactMobile,
-            school.CreatedAt));
+            school.CreatedAt);
+
+        return Result<OnboardSchoolResultDto>.Success(new OnboardSchoolResultDto(
+            schoolDto,
+            principalResult.Value.Email,
+            principalResult.Value.Mobile,
+            principalResult.Value.TemporaryPassword));
     }
 }

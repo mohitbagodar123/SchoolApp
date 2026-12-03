@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
         services.AddScoped<IPermissionChecker>(sp => sp.GetRequiredService<CurrentUser>());
         services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<IUserProvisioningService, UserProvisioningService>();
         services.AddScoped<IDeviceTokenRegistry, DeviceTokenRegistry>();
         services.AddSingleton<IOtpSmsSender, TwilioOtpSmsSender>();
 
@@ -48,6 +49,8 @@ public static class DependencyInjection
         services.AddScoped<IValidator<RequestOtpCommand>, RequestOtpCommandValidator>();
         services.AddScoped<IValidator<VerifyOtpCommand>, VerifyOtpCommandValidator>();
         services.AddScoped<IValidator<StaffLoginCommand>, StaffLoginCommandValidator>();
+        services.AddScoped<IValidator<VerifySuperAdminMfaCommand>, VerifySuperAdminMfaCommandValidator>();
+        services.AddScoped<IValidator<ChangePasswordCommand>, ChangePasswordCommandValidator>();
         services.AddScoped<IValidator<RefreshTokenCommand>, RefreshTokenCommandValidator>();
         services.AddScoped<IValidator<SwitchSchoolCommand>, SwitchSchoolCommandValidator>();
 
@@ -55,6 +58,8 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<RequestOtpCommand, RequestOtpResult>, RequestOtpCommandHandler>();
         services.AddScoped<ICommandHandler<VerifyOtpCommand, TokenResponse>, VerifyOtpCommandHandler>();
         services.AddScoped<ICommandHandler<StaffLoginCommand, TokenResponse>, StaffLoginCommandHandler>();
+        services.AddScoped<ICommandHandler<VerifySuperAdminMfaCommand, TokenResponse>, VerifySuperAdminMfaCommandHandler>();
+        services.AddScoped<ICommandHandler<ChangePasswordCommand, bool>, ChangePasswordCommandHandler>();
         services.AddScoped<ICommandHandler<RefreshTokenCommand, TokenResponse>, RefreshTokenCommandHandler>();
         services.AddScoped<ICommandHandler<SwitchSchoolCommand, TokenResponse>, SwitchSchoolCommandHandler>();
         services.AddScoped<ICommandHandler<RevokeDeviceCommand, bool>, RevokeDeviceCommandHandler>();

@@ -23,7 +23,12 @@ CREATE INDEX IF NOT EXISTS "IX_device_tokens_TenantId_UserId_IsActive"
 CREATE UNIQUE INDEX IF NOT EXISTS "IX_device_tokens_TenantId_UserId_Token"
     ON identity.device_tokens ("TenantId", "UserId", "Token");
 
-SELECT platform.apply_tenant_rls('identity.device_tokens');
+ALTER TABLE identity.device_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE identity.device_tokens FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON identity.device_tokens;
+CREATE POLICY tenant_isolation ON identity.device_tokens
+    USING ("TenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+    WITH CHECK ("TenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 
 ALTER TABLE messaging.notifications
     ADD COLUMN IF NOT EXISTS "TargetRoute" character varying(256),

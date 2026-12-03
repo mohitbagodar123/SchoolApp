@@ -27,6 +27,7 @@ class InboxNotification {
   final DateTime sentAt;
   final String? targetRoute;
   final Map<String, String> metadata;
+  final List<String> attachments;
 
   const InboxNotification({
     required this.deliveryId,
@@ -42,6 +43,7 @@ class InboxNotification {
     required this.sentAt,
     this.targetRoute,
     this.metadata = const {},
+    this.attachments = const [],
   });
 
   bool get isCritical => priority.toLowerCase() == 'critical';
@@ -65,6 +67,7 @@ class InboxNotification {
       sentAt: sentAt,
       targetRoute: targetRoute,
       metadata: metadata,
+      attachments: attachments,
     );
   }
 
@@ -78,6 +81,11 @@ class InboxNotification {
         }
       }
     }
+
+    final rawAttachments = json['attachments'];
+    final attachments = rawAttachments is List
+        ? rawAttachments.where((e) => e != null && e.toString().isNotEmpty).map((e) => e.toString()).toList()
+        : const <String>[];
 
     return InboxNotification(
       deliveryId: (json['deliveryId'] ?? json['id'] ?? '').toString(),
@@ -93,6 +101,7 @@ class InboxNotification {
       sentAt: DateTime.tryParse((json['sentAt'] ?? '').toString()) ?? DateTime.now(),
       targetRoute: json['targetRoute']?.toString(),
       metadata: meta,
+      attachments: attachments,
     );
   }
 
@@ -110,6 +119,7 @@ class InboxNotification {
         'sentAt': sentAt.toUtc().toIso8601String(),
         'targetRoute': targetRoute,
         'metadata': metadata,
+        'attachments': attachments,
       };
 }
 
@@ -333,11 +343,12 @@ class NotificationCenterNotifier extends StateNotifier<NotificationCenterState> 
 
       await connection.start();
       _hubConnection = connection;
+      debugPrint('[Notifications] SignalR connected to $hubUrl');
       if (mounted) {
         state = state.copyWith(isRealtimeConnected: true);
       }
-    } catch (_) {
-      // Real-time connection is best-effort; manual/pull refresh still works
+    } catch (e) {
+      debugPrint('[Notifications] SignalR connection failed: $e');
     }
   }
 
@@ -351,6 +362,9 @@ class NotificationCenterNotifier extends StateNotifier<NotificationCenterState> 
       if (token != null && token.isNotEmpty) {
         _registeredFcmToken = token;
         await _api.registerDeviceToken(token: token, platform: 'android');
+        debugPrint('[Notifications] Registered FCM token (${token.length} chars)');
+      } else {
+        debugPrint('[Notifications] FCM getToken() returned null/empty');
       }
 
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
@@ -370,8 +384,8 @@ class NotificationCenterNotifier extends StateNotifier<NotificationCenterState> 
         );
         _handleIncomingNotification(item);
       });
-    } catch (_) {
-      // Firebase not configured in local dev; SignalR + Inbox remain active
+    } catch (e) {
+      debugPrint('[Notifications] FCM init/registration failed: $e');
     }
   }
 

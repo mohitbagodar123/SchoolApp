@@ -8,6 +8,7 @@ import '../../models/class_item.dart';
 import '../../models/staff_item.dart';
 import '../../models/subject_item.dart';
 import 'add_staff_dialog.dart';
+import 'staff_credentials_dialog.dart';
 import 'teacher_allocation_dialog.dart';
 
 class StaffTabView extends ConsumerStatefulWidget {
@@ -100,6 +101,34 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
     );
     if (updated == true) {
       _loadStaff();
+    }
+  }
+
+  Future<void> _issueCredentials(StaffItem staff) async {
+    final chosenPassword = await showResetStaffCredentialsDialog(
+      context,
+      staffName: staff.fullName,
+    );
+    if (chosenPassword == null || !mounted) return;
+
+    try {
+      final client = ref.read(apiClientProvider);
+      final creds = await client.issueStaffCredentials(
+        staff.id,
+        temporaryPassword: chosenPassword.isEmpty ? null : chosenPassword,
+      );
+      if (!mounted) return;
+      await showIssuedStaffCredentialsDialog(
+        context,
+        staffName: staff.fullName,
+        credentials: creds,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to issue credentials: $e'), backgroundColor: AppColors.error),
+        );
+      }
     }
   }
 
@@ -357,8 +386,7 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
   }
 
   Widget _buildStaffCard(StaffItem staff) {
-    final initials = (staff.firstName.isNotEmpty ? staff.firstName[0] : '') +
-        (staff.lastName.isNotEmpty ? staff.lastName[0] : '');
+    final initials = ProfileAvatar.initialsFromName('${staff.firstName} ${staff.lastName}');
     final resolvedPhoto = ref.read(apiClientProvider).resolveMediaUrl(staff.photoUrl);
 
     return Card(
@@ -449,6 +477,7 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                   icon: const Icon(Icons.more_vert, color: AppColors.textSecondary),
                   onSelected: (val) {
                     if (val == 'allocate') _openAllocation(staff);
+                    if (val == 'credentials') _issueCredentials(staff);
                     if (val == 'delete') _deleteStaff(staff);
                   },
                   itemBuilder: (ctx) => [
@@ -459,6 +488,16 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                           Icon(Icons.assignment_ind_outlined, size: 18, color: AppColors.primary),
                           SizedBox(width: 8),
                           Text('Allocate Class / Subject'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'credentials',
+                      child: Row(
+                        children: [
+                          Icon(Icons.vpn_key_outlined, size: 18, color: AppColors.primary),
+                          SizedBox(width: 8),
+                          Text('Issue / Reset Login Password'),
                         ],
                       ),
                     ),

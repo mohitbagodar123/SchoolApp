@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<AssignTeacherCommand, TeachingAssignmentDto>, AssignTeacherCommandHandler>();
         services.AddScoped<ICommandHandler<RemoveTeachingAssignmentCommand, bool>, RemoveTeachingAssignmentCommandHandler>();
         services.AddScoped<ICommandHandler<SoftDeleteStaffCommand, bool>, SoftDeleteStaffCommandHandler>();
+        services.AddScoped<ICommandHandler<IssueStaffCredentialsCommand, StaffCredentialsDto>, IssueStaffCredentialsCommandHandler>();
         services.AddScoped<ICommandHandler<PreviewSectionPromotionCommand, PromotionBatchDto>, PreviewSectionPromotionCommandHandler>();
         services.AddScoped<ICommandHandler<UpdatePromotionBatchDecisionsCommand, PromotionBatchDto>, UpdatePromotionBatchDecisionsCommandHandler>();
         services.AddScoped<ICommandHandler<ExecutePromotionBatchCommand, PromotionExecutionResultDto>, ExecutePromotionBatchCommandHandler>();

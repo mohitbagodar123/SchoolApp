@@ -6,7 +6,10 @@ import '../../features/admin/presentation/school_onboarding_wizard_screen.dart';
 import '../../features/admin/presentation/school_settings_screen.dart';
 import '../../features/attendance/presentation/attendance_history_screen.dart';
 import '../../features/attendance/presentation/take_attendance_screen.dart';
+import '../../features/auth/presentation/change_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/calendar/presentation/school_calendar_screen.dart';
+import '../../features/platform/presentation/platform_schools_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/dashboard/presentation/teacher_dashboard_screen.dart';
 import '../../features/fees/presentation/fees_screen.dart';
@@ -38,6 +41,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     isAuthenticated: authState.isAuthenticated,
     isParent: authState.isParent,
     isTeacher: authState.isTeacher,
+    isSuperAdmin: authState.isSuperAdmin,
+    mustChangePassword: authState.mustChangePassword,
   );
 });
 
@@ -46,22 +51,35 @@ class AppRouter {
     required bool isAuthenticated,
     bool isParent = false,
     bool isTeacher = false,
+    bool isSuperAdmin = false,
+    bool mustChangePassword = false,
   }) {
-    final homeRoute = isParent
-        ? '/parent'
-        : (isTeacher ? '/teacher' : '/dashboard');
+    final homeRoute = isSuperAdmin
+        ? '/platform/schools'
+        : (isParent ? '/parent' : (isTeacher ? '/teacher' : '/dashboard'));
     return GoRouter(
       navigatorKey: rootNavigatorKey,
-      initialLocation: isAuthenticated ? homeRoute : '/login',
+      initialLocation: isAuthenticated ? (mustChangePassword ? '/change-password' : homeRoute) : '/login',
       redirect: (context, state) {
         final loggingIn = state.matchedLocation == '/login';
+        final changingPassword = state.matchedLocation == '/change-password';
         if (!isAuthenticated && !loggingIn) {
           return '/login';
+        }
+        if (isAuthenticated && mustChangePassword && !changingPassword) {
+          return '/change-password';
+        }
+        if (isAuthenticated && !mustChangePassword && changingPassword) {
+          return homeRoute;
         }
         if (isAuthenticated && loggingIn) {
           return homeRoute;
         }
         final loc = state.matchedLocation;
+        const superAdminOnly = {'/platform/schools', '/admin/onboard'};
+        if (isAuthenticated && !isSuperAdmin && superAdminOnly.contains(loc)) {
+          return homeRoute;
+        }
         if (isAuthenticated && isParent) {
           const parentAllowed = {'/parent', '/parent/report-card', '/homework', '/leave', '/fees', '/inbox', '/settings', '/admit-cards'};
           if (!parentAllowed.contains(loc)) {
@@ -80,6 +98,14 @@ class AppRouter {
         GoRoute(
           path: '/login',
           builder: (context, state) => const LoginScreen(),
+        ),
+        GoRoute(
+          path: '/change-password',
+          builder: (context, state) => const ChangePasswordScreen(),
+        ),
+        GoRoute(
+          path: '/platform/schools',
+          builder: (context, state) => const PlatformSchoolsScreen(),
         ),
         ShellRoute(
           navigatorKey: shellNavigatorKey,
@@ -104,10 +130,12 @@ class AppRouter {
             GoRoute(
               path: '/attendance/history',
               builder: (context, state) {
+                final studentId = state.uri.queryParameters['studentId'];
                 final name = state.uri.queryParameters['name'] ?? 'Aarav Sharma';
                 final adm = state.uri.queryParameters['adm'] ?? '2026/001';
                 final roll = int.tryParse(state.uri.queryParameters['roll'] ?? '1') ?? 1;
                 return AttendanceHistoryScreen(
+                  studentId: studentId,
                   studentName: name,
                   admissionNumber: adm,
                   rollNumber: roll,
@@ -198,6 +226,10 @@ class AppRouter {
             GoRoute(
               path: '/session-closeout',
               builder: (context, state) => const SessionCloseoutScreen(),
+            ),
+            GoRoute(
+              path: '/calendar',
+              builder: (context, state) => const SchoolCalendarScreen(),
             ),
           ],
         ),

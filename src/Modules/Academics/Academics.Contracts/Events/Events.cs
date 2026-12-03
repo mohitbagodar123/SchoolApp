@@ -44,7 +44,8 @@ public record HomeworkPublishedEvent(
     string Title,
     DateOnly DueDate,
     Guid PublishedByUserId,
-    DateTimeOffset PublishedAt) : IIntegrationEvent
+    DateTimeOffset PublishedAt,
+    string? AttachmentUrl = null) : IIntegrationEvent
 {
     public Guid EventId { get; init; } = Guid.CreateVersion7();
     public DateTimeOffset OccurredOn => PublishedAt;

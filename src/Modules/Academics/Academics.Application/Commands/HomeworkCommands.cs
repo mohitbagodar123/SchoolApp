@@ -105,7 +105,8 @@ public class PublishHomeworkCommandHandler : ICommandHandler<PublishHomeworkComm
             hw.Title,
             hw.DueDate,
             userId,
-            hw.CreatedAt),
+            hw.CreatedAt,
+            hw.AttachmentUrl),
             tenantId.Value,
             "messaging",
             cancellationToken);
@@ -124,7 +125,8 @@ public class PublishHomeworkCommandHandler : ICommandHandler<PublishHomeworkComm
                 title,
                 body,
                 attachments,
-                cancellationToken).ConfigureAwait(false);
+                targetRoute: "/homework",
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         return Result<HomeworkAssignmentDto>.Success(ToDto(hw));

@@ -90,7 +90,7 @@ public static class Permissions
             SchoolManage, StaffRead, StaffManage, AttendanceRead, AttendanceReport,
             StaffAttendanceSelf, StaffAttendanceManage, PayrollView, PayrollManage, PayrollFinalize,
             PromotionDraft, PromotionExecute, MarksApprove, MarksPublish,
-            AuditRead, DashboardRead
+            FeesRead, AuditRead, DashboardRead
         ],
         ["Accountant"] =
         [

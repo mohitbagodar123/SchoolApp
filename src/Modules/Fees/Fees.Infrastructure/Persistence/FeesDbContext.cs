@@ -18,6 +18,8 @@ public class FeesDbContext : DbContext, IFeesDbContext
     public DbSet<FeeStructure> FeeStructures => Set<FeeStructure>();
     public DbSet<FeeInvoice> FeeInvoices => Set<FeeInvoice>();
     public DbSet<FeePayment> FeePayments => Set<FeePayment>();
+    public DbSet<CashCounterSession> CashCounterSessions => Set<CashCounterSession>();
+    public DbSet<StudentFeeCreditEntry> StudentFeeCreditEntries => Set<StudentFeeCreditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -34,6 +36,9 @@ public class FeesDbContext : DbContext, IFeesDbContext
             b.Property(s => s.ClassName).HasMaxLength(80).IsRequired();
             b.Property(s => s.TermName).HasMaxLength(100).IsRequired();
             b.Property(s => s.UpiVpa).HasMaxLength(100).IsRequired();
+            b.Property(s => s.LateFeeFlatAmount).HasPrecision(10, 2);
+            b.Property(s => s.LateFeePerDayAmount).HasPrecision(10, 2);
+            b.Property(s => s.LateFeeMaxAmount).HasPrecision(10, 2);
             b.OwnsMany(s => s.Items, nb =>
             {
                 nb.ToTable("fee_structure_items");
@@ -102,6 +107,44 @@ public class FeesDbContext : DbContext, IFeesDbContext
             b.Property(p => p.ReceiptNumber).HasMaxLength(64);
             b.Property(p => p.VerificationHash).HasMaxLength(64);
             b.Property(p => p.Notes).HasMaxLength(500);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<CashCounterSession>(b =>
+        {
+            b.ToTable("cash_counter_sessions");
+            b.HasKey(s => s.Id);
+            b.HasIndex(s => new { s.TenantId, s.OpenedByUserId, s.Status });
+            b.HasIndex(s => new { s.TenantId, s.OpenedAt });
+            b.Property(s => s.OpenedByName).HasMaxLength(150).IsRequired();
+            b.Property(s => s.OpeningCashAmount).HasPrecision(12, 2);
+            b.Property(s => s.DeclaredCashAmount).HasPrecision(12, 2);
+            b.Property(s => s.ExpectedCashAmount).HasPrecision(12, 2);
+            b.Property(s => s.ExpectedUpiAmount).HasPrecision(12, 2);
+            b.Property(s => s.ExpectedCardAmount).HasPrecision(12, 2);
+            b.Property(s => s.ExpectedChequeAmount).HasPrecision(12, 2);
+            b.Property(s => s.ExpectedNetBankingAmount).HasPrecision(12, 2);
+            b.Property(s => s.VarianceAmount).HasPrecision(12, 2);
+            b.Property(s => s.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(s => s.Notes).HasMaxLength(500);
+            b.Property(s => s.RowVersion).IsRowVersion();
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<StudentFeeCreditEntry>(b =>
+        {
+            b.ToTable("student_fee_credit_entries");
+            b.HasKey(c => c.Id);
+            b.HasIndex(c => new { c.TenantId, c.StudentId, c.OccurredAt });
+            b.Property(c => c.StudentName).HasMaxLength(150).IsRequired();
+            b.Property(c => c.AdmissionNumber).HasMaxLength(50).IsRequired();
+            b.Property(c => c.EntryType).HasConversion<string>().HasMaxLength(30).IsRequired();
+            b.Property(c => c.Amount).HasPrecision(12, 2);
+            b.Property(c => c.Method).HasConversion<string>().HasMaxLength(30).IsRequired();
+            b.Property(c => c.ReceiptNumber).HasMaxLength(64).IsRequired();
+            b.Property(c => c.ReferenceNo).HasMaxLength(128);
+            b.Property(c => c.Notes).HasMaxLength(500);
+            b.Property(c => c.RowVersion).IsRowVersion();
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
 

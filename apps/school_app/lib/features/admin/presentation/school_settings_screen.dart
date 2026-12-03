@@ -475,11 +475,6 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                             label: const Text('Master Data Hub'),
                             onPressed: () => context.push('/master-data'),
                           ),
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.apartment, size: 18),
-                            label: const Text('Onboarding'),
-                            onPressed: () => context.push('/admin/onboard'),
-                          ),
                           FilledButton.tonalIcon(
                             icon: const Icon(Icons.cloud_upload, size: 18),
                             label: const Text('CSV Import'),

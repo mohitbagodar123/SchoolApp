@@ -126,20 +126,22 @@ class _TeacherDashboardScreenState extends ConsumerState<TeacherDashboardScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.sm,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Welcome, $teacherName', style: AppTypography.displayLarge),
-                        const SizedBox(height: 4),
-                        Text(
-                          '$designation • Teacher Workspace',
-                          style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted),
-                        ),
-                      ],
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Welcome, $teacherName', style: AppTypography.displayLarge),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$designation • Teacher Workspace',
+                        style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted),
+                      ),
+                    ],
                   ),
                   FilledButton.tonalIcon(
                     onPressed: _loading ? null : _loadTeacherData,

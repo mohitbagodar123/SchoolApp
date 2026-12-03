@@ -12,7 +12,8 @@ public sealed class NotificationHub : Hub
 
     public override async Task OnConnectedAsync()
     {
-        var tenantClaim = Context.User?.FindFirst("tenant_id")?.Value
+        var tenantClaim = Context.User?.FindFirst("sid")?.Value
+                          ?? Context.User?.FindFirst("tenant_id")?.Value
                           ?? Context.User?.FindFirst("tid")?.Value;
         var userClaim = Context.User?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
                         ?? Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;

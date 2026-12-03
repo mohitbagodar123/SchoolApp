@@ -3,7 +3,7 @@
 ## 1. How Multi-Tenancy Works (New Server vs. New School)
 
 - **New VPS Server (Once)**: You initialize the database roles, schemas, RLS helpers, and all 50 tables using `db/migrations/0000_roles_and_rls_helpers.sql` and `db/migrations/0002_baseline_schema.sql`.
-- **New School / Tenant (Per School)**: You do **not** create a new database or run migrations. All schools share the single PostgreSQL database (`vidyalaya_prod`), isolated by `TenantId` + `FORCE ROW LEVEL SECURITY`. A new school is onboarded at runtime via `POST /api/v1/schools` (or the **School Onboarding Wizard**).
+- **New School / Tenant (Per School)**: You do **not** create a new database or run migrations. All schools share the single PostgreSQL database (`vidyalaya_prod`), isolated by `TenantId` + `FORCE ROW LEVEL SECURITY`. A new school is onboarded at runtime by the `SuperAdmin` via `POST /api/v1/platform/schools` (or the **Platform Schools Console → School Onboarding Wizard**).
 
 ---
 
@@ -46,6 +46,14 @@ CORS_ALLOWED_ORIGINS=https://app.yourdomain.com
 
 # SMS / DLT Gateway (e.g., MSG91)
 SMS_PROVIDER=MSG91
+
+# Platform SuperAdmin (Restrictive Login & School Onboarding)
+SuperAdmin__Email=founder@yourdomain.com
+SuperAdmin__Password=<strong-superadmin-password>
+SuperAdmin__MasterPin=<platform-master-pin-or-passphrase>
+SuperAdmin__Mobile=+910000000000
+# Optional IP/VPN CIDR Allowlist for /api/v1/platform/** and /api/v1/auth/mfa/**
+# PlatformSecurity__AllowedCidrs__0=100.64.0.0/10
 ```
 
 ---
@@ -91,6 +99,6 @@ docker exec -i vidyalaya-postgres psql -v ON_ERROR_STOP=1 -U school_owner -d vid
    ```
    Confirm `200 OK` with `"status": "Healthy"`.
 2. **Onboard First School**:
-   - Sign in as Platform Super-Admin → create the school tenant (`POST /api/v1/schools`), or invite the Principal via the Onboarding Wizard.
+   - Sign in as Platform `SuperAdmin` (Email + Password + Platform Master PIN) → land on `/platform/schools` → click **Onboard New School** (`POST /api/v1/platform/schools`), copy the one-time Principal temporary password, and hand it over to the Principal (they will be prompted to change it on first login).
 3. **Automated Daily Backups**:
    - Schedule a nightly cron job (`0 2 * * *`) running `pg_dump -Fc -U school_owner vidyalaya_prod > /backups/vidyalaya_$(date +%F).dump` and sync `/backups` off-site (e.g., S3/B2). See [restore.md](restore.md) for recovery drills.

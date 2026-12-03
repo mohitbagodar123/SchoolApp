@@ -1,18 +1,48 @@
+import 'dart:convert';
+
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/widgets/profile_avatar.dart';
 
 enum AttendanceStatusState { present, absent, late, halfDay }
+
+class _SectionOption {
+  final String id;
+  final String className;
+  final String sectionName;
+
+  const _SectionOption({
+    required this.id,
+    required this.className,
+    required this.sectionName,
+  });
+
+  String get label => '$className - $sectionName';
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'className': className,
+        'sectionName': sectionName,
+      };
+
+  factory _SectionOption.fromJson(Map<String, dynamic> json) => _SectionOption(
+        id: (json['id'] ?? '').toString(),
+        className: (json['className'] ?? 'Class').toString(),
+        sectionName: (json['sectionName'] ?? 'A').toString(),
+      );
+}
 
 class StudentRosterItem {
   final String id;
   final String name;
   final String admissionNumber;
   final int rollNumber;
+  final String? photoUrl;
   AttendanceStatusState status;
   String? remarks;
 
@@ -21,9 +51,26 @@ class StudentRosterItem {
     required this.name,
     required this.admissionNumber,
     required this.rollNumber,
+    this.photoUrl,
     this.status = AttendanceStatusState.present,
     this.remarks,
   });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'admissionNumber': admissionNumber,
+        'rollNumber': rollNumber,
+        'photoUrl': photoUrl,
+      };
+
+  factory StudentRosterItem.fromJson(Map<String, dynamic> json) => StudentRosterItem(
+        id: (json['id'] ?? '').toString(),
+        name: (json['name'] ?? json['fullName'] ?? 'Student').toString(),
+        admissionNumber: (json['admissionNumber'] ?? '-').toString(),
+        rollNumber: (json['rollNumber'] as num?)?.toInt() ?? 0,
+        photoUrl: json['photoUrl']?.toString(),
+      );
 }
 
 class TakeAttendanceScreen extends ConsumerStatefulWidget {
@@ -41,24 +88,277 @@ class TakeAttendanceScreen extends ConsumerStatefulWidget {
 }
 
 class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
-  final DateTime _selectedDate = DateTime.now();
-  bool _isSubmitting = false;
+  static const _sectionsCacheKey = 'vidyalaya_attendance_sections_v1';
+  static const _rosterCachePrefix = 'vidyalaya_attendance_roster_v1_';
 
-  // Mock initial roster with default all present
-  final List<StudentRosterItem> _roster = [
-    StudentRosterItem(id: 's-1', name: 'Aarav Sharma', admissionNumber: '2026/001', rollNumber: 1),
-    StudentRosterItem(id: 's-2', name: 'Diya Patel', admissionNumber: '2026/002', rollNumber: 2),
-    StudentRosterItem(id: 's-3', name: 'Ishaan Verma', admissionNumber: '2026/003', rollNumber: 3),
-    StudentRosterItem(id: 's-4', name: 'Kavya Nair', admissionNumber: '2026/004', rollNumber: 4),
-    StudentRosterItem(id: 's-5', name: 'Rohan Gupta', admissionNumber: '2026/005', rollNumber: 5),
-    StudentRosterItem(id: 's-6', name: 'Ananya Singh', admissionNumber: '2026/006', rollNumber: 6),
-    StudentRosterItem(id: 's-7', name: 'Aditya Kumar', admissionNumber: '2026/007', rollNumber: 7),
-    StudentRosterItem(id: 's-8', name: 'Meera Iyer', admissionNumber: '2026/008', rollNumber: 8),
-  ];
+  DateTime _selectedDate = DateTime.now();
+  bool _isLoadingSections = true;
+  bool _isLoadingRoster = true;
+  bool _isSubmitting = false;
+  bool _isOfflineFallback = false;
+  bool _showAllSectionsForTeacher = false;
+
+  List<_SectionOption> _allSections = [];
+  Set<String> _assignedSectionIds = {};
+  String? _selectedSectionId;
+  String? _activeSessionId;
+  List<StudentRosterItem> _roster = [];
+
+  List<_SectionOption> get _visibleSections {
+    final isTeacher = ref.read(authProvider).role == 'Teacher';
+    if (!isTeacher || _showAllSectionsForTeacher || _assignedSectionIds.isEmpty) {
+      return _allSections;
+    }
+    final assigned = _allSections.where((s) => _assignedSectionIds.contains(s.id)).toList();
+    return assigned.isNotEmpty ? assigned : _allSections;
+  }
+
+  _SectionOption? get _selectedSection {
+    for (final s in _allSections) {
+      if (s.id == _selectedSectionId) return s;
+    }
+    return _visibleSections.isNotEmpty ? _visibleSections.first : null;
+  }
+
+  String get _selectedDateIso =>
+      '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
 
   int get _presentCount => _roster.where((s) => s.status == AttendanceStatusState.present).length;
   int get _absentCount => _roster.where((s) => s.status == AttendanceStatusState.absent).length;
   int get _lateCount => _roster.where((s) => s.status == AttendanceStatusState.late).length;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSectionsAndRoster();
+  }
+
+  Future<void> _loadSectionsAndRoster() async {
+    setState(() {
+      _isLoadingSections = true;
+      _isLoadingRoster = true;
+    });
+
+    final auth = ref.read(authProvider);
+    if (auth.isDemoMode) {
+      final demoSections = const [
+        _SectionOption(id: 'demo-10-a', className: 'Class 10', sectionName: 'Section A'),
+        _SectionOption(id: 'demo-10-b', className: 'Class 10', sectionName: 'Section B'),
+        _SectionOption(id: 'demo-9-a', className: 'Class 9', sectionName: 'Section A'),
+      ];
+      if (!mounted) return;
+      setState(() {
+        _allSections = demoSections;
+        _selectedSectionId = demoSections.first.id;
+        _roster = _demoRoster();
+        _isLoadingSections = false;
+        _isLoadingRoster = false;
+        _isOfflineFallback = true;
+      });
+      return;
+    }
+
+    final api = ref.read(apiClientProvider);
+    final prefs = await SharedPreferences.getInstance();
+    var sections = <_SectionOption>[];
+    final assignedIds = <String>{};
+
+    try {
+      final classesRaw = await api.getAcademicClasses();
+      for (final c in classesRaw.whereType<Map>()) {
+        final className = (c['name'] ?? 'Class').toString();
+        for (final s in (c['sections'] as List<dynamic>? ?? const [])) {
+          if (s is Map) {
+            final id = (s['id'] ?? '').toString();
+            final secName = (s['name'] ?? 'A').toString();
+            if (id.isNotEmpty) {
+              sections.add(_SectionOption(id: id, className: className, sectionName: secName));
+            }
+          }
+        }
+      }
+      if (sections.isNotEmpty) {
+        await prefs.setString(_sectionsCacheKey, jsonEncode(sections.map((e) => e.toJson()).toList()));
+      }
+
+      if (auth.role == 'Teacher' && auth.identifier != null) {
+        final staffRaw = await api.getStaffList().catchError((_) => <dynamic>[]);
+        String? staffId;
+        final emailLower = auth.identifier!.toLowerCase();
+        for (final st in staffRaw.whereType<Map>()) {
+          if ((st['email'] ?? '').toString().toLowerCase() == emailLower) {
+            staffId = st['id']?.toString();
+            break;
+          }
+        }
+        if (staffId != null && staffId.isNotEmpty) {
+          final assignments = await api.getTeachingAssignments(staffId: staffId).catchError((_) => <dynamic>[]);
+          for (final a in assignments.whereType<Map>()) {
+            final sid = a['sectionId']?.toString();
+            if (sid != null && sid.isNotEmpty) assignedIds.add(sid);
+          }
+        }
+      }
+    } catch (_) {
+      final cached = prefs.getString(_sectionsCacheKey);
+      if (cached != null) {
+        sections = (jsonDecode(cached) as List<dynamic>)
+            .whereType<Map>()
+            .map((e) => _SectionOption.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _allSections = sections;
+      _assignedSectionIds = assignedIds;
+      _isLoadingSections = false;
+      final visible = _visibleSections;
+      if (visible.isNotEmpty && !visible.any((s) => s.id == _selectedSectionId)) {
+        _selectedSectionId = visible.first.id;
+      }
+    });
+
+    await _loadRosterForSelectedSection();
+  }
+
+  Future<void> _loadRosterForSelectedSection() async {
+    final sectionId = _selectedSectionId;
+    if (sectionId == null || sectionId.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _roster = [];
+          _activeSessionId = null;
+          _isLoadingRoster = false;
+        });
+      }
+      return;
+    }
+
+    final auth = ref.read(authProvider);
+    if (auth.isDemoMode) {
+      setState(() {
+        _roster = _demoRoster();
+        _activeSessionId = null;
+        _isLoadingRoster = false;
+      });
+      return;
+    }
+
+    setState(() => _isLoadingRoster = true);
+    final api = ref.read(apiClientProvider);
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = '$_rosterCachePrefix$sectionId';
+
+    try {
+      final studentsRaw = await api.searchStudents(sectionId: sectionId);
+      final roster = <StudentRosterItem>[];
+      var fallbackRoll = 1;
+      for (final s in studentsRaw.whereType<Map>()) {
+        final id = (s['id'] ?? '').toString();
+        if (id.isEmpty) continue;
+        final fullName = (s['fullName'] ?? '${s['firstName'] ?? ''} ${s['lastName'] ?? ''}'.trim()).toString();
+        final adm = (s['admissionNumber'] ?? '-').toString();
+        final roll = (s['rollNumber'] as num?)?.toInt() ?? fallbackRoll++;
+        roster.add(StudentRosterItem(
+          id: id,
+          name: fullName.isEmpty ? 'Student' : fullName,
+          admissionNumber: adm,
+          rollNumber: roll,
+          photoUrl: s['photoUrl']?.toString(),
+        ));
+      }
+
+      roster.sort((a, b) => a.rollNumber.compareTo(b.rollNumber));
+      await prefs.setString(cacheKey, jsonEncode(roster.map((e) => e.toJson()).toList()));
+
+      String? sessionId;
+      try {
+        final session = await api.getOrCreateAttendanceSession(
+          sectionId: sectionId,
+          date: _selectedDateIso,
+        );
+        sessionId = session['id']?.toString();
+        final entries = session['entries'] as List<dynamic>? ?? const [];
+        final statusByStudent = <String, AttendanceStatusState>{};
+        final remarksByStudent = <String, String?>{};
+        for (final entry in entries.whereType<Map>()) {
+          final sid = entry['studentId']?.toString();
+          if (sid == null) continue;
+          statusByStudent[sid] = _parseStatus(entry['status']?.toString());
+          remarksByStudent[sid] = entry['remarks']?.toString();
+        }
+        for (final item in roster) {
+          if (statusByStudent.containsKey(item.id)) {
+            item.status = statusByStudent[item.id]!;
+            item.remarks = remarksByStudent[item.id];
+          }
+        }
+      } catch (_) {}
+
+      if (!mounted) return;
+      setState(() {
+        _roster = roster;
+        _activeSessionId = sessionId;
+        _isLoadingRoster = false;
+        _isOfflineFallback = false;
+      });
+    } catch (_) {
+      final cached = prefs.getString(cacheKey);
+      final cachedRoster = cached != null
+          ? (jsonDecode(cached) as List<dynamic>)
+              .whereType<Map>()
+              .map((e) => StudentRosterItem.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : <StudentRosterItem>[];
+      if (!mounted) return;
+      setState(() {
+        _roster = cachedRoster;
+        _activeSessionId = null;
+        _isLoadingRoster = false;
+        _isOfflineFallback = true;
+      });
+    }
+  }
+
+  AttendanceStatusState _parseStatus(String? raw) {
+    switch ((raw ?? '').toLowerCase()) {
+      case 'absent':
+        return AttendanceStatusState.absent;
+      case 'late':
+        return AttendanceStatusState.late;
+      case 'halfday':
+      case 'half_day':
+        return AttendanceStatusState.halfDay;
+      default:
+        return AttendanceStatusState.present;
+    }
+  }
+
+  String _backendStatusName(AttendanceStatusState status) {
+    switch (status) {
+      case AttendanceStatusState.present:
+        return 'Present';
+      case AttendanceStatusState.absent:
+        return 'Absent';
+      case AttendanceStatusState.late:
+        return 'Late';
+      case AttendanceStatusState.halfDay:
+        return 'HalfDay';
+    }
+  }
+
+  List<StudentRosterItem> _demoRoster() => [
+        StudentRosterItem(id: 's-1', name: 'Aarav Sharma', admissionNumber: '2026/001', rollNumber: 1),
+        StudentRosterItem(id: 's-2', name: 'Diya Patel', admissionNumber: '2026/002', rollNumber: 2),
+        StudentRosterItem(id: 's-3', name: 'Ishaan Verma', admissionNumber: '2026/003', rollNumber: 3),
+        StudentRosterItem(id: 's-4', name: 'Kavya Nair', admissionNumber: '2026/004', rollNumber: 4),
+        StudentRosterItem(id: 's-5', name: 'Rohan Gupta', admissionNumber: '2026/005', rollNumber: 5),
+        StudentRosterItem(id: 's-6', name: 'Ananya Singh', admissionNumber: '2026/006', rollNumber: 6),
+        StudentRosterItem(id: 's-7', name: 'Aditya Kumar', admissionNumber: '2026/007', rollNumber: 7),
+        StudentRosterItem(id: 's-8', name: 'Meera Iyer', admissionNumber: '2026/008', rollNumber: 8),
+      ];
 
   void _cycleStatus(StudentRosterItem student) {
     setState(() {
@@ -87,21 +387,57 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
     });
   }
 
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime.now().subtract(const Duration(days: 60)),
+      lastDate: DateTime.now(),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _selectedDate = picked);
+    await _loadRosterForSelectedSection();
+  }
+
   Future<void> _submitAttendance() async {
+    if (_roster.isEmpty) return;
     setState(() => _isSubmitting = true);
+
+    final sectionLabel = _selectedSection?.label ?? '${widget.className} - ${widget.sectionName}';
+    final entriesPayload = _roster
+        .map((s) => {
+              'studentId': s.id,
+              'status': _backendStatusName(s.status),
+              if (s.remarks != null) 'remarks': s.remarks,
+            })
+        .toList();
+
+    final auth = ref.read(authProvider);
+    if (!auth.isDemoMode && _activeSessionId != null && _activeSessionId!.isNotEmpty) {
+      try {
+        await ref.read(apiClientProvider).submitAttendanceSession(
+              sessionId: _activeSessionId!,
+              entries: entriesPayload,
+            );
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+        AppToast.success(
+          context,
+          title: 'Attendance submitted',
+          description: '$sectionLabel ($_selectedDateIso): $_presentCount P, $_absentCount A',
+        );
+        return;
+      } catch (_) {
+        // Fall back to offline sync queue on transient network error
+      }
+    }
 
     final syncManager = ref.read(syncManagerProvider);
     final payload = {
-      'sectionName': widget.sectionName,
-      'className': widget.className,
-      'date': _selectedDate.toIso8601String().split('T').first,
-      'entries': _roster
-          .map((s) => {
-                'studentId': s.id,
-                'status': s.status.name,
-                if (s.remarks != null) 'remarks': s.remarks,
-              })
-          .toList(),
+      if (_activeSessionId != null) 'sessionId': _activeSessionId,
+      'sectionId': _selectedSectionId,
+      'date': _selectedDateIso,
+      'entries': entriesPayload,
     };
 
     final op = await syncManager.enqueue('attendance_session', payload);
@@ -121,7 +457,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
       AppToast.success(
         context,
         title: 'Attendance synced',
-        description: '${widget.className} - ${widget.sectionName}: $_presentCount P, $_absentCount A',
+        description: '$sectionLabel: $_presentCount P, $_absentCount A',
       );
     } else {
       AppToast.warning(
@@ -135,14 +471,18 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = VidyalayaLocalizations.of(context);
+    final isTeacher = ref.watch(authProvider).role == 'Teacher';
+    final visibleSections = _visibleSections;
+    final activeSection = _selectedSection;
+    final titleText = activeSection?.label ?? '${widget.className} - ${widget.sectionName}';
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('${widget.className} - ${widget.sectionName}', style: AppTypography.titleMedium),
+        title: Text(titleText, style: AppTypography.titleMedium),
         actions: [
           TextButton.icon(
-            onPressed: _markAllPresent,
+            onPressed: _roster.isEmpty ? null : _markAllPresent,
             icon: const Icon(Icons.check_circle_outline, size: 18),
             label: Text(l10n.isHindi ? 'सभी उपस्थित' : 'All Present'),
           ),
@@ -150,6 +490,75 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
       ),
       body: Column(
         children: [
+          // Class/Section & Date selector bar
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            color: AppColors.surface,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (visibleSections.isNotEmpty)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 200, maxWidth: 280),
+                        child: DropdownButtonFormField<String>(
+                          initialValue: visibleSections.any((s) => s.id == _selectedSectionId)
+                              ? _selectedSectionId
+                              : visibleSections.first.id,
+                          isDense: true,
+                          decoration: InputDecoration(
+                            labelText: l10n.isHindi ? 'कक्षा व वर्ग' : 'Class & Section',
+                            border: const OutlineInputBorder(),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          ),
+                          items: visibleSections
+                              .map((s) => DropdownMenuItem(value: s.id, child: Text(s.label, overflow: TextOverflow.ellipsis)))
+                              .toList(),
+                          onChanged: (val) {
+                            if (val == null || val == _selectedSectionId) return;
+                            setState(() => _selectedSectionId = val);
+                            _loadRosterForSelectedSection();
+                          },
+                        ),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: _pickDate,
+                      icon: const Icon(Icons.calendar_today, size: 16),
+                      label: Text(_selectedDateIso),
+                    ),
+                    if (isTeacher && _assignedSectionIds.isNotEmpty)
+                      FilterChip(
+                        selected: _showAllSectionsForTeacher,
+                        label: Text(l10n.isHindi ? 'सभी कक्षाएं (प्रॉक्सी)' : 'All Classes (Proxy)'),
+                        onSelected: (v) {
+                          setState(() {
+                            _showAllSectionsForTeacher = v;
+                            final updated = _visibleSections;
+                            if (updated.isNotEmpty && !updated.any((s) => s.id == _selectedSectionId)) {
+                              _selectedSectionId = updated.first.id;
+                            }
+                          });
+                          _loadRosterForSelectedSection();
+                        },
+                      ),
+                  ],
+                ),
+                if (_isOfflineFallback) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.isHindi ? 'ऑफ़लाइन / कैश की गई सूची दिखाई जा रही है।' : 'Showing cached / offline roster.',
+                    style: AppTypography.bodySmall.copyWith(color: AppColors.warning),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: AppColors.border),
+
           // Header summary cards
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -189,7 +598,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
           // Instructions & Cutoff Banner
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppColors.primary.withOpacity(0.04),
+            color: AppColors.primary.withValues(alpha: 0.04),
             child: Row(
               children: [
                 const Icon(Icons.info_outline, size: 16, color: AppColors.primary),
@@ -208,15 +617,26 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
 
           // Student roster list
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: _roster.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final student = _roster[index];
-                return _buildStudentTile(student, l10n);
-              },
-            ),
+            child: (_isLoadingSections || _isLoadingRoster)
+                ? const Center(child: CircularProgressIndicator())
+                : _roster.isEmpty
+                    ? Center(
+                        child: Text(
+                          visibleSections.isEmpty
+                              ? (l10n.isHindi ? 'कोई कक्षा/वर्ग उपलब्ध नहीं है।' : 'No classes or sections found.')
+                              : (l10n.isHindi ? 'इस वर्ग में कोई छात्र नहीं मिला।' : 'No students enrolled in this section.'),
+                          style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _roster.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final student = _roster[index];
+                          return _buildStudentTile(student, l10n);
+                        },
+                      ),
           ),
 
           // Bottom Action bar
@@ -226,7 +646,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
               color: AppColors.surface,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
+                  color: Colors.black.withValues(alpha: 0.05),
                   offset: const Offset(0, -2),
                   blurRadius: 4,
                 ),
@@ -237,7 +657,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
                 width: double.infinity,
                 height: 48,
                 child: FilledButton.icon(
-                  onPressed: _isSubmitting ? null : _submitAttendance,
+                  onPressed: (_isSubmitting || _roster.isEmpty) ? null : _submitAttendance,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -312,10 +732,10 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: student.status == AttendanceStatusState.absent ? AppColors.error.withOpacity(0.4) : AppColors.border,
+          color: student.status == AttendanceStatusState.absent ? AppColors.error.withValues(alpha: 0.4) : AppColors.border,
         ),
       ),
-      color: student.status == AttendanceStatusState.absent ? AppColors.error.withOpacity(0.04) : AppColors.surface,
+      color: student.status == AttendanceStatusState.absent ? AppColors.error.withValues(alpha: 0.04) : AppColors.surface,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         onTap: () {
@@ -324,7 +744,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
           );
         },
         leading: ProfileAvatar(
-          resolvedPhotoUrl: null,
+          resolvedPhotoUrl: student.photoUrl,
           fallbackText: ProfileAvatar.initialsFromName(student.name),
           radius: 20,
         ),
@@ -344,7 +764,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: badgeColor.withOpacity(0.12),
+              color: badgeColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: badgeColor, width: 1.5),
             ),

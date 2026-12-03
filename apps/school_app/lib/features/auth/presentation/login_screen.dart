@@ -30,7 +30,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   // Staff Password state
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _masterPinController = TextEditingController();
   bool _obscurePassword = true;
+  bool _obscureMasterPin = true;
 
   @override
   void initState() {
@@ -63,6 +65,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     _otpController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _masterPinController.dispose();
     super.dispose();
   }
 
@@ -119,7 +122,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     final ok = await ref.read(authProvider.notifier).staffLogin(email, password);
     if (!mounted || ok) return;
 
-    final err = ref.read(authProvider).errorMessage ?? 'Login failed';
+    final authState = ref.read(authProvider);
+    if (authState.requiresMfa) return;
+
+    final err = authState.errorMessage ?? 'Login failed';
+    _showError(err);
+  }
+
+  Future<void> _verifyMfa() async {
+    final pin = _masterPinController.text.trim();
+    if (pin.isEmpty) return;
+
+    final ok = await ref.read(authProvider.notifier).verifySuperAdminMfa(pin);
+    if (!mounted || ok) return;
+
+    final err = ref.read(authProvider).errorMessage ?? 'Invalid Master PIN';
     _showError(err);
   }
 
@@ -271,6 +288,75 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Widget _buildStaffTab(VidyalayaLocalizations l10n, bool isLoading) {
+    final authState = ref.watch(authProvider);
+    if (authState.requiresMfa) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.security, color: AppColors.primary, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Platform Operator verification required for ${authState.pendingMfaEmail ?? 'SuperAdmin'}.',
+                    style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          TextField(
+            controller: _masterPinController,
+            obscureText: _obscureMasterPin,
+            autofocus: true,
+            onSubmitted: (_) => isLoading ? null : _verifyMfa(),
+            decoration: InputDecoration(
+              labelText: 'Platform Master PIN / Passphrase',
+              prefixIcon: const Icon(Icons.vpn_key_outlined),
+              suffixIcon: IconButton(
+                icon: Icon(_obscureMasterPin ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setState(() => _obscureMasterPin = !_obscureMasterPin),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              TextButton(
+                onPressed: isLoading
+                    ? null
+                    : () {
+                        _masterPinController.clear();
+                        ref.read(authProvider.notifier).cancelMfaChallenge();
+                      },
+                child: const Text('Back'),
+              ),
+              const Spacer(),
+              Expanded(
+                flex: 2,
+                child: ElevatedButton(
+                  onPressed: isLoading ? null : _verifyMfa,
+                  child: isLoading
+                      ? const AppLoader.inline(color: Colors.white, size: 20)
+                      : const Text('Verify & Sign In'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

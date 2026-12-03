@@ -149,16 +149,6 @@ class OmniSearchService {
       'keywords': ['csv', 'import', 'upload', 'feed', 'bulk', 'excel'],
     },
     {
-      'id': 'nav_onboard',
-      'title': 'School Onboarding Wizard',
-      'subtitle': 'Setup wizard for institutional settings, sessions, and roles',
-      'type': SearchResultType.navigation,
-      'icon': Icons.apartment_rounded,
-      'badge': 'ONBOARDING',
-      'route': '/admin/onboard',
-      'keywords': ['onboarding', 'setup', 'wizard', 'configure'],
-    },
-    {
       'id': 'nav_settings',
       'title': 'School Settings & Preferences',
       'subtitle': 'Cut-off time, language (English/Hindi), SMS caps, grading scheme',

@@ -485,3 +485,77 @@ public class GenerateTransferCertificateQueryHandler : IQueryHandler<GenerateTra
         return Result<byte[]>.Success(bytes);
     }
 }
+
+public record GenerateBonafideCertificateQuery(
+    Guid StudentId,
+    string? ClassName = null,
+    string AcademicYear = "2026-27",
+    string Purpose = "General Verification",
+    string Language = "en") : IQuery<byte[]>;
+
+public class GenerateBonafideCertificateQueryHandler : IQueryHandler<GenerateBonafideCertificateQuery, byte[]>
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly ITenantService _tenantService;
+    private readonly ITransferCertificatePdfGenerator _pdfGenerator;
+
+    public GenerateBonafideCertificateQueryHandler(
+        IRecordsDbContext db,
+        ITenantContext tenantContext,
+        ITenantService tenantService,
+        ITransferCertificatePdfGenerator pdfGenerator)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _tenantService = tenantService;
+        _pdfGenerator = pdfGenerator;
+    }
+
+    public async Task<Result<byte[]>> HandleAsync(
+        GenerateBonafideCertificateQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (!_tenantContext.TenantId.HasValue)
+        {
+            return Result<byte[]>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context is required."));
+        }
+
+        var tenantId = _tenantContext.TenantId.Value;
+        var student = await _db.Students
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(s => s.GuardianLinks)
+            .ThenInclude(l => l.Guardian)
+            .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == query.StudentId, cancellationToken);
+
+        if (student is null)
+        {
+            return Result<byte[]>.Failure(Error.NotFound("STUDENT_NOT_FOUND", "Student not found."));
+        }
+
+        var guardianName = student.GuardianLinks
+            .OrderByDescending(l => l.IsPrimaryContact)
+            .Select(l => l.Guardian?.FullName)
+            .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? "Parent / Guardian";
+
+        var school = await _tenantService.GetSchoolByIdAsync(tenantId, cancellationToken);
+        var className = string.IsNullOrWhiteSpace(query.ClassName) ? "Enrolled Class" : query.ClassName.Trim();
+
+        var bytes = _pdfGenerator.GenerateBonafideCertificatePdf(
+            school?.Name ?? "Vidyalaya School",
+            student.FullName,
+            guardianName,
+            student.AdmissionNumber,
+            student.DateOfBirth,
+            className,
+            string.IsNullOrWhiteSpace(query.AcademicYear) ? "2026-27" : query.AcademicYear.Trim(),
+            string.IsNullOrWhiteSpace(query.Purpose) ? "General Verification" : query.Purpose.Trim(),
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            query.Language);
+
+        return Result<byte[]>.Success(bytes);
+    }
+}

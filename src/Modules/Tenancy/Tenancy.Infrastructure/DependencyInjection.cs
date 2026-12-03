@@ -61,7 +61,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<UploadImportFileCommand>, UploadImportFileCommandValidator>();
 
         // Command Handlers
-        services.AddScoped<ICommandHandler<CreateSchoolCommand, SchoolDto>, CreateSchoolCommandHandler>();
+        services.AddScoped<ICommandHandler<CreateSchoolCommand, OnboardSchoolResultDto>, CreateSchoolCommandHandler>();
         services.AddScoped<ICommandHandler<SuspendSchoolCommand, bool>, SuspendSchoolCommandHandler>();
         services.AddScoped<ICommandHandler<ReactivateSchoolCommand, bool>, ReactivateSchoolCommandHandler>();
         services.AddScoped<ICommandHandler<CreateAcademicYearCommand, AcademicYearDto>, CreateAcademicYearCommandHandler>();

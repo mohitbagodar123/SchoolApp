@@ -1,7 +1,10 @@
+import 'dart:typed_data';
 import 'package:design_system/design_system.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/state/app_providers.dart';
+import '../../../../core/widgets/profile_avatar.dart';
 import '../../../master_data/models/class_item.dart';
 
 class StudentAdmissionDialog extends ConsumerStatefulWidget {
@@ -45,6 +48,8 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
 
   bool _isSubmitting = false;
   String? _errorMessage;
+  Uint8List? _selectedPhotoBytes;
+  String? _selectedPhotoName;
 
   final List<String> _genders = const ['Male', 'Female', 'Other'];
   final List<String> _relationships = const ['Father', 'Mother', 'Guardian'];
@@ -112,6 +117,18 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
     }
   }
 
+  Future<void> _pickPhoto() async {
+    final picked = await FilePicker.pickFiles(type: FileType.image);
+    if (picked.isEmpty) return;
+    final file = picked.first;
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty || !mounted) return;
+    setState(() {
+      _selectedPhotoBytes = bytes;
+      _selectedPhotoName = file.name;
+    });
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedClassId == null || _selectedSectionId == null) {
@@ -145,6 +162,11 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
       });
 
       final studentId = studentRes['id']?.toString();
+
+      if (studentId != null && _selectedPhotoBytes != null && _selectedPhotoName != null) {
+        final uploadedUrl = await client.uploadProfilePhoto(_selectedPhotoBytes!, _selectedPhotoName!);
+        await client.updateStudentPhoto(studentId, uploadedUrl);
+      }
 
       // 2. Link Guardian if mobile provided
       if (studentId != null && _guardianMobileController.text.trim().isNotEmpty) {
@@ -224,6 +246,28 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
                     ],
                   ),
                   const SizedBox(height: 16),
+                  Center(
+                    child: Column(
+                      children: [
+                        ProfileAvatar(
+                          resolvedPhotoUrl: null,
+                          localImageBytes: _selectedPhotoBytes,
+                          fallbackText: ProfileAvatar.initialsFromName(
+                            '${_firstNameController.text} ${_lastNameController.text}',
+                          ),
+                          radius: 34,
+                          onUploadTap: _pickPhoto,
+                        ),
+                        const SizedBox(height: 6),
+                        TextButton.icon(
+                          onPressed: _pickPhoto,
+                          icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                          label: Text(_selectedPhotoBytes == null ? 'Choose Student Photo' : 'Change Photo'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   if (_errorMessage != null) ...[
                     Container(
                       padding: const EdgeInsets.all(12),

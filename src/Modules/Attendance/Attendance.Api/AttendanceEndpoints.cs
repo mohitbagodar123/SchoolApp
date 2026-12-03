@@ -288,6 +288,35 @@ public static class AttendanceEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
         }).RequireAuthorization("perm:staff_attendance.manage").WithName("RolloverStaffLeaveBalances");
 
+        var calendar = endpoints.MapGroup("/api/v1/calendar")
+            .WithTags("School Calendar")
+            .RequireAuthorization();
+
+        calendar.MapGet("/", async (int? year, int? month, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var targetYear = year ?? DateTime.UtcNow.Year;
+            var result = await dispatcher.QueryAsync(new GetSchoolCalendarQuery(targetYear, month), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("GetSchoolCalendar");
+
+        calendar.MapPost("/events", async (CreateSchoolEventCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/calendar/events/{result.Value.Id}", result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.manage").WithName("CreateSchoolEvent");
+
+        calendar.MapDelete("/events/{id:guid}", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new DeleteSchoolEventCommand(id), ct);
+            return result.IsSuccess
+                ? Results.NoContent()
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:staff_attendance.manage").WithName("DeleteSchoolEvent");
+
         return endpoints;
     }
 

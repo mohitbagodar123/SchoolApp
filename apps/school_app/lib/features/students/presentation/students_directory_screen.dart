@@ -1,8 +1,10 @@
+import 'dart:typed_data';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
+import '../../../core/utils/file_download_helper.dart';
 import '../../master_data/models/class_item.dart';
 import '../models/student_item.dart';
 import 'widgets/student_360_sheet.dart';
@@ -127,6 +129,34 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
     return c.sections;
   }
 
+  Future<void> _exportUdiseCsv() async {
+    if (ref.read(authProvider).isDemoMode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Demo: UDISE+ DCF student CSV export ready in live mode.')),
+      );
+      return;
+    }
+
+    try {
+      final bytes = await ref.read(apiClientProvider).exportUdiseStudentsCsv(
+            classRoomId: _selectedClassId,
+          );
+      final saved = await saveDownloadedBytes(
+        'udise-dcf-students.csv',
+        Uint8List.fromList(bytes),
+      );
+      if (!mounted || saved == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('UDISE+ student CSV exported.'), backgroundColor: AppColors.success),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('UDISE+ export failed: $e'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = VidyalayaLocalizations.of(context);
@@ -139,6 +169,11 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.download_outlined),
+            tooltip: 'Export UDISE+ CSV',
+            onPressed: _exportUdiseCsv,
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',
@@ -204,6 +239,7 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
                     Expanded(
                       child: DropdownButtonFormField<String?>(
                         value: _selectedClassId,
+                        isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Filter by Class',
                           prefixIcon: Icon(Icons.school_outlined, size: 20),
@@ -213,9 +249,9 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
                         items: [
                           const DropdownMenuItem<String?>(
                             value: null,
-                            child: Text('All Classes'),
+                            child: Text('All Classes', overflow: TextOverflow.ellipsis),
                           ),
-                          ..._classes.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))),
+                          ..._classes.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis))),
                         ],
                         onChanged: (val) {
                           setState(() {
@@ -230,6 +266,7 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
                     Expanded(
                       child: DropdownButtonFormField<String?>(
                         value: _selectedSectionId,
+                        isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Filter by Section',
                           prefixIcon: Icon(Icons.meeting_room_outlined, size: 20),
@@ -239,9 +276,9 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
                         items: [
                           const DropdownMenuItem<String?>(
                             value: null,
-                            child: Text('All Sections'),
+                            child: Text('All Sections', overflow: TextOverflow.ellipsis),
                           ),
-                          ..._availableSections.map((s) => DropdownMenuItem(value: s.id, child: Text('Section ${s.name}'))),
+                          ..._availableSections.map((s) => DropdownMenuItem(value: s.id, child: Text('Section ${s.name}', overflow: TextOverflow.ellipsis))),
                         ],
                         onChanged: _selectedClassId == null
                             ? null

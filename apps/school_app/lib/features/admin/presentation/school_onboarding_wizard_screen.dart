@@ -1,25 +1,33 @@
+import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/state/app_providers.dart';
 
-class SchoolOnboardingWizardScreen extends StatefulWidget {
+class SchoolOnboardingWizardScreen extends ConsumerStatefulWidget {
   const SchoolOnboardingWizardScreen({super.key});
 
   @override
-  State<SchoolOnboardingWizardScreen> createState() => _SchoolOnboardingWizardScreenState();
+  ConsumerState<SchoolOnboardingWizardScreen> createState() => _SchoolOnboardingWizardScreenState();
 }
 
-class _SchoolOnboardingWizardScreenState extends State<SchoolOnboardingWizardScreen> {
+class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingWizardScreen> {
   int _currentStep = 0;
   bool _isSaving = false;
 
-  // Step 1: School Identity
+  // Step 1: School Identity & Principal
   final _schoolNameCtrl = TextEditingController(text: 'Delhi Public School, Sector 4');
   final _schoolCodeCtrl = TextEditingController(text: 'DPS-SEC4');
   final _affiliationNoCtrl = TextEditingController(text: 'CBSE-2130842');
   final _addressCtrl = TextEditingController(text: 'Sector 4, Bokaro Steel City, Jharkhand 827004');
   final _emailCtrl = TextEditingController(text: 'principal@dpsbokaro.com');
-  final _phoneCtrl = TextEditingController(text: '+91 6542 265 001');
+  final _phoneCtrl = TextEditingController(text: '+916542265001');
+  final _principalNameCtrl = TextEditingController();
+  final _principalEmailCtrl = TextEditingController();
+  final _principalMobileCtrl = TextEditingController();
+  final _principalTempPasswordCtrl = TextEditingController();
   String _selectedBoard = 'CBSE';
 
   // Step 2: Academic Year
@@ -44,6 +52,10 @@ class _SchoolOnboardingWizardScreenState extends State<SchoolOnboardingWizardScr
     _addressCtrl.dispose();
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
+    _principalNameCtrl.dispose();
+    _principalEmailCtrl.dispose();
+    _principalMobileCtrl.dispose();
+    _principalTempPasswordCtrl.dispose();
     _academicYearCtrl.dispose();
     _startDateCtrl.dispose();
     _endDateCtrl.dispose();
@@ -52,18 +64,89 @@ class _SchoolOnboardingWizardScreenState extends State<SchoolOnboardingWizardScr
 
   Future<void> _completeOnboarding() async {
     setState(() => _isSaving = true);
-    await Future.delayed(const Duration(milliseconds: 1000));
-    if (!mounted) return;
-    setState(() => _isSaving = false);
+    try {
+      final api = ref.read(apiClientProvider);
+      final res = await api.createPlatformSchool(
+        name: _schoolNameCtrl.text.trim(),
+        code: _schoolCodeCtrl.text.trim(),
+        board: _selectedBoard,
+        timeZone: 'Asia/Kolkata',
+        maxStudents: 1500,
+        smsMonthlyCap: 5000,
+        contactEmail: _emailCtrl.text.trim(),
+        contactMobile: _phoneCtrl.text.replaceAll(' ', ''),
+        principalName: _principalNameCtrl.text.trim(),
+        principalEmail: _principalEmailCtrl.text.trim().isNotEmpty
+            ? _principalEmailCtrl.text.trim()
+            : _emailCtrl.text.trim(),
+        principalMobile: _principalMobileCtrl.text.trim().isNotEmpty
+            ? _principalMobileCtrl.text.replaceAll(' ', '')
+            : _phoneCtrl.text.replaceAll(' ', ''),
+        principalTemporaryPassword: _principalTempPasswordCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      setState(() => _isSaving = false);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('School tenant and academic structure provisioned successfully!'),
-        backgroundColor: AppColors.success,
-      ),
-    );
+      final principalEmail = res['principalEmail']?.toString() ?? _emailCtrl.text.trim();
+      final tempPassword = res['temporaryPassword']?.toString() ?? '';
 
-    context.go('/dashboard');
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.verified_user, color: AppColors.success),
+              SizedBox(width: 8),
+              Text('School Provisioned'),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Hand over these one-time credentials to the School Principal. They will be required to set a new password on first login.',
+              ),
+              const SizedBox(height: 16),
+              SelectableText('Principal Email: $principalEmail', style: AppTypography.bodyMedium),
+              const SizedBox(height: 6),
+              SelectableText('Temporary Password: $tempPassword', style: AppTypography.titleMedium),
+            ],
+          ),
+          actions: [
+            TextButton.icon(
+              icon: const Icon(Icons.copy, size: 18),
+              label: const Text('Copy Credentials'),
+              onPressed: () {
+                Clipboard.setData(ClipboardData(
+                  text: 'Vidyalaya Principal Login\nEmail: $principalEmail\nTemporary Password: $tempPassword',
+                ));
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(content: Text('Credentials copied to clipboard.')),
+                );
+              },
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted) return;
+      context.go('/platform/schools');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to provision school.')),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
   }
 
   @override
@@ -78,7 +161,7 @@ class _SchoolOnboardingWizardScreenState extends State<SchoolOnboardingWizardScr
             if (_currentStep > 0) {
               setState(() => _currentStep--);
             } else {
-              context.go('/dashboard');
+              context.go('/platform/schools');
             }
           },
         ),
@@ -264,6 +347,67 @@ class _SchoolOnboardingWizardScreenState extends State<SchoolOnboardingWizardScr
                       labelText: 'Official Phone',
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.phone_outlined),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            const Divider(),
+            const SizedBox(height: 16),
+            const Text('Initial Principal Account (One-Time Handoff)', style: AppTypography.titleMedium),
+            const SizedBox(height: 6),
+            Text(
+              'Creates the Principal login for this school. Leave Temporary Password blank to auto-generate a secure one.',
+              style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _principalNameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Principal Name',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: TextField(
+                    controller: _principalEmailCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Principal Login Email (defaults to Official Email)',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.alternate_email),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _principalMobileCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Principal Mobile (defaults to Official Phone)',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.phone_android),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: TextField(
+                    controller: _principalTempPasswordCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Temporary Password (optional)',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.password_outlined),
                     ),
                   ),
                 ),

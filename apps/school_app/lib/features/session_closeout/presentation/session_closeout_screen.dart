@@ -92,10 +92,118 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
     }
   }
 
+  Future<void> _createNextAcademicYear() async {
+    final now = DateTime.now();
+    final nextStartYear = now.month >= 4 ? now.year + 1 : now.year;
+    final nameController = TextEditingController(text: '$nextStartYear-${(nextStartYear + 1).toString().substring(2)}');
+    var startDate = DateTime(nextStartYear, 4, 1);
+    var endDate = DateTime(nextStartYear + 1, 3, 31);
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Create Target Academic Year'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Session Name *',
+                  hintText: 'e.g. 2027-28',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: ctx,
+                          initialDate: startDate,
+                          firstDate: DateTime(2024),
+                          lastDate: DateTime(2035),
+                        );
+                        if (picked != null) setDialogState(() => startDate = picked);
+                      },
+                      icon: const Icon(Icons.calendar_today, size: 16),
+                      label: Text('Start: ${startDate.toIso8601String().split('T').first}'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: ctx,
+                          initialDate: endDate,
+                          firstDate: DateTime(2024),
+                          lastDate: DateTime(2035),
+                        );
+                        if (picked != null) setDialogState(() => endDate = picked);
+                      },
+                      icon: const Icon(Icons.calendar_today, size: 16),
+                      label: Text('End: ${endDate.toIso8601String().split('T').first}'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                final name = nameController.text.trim();
+                if (name.isEmpty) return;
+                try {
+                  final res = await ref.read(apiClientProvider).createAcademicYear({
+                    'name': name,
+                    'startDate': startDate.toIso8601String().split('T').first,
+                    'endDate': endDate.toIso8601String().split('T').first,
+                    'setAsCurrent': false,
+                  });
+                  _targetYearId = res['id']?.toString();
+                  if (ctx.mounted) Navigator.of(ctx).pop(true);
+                } catch (e) {
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(content: Text('Failed to create academic year: $e')),
+                    );
+                  }
+                }
+              },
+              child: const Text('Create'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameController.dispose();
+
+    if (created == true) {
+      await _loadInitial();
+    }
+  }
+
   Future<void> _previewPromotion() async {
-    if (_sourceYearId == null || _targetYearId == null || _sourceSectionId == null) {
+    if (_sourceYearId == null || _sourceSectionId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select source year, target year, and source section.')),
+        const SnackBar(content: Text('Select source year and source section.')),
+      );
+      return;
+    }
+    if (_targetYearId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No Target Academic Year selected. Create the next academic year first.')),
+      );
+      return;
+    }
+    if (_sourceYearId == _targetYearId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Source and Target Academic Years must be different.')),
       );
       return;
     }
@@ -291,6 +399,43 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
                         runSpacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
+                          SizedBox(
+                            width: 170,
+                            child: DropdownButtonFormField<String>(
+                              value: _years.any((y) => y['id'].toString() == _sourceYearId) ? _sourceYearId : null,
+                              isExpanded: true,
+                              decoration: const InputDecoration(labelText: 'Source Year'),
+                              items: _years
+                                  .map((y) => DropdownMenuItem<String>(
+                                        value: y['id'].toString(),
+                                        child: Text((y['name'] ?? '').toString(), overflow: TextOverflow.ellipsis),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) => setState(() => _sourceYearId = v),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 170,
+                            child: DropdownButtonFormField<String>(
+                              value: _years.any((y) => y['id'].toString() == _targetYearId) ? _targetYearId : null,
+                              isExpanded: true,
+                              decoration: const InputDecoration(labelText: 'Target Year'),
+                              items: _years
+                                  .where((y) => y['id'].toString() != _sourceYearId)
+                                  .map((y) => DropdownMenuItem<String>(
+                                        value: y['id'].toString(),
+                                        child: Text((y['name'] ?? '').toString(), overflow: TextOverflow.ellipsis),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) => setState(() => _targetYearId = v),
+                            ),
+                          ),
+                          if (!isTeacher)
+                            OutlinedButton.icon(
+                              onPressed: _busy ? null : _createNextAcademicYear,
+                              icon: const Icon(Icons.add, size: 16),
+                              label: const Text('New Year'),
+                            ),
                           SizedBox(
                             width: 220,
                             child: DropdownButtonFormField<String>(

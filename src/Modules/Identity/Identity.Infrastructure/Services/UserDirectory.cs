@@ -53,4 +53,25 @@ public sealed class UserDirectory : IUserDirectory
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
+
+    public async Task<Guid?> GetUserIdByMobileAsync(Guid tenantId, string mobile, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(mobile))
+        {
+            return null;
+        }
+
+        var trimmed = mobile.Trim();
+        var digits = new string(trimmed.Where(char.IsDigit).ToArray());
+        var last10 = digits.Length > 10 ? digits[^10..] : digits;
+
+        return await (
+            from m in _dbContext.Memberships.AsNoTracking()
+            join u in _dbContext.Users.AsNoTracking() on m.UserId equals u.Id
+            where m.TenantId == tenantId
+                  && m.Status == MembershipStatus.Active
+                  && (u.Mobile == trimmed || u.Mobile == digits || u.Mobile == last10)
+            select (Guid?)u.Id
+        ).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+    }
 }

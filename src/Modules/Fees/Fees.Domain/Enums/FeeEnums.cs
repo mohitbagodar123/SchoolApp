@@ -7,7 +7,13 @@ public enum FeeHeadCategory
     Lab = 3,
     Activity = 4,
     Exam = 5,
-    Other = 6
+    Other = 6,
+    Annual = 7,
+    Admission = 8,
+    Sports = 9,
+    Technology = 10,
+    Library = 11,
+    SecurityDeposit = 12
 }
 
 public enum InvoiceStatus
@@ -25,7 +31,8 @@ public enum PaymentMethod
     NetBanking = 2,
     Card = 3,
     Cash = 4,
-    Cheque = 5
+    Cheque = 5,
+    AdvanceCredit = 6
 }
 
 public enum PaymentStatus
@@ -34,4 +41,16 @@ public enum PaymentStatus
     Succeeded = 2,
     Failed = 3,
     Refunded = 4
+}
+
+public enum CounterSessionStatus
+{
+    Open = 1,
+    Closed = 2
+}
+
+public enum CreditEntryType
+{
+    AdvanceDeposit = 1,
+    AppliedToInvoice = 2
 }

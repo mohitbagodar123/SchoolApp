@@ -19,6 +19,7 @@ public class Membership : Entity, ITenantOwned
 public static class MembershipRoles
 {
     public const string SchoolAdmin = "SchoolAdmin";
+    public const string Principal = "Principal";
     public const string Teacher = "Teacher";
     public const string Parent = "Parent";
     public const string Student = "Student";

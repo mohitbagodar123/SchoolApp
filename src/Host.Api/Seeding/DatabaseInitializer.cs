@@ -142,6 +142,8 @@ public static class DatabaseInitializer
         await using (var upgradeCmd = conn.CreateCommand())
         {
             upgradeCmd.CommandText = """
+                ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "MustChangePassword" boolean NOT NULL DEFAULT false;
+
                 CREATE TABLE IF NOT EXISTS attendance.leave_requests (
                     "Id" uuid NOT NULL,
                     "StudentId" uuid NOT NULL,
@@ -475,6 +477,32 @@ public static class DatabaseInitializer
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS "IX_promotion_decisions_TenantId_BatchId_StudentId"
                     ON records.promotion_decisions ("TenantId", "BatchId", "StudentId");
+
+                CREATE TABLE IF NOT EXISTS identity.device_tokens (
+                    "Id" uuid NOT NULL,
+                    "TenantId" uuid NOT NULL,
+                    "UserId" uuid NOT NULL,
+                    "Token" character varying(512) NOT NULL,
+                    "Platform" character varying(32) NOT NULL,
+                    "DeviceName" character varying(128) NOT NULL,
+                    "IsActive" boolean NOT NULL DEFAULT true,
+                    "LastSeenAt" timestamp with time zone NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
+                    CONSTRAINT "PK_device_tokens" PRIMARY KEY ("Id")
+                );
+                CREATE INDEX IF NOT EXISTS "IX_device_tokens_TenantId_UserId_IsActive"
+                    ON identity.device_tokens ("TenantId", "UserId", "IsActive");
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_device_tokens_TenantId_UserId_Token"
+                    ON identity.device_tokens ("TenantId", "UserId", "Token");
+
+                ALTER TABLE messaging.notifications
+                    ADD COLUMN IF NOT EXISTS "TargetRoute" character varying(256),
+                    ADD COLUMN IF NOT EXISTS "Metadata" text;
+                CREATE INDEX IF NOT EXISTS "IX_deliveries_TenantId_RecipientId_ReadAt_CreatedAt"
+                    ON messaging.deliveries ("TenantId", "RecipientId", "ReadAt", "CreatedAt" DESC);
                 """;
             await upgradeCmd.ExecuteNonQueryAsync();
         }
@@ -512,7 +540,60 @@ public static class DatabaseInitializer
             await rlsCmd.ExecuteNonQueryAsync();
         }
 
+        await SeedSuperAdminFromConfigAsync(sp, configuration);
+
         return createdSchemas;
+    }
+
+    public static async Task SeedSuperAdminFromConfigAsync(IServiceProvider sp, IConfiguration configuration)
+    {
+        var email = configuration["SuperAdmin:Email"]?.Trim().ToLowerInvariant();
+        var password = configuration["SuperAdmin:Password"];
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
+            return;
+        }
+
+        using var scope = sp.CreateScope();
+        var db = scope.ServiceProvider.GetService<IdentityDbContext>();
+        var hasher = scope.ServiceProvider.GetService<School.Identity.Application.Common.IPasswordHasher>();
+        if (db is null || hasher is null)
+        {
+            return;
+        }
+
+        var mobile = configuration["SuperAdmin:Mobile"]?.Trim();
+        if (string.IsNullOrWhiteSpace(mobile))
+        {
+            mobile = "+910000000000";
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var existing = await db.Users.FirstOrDefaultAsync(u => u.Email == email);
+        if (existing is null)
+        {
+            db.Users.Add(new School.Identity.Domain.Entities.User
+            {
+                Id = Guid.CreateVersion7(),
+                Email = email,
+                Mobile = mobile,
+                PasswordHash = hasher.HashPassword(password),
+                IsSuperAdmin = true,
+                MustChangePassword = false,
+                PermissionVersion = 1,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+        }
+        else
+        {
+            existing.IsSuperAdmin = true;
+            existing.MustChangePassword = false;
+            existing.PasswordHash = hasher.HashPassword(password);
+            existing.UpdatedAt = now;
+        }
+
+        await db.SaveChangesAsync();
     }
 
     private static async Task EnsureSchemaTablesAsync(

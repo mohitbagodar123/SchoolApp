@@ -16,6 +16,12 @@ public record SchoolDto(
     string ContactMobile,
     DateTimeOffset CreatedAt);
 
+public record OnboardSchoolResultDto(
+    SchoolDto School,
+    string PrincipalEmail,
+    string PrincipalMobile,
+    string TemporaryPassword);
+
 public record SchoolSettingsDto(
     Guid TenantId,
     string AttendanceMode,

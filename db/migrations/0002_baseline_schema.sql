@@ -920,6 +920,10 @@ CREATE TABLE fees.fee_structures (
     "TermName" character varying(100) NOT NULL,
     "DueDate" date NOT NULL,
     "UpiVpa" character varying(100) NOT NULL,
+    "LateFeeGraceDays" integer DEFAULT 0 NOT NULL,
+    "LateFeeFlatAmount" numeric(10,2) DEFAULT 0 NOT NULL,
+    "LateFeePerDayAmount" numeric(10,2) DEFAULT 0 NOT NULL,
+    "LateFeeMaxAmount" numeric(10,2),
     "IsActive" boolean NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
@@ -952,6 +956,28 @@ CREATE TABLE identity.device_sessions (
     "CreatedBy" uuid,
     "RowVersion" bigint DEFAULT 0 NOT NULL
 );
+
+
+--
+-- Name: device_tokens; Type: TABLE; Schema: identity; Owner: -
+--
+
+CREATE TABLE identity.device_tokens (
+    "Id" uuid NOT NULL,
+    "TenantId" uuid NOT NULL,
+    "UserId" uuid NOT NULL,
+    "Token" character varying(512) NOT NULL,
+    "Platform" character varying(32) NOT NULL,
+    "DeviceName" character varying(128) NOT NULL,
+    "IsActive" boolean DEFAULT true NOT NULL,
+    "LastSeenAt" timestamp with time zone NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint DEFAULT 0 NOT NULL
+);
+
+ALTER TABLE ONLY identity.device_tokens FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -1094,7 +1120,9 @@ CREATE TABLE messaging.notifications (
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
     "RowVersion" bigint DEFAULT 0 NOT NULL,
-    "TenantId" uuid NOT NULL
+    "TenantId" uuid NOT NULL,
+    "TargetRoute" character varying(256),
+    "Metadata" text
 );
 
 ALTER TABLE ONLY messaging.notifications FORCE ROW LEVEL SECURITY;
@@ -1740,6 +1768,14 @@ ALTER TABLE ONLY identity.device_sessions
 
 
 --
+-- Name: device_tokens PK_device_tokens; Type: CONSTRAINT; Schema: identity; Owner: -
+--
+
+ALTER TABLE ONLY identity.device_tokens
+    ADD CONSTRAINT "PK_device_tokens" PRIMARY KEY ("Id");
+
+
+--
 -- Name: memberships PK_memberships; Type: CONSTRAINT; Schema: identity; Owner: -
 --
 
@@ -2280,6 +2316,20 @@ CREATE UNIQUE INDEX "IX_device_sessions_RefreshTokenHash" ON identity.device_ses
 --
 
 CREATE INDEX "IX_device_sessions_UserId_IsRevoked" ON identity.device_sessions USING btree ("UserId", "IsRevoked");
+
+
+--
+-- Name: IX_device_tokens_TenantId_UserId_IsActive; Type: INDEX; Schema: identity; Owner: -
+--
+
+CREATE INDEX "IX_device_tokens_TenantId_UserId_IsActive" ON identity.device_tokens USING btree ("TenantId", "UserId", "IsActive");
+
+
+--
+-- Name: IX_device_tokens_TenantId_UserId_Token; Type: INDEX; Schema: identity; Owner: -
+--
+
+CREATE UNIQUE INDEX "IX_device_tokens_TenantId_UserId_Token" ON identity.device_tokens USING btree ("TenantId", "UserId", "Token");
 
 
 --
@@ -3053,6 +3103,19 @@ CREATE POLICY tenant_isolation ON messaging.notifications USING (("TenantId" = (
 
 
 --
+-- Name: device_tokens; Type: ROW SECURITY; Schema: identity; Owner: -
+--
+
+ALTER TABLE identity.device_tokens ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: device_tokens tenant_isolation; Type: POLICY; Schema: identity; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON identity.device_tokens USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: sms_ledgers tenant_isolation; Type: POLICY; Schema: messaging; Owner: -
 --
 
@@ -3446,6 +3509,87 @@ ALTER TABLE ONLY records.promotion_decisions FORCE ROW LEVEL SECURITY;
 ALTER TABLE records.promotion_decisions ENABLE ROW LEVEL SECURITY;
 CREATE UNIQUE INDEX "IX_promotion_decisions_TenantId_BatchId_StudentId" ON records.promotion_decisions USING btree ("TenantId", "BatchId", "StudentId");
 CREATE POLICY tenant_isolation ON records.promotion_decisions USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+CREATE TABLE fees.cash_counter_sessions (
+    "Id" uuid NOT NULL,
+    "OpenedByUserId" uuid NOT NULL,
+    "OpenedByName" character varying(150) NOT NULL,
+    "OpenedAt" timestamp with time zone NOT NULL,
+    "OpeningCashAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "ClosedByUserId" uuid,
+    "ClosedAt" timestamp with time zone,
+    "DeclaredCashAmount" numeric(12,2),
+    "ExpectedCashAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "ExpectedUpiAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "ExpectedCardAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "ExpectedChequeAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "ExpectedNetBankingAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "VarianceAmount" numeric(12,2),
+    "Status" character varying(20) NOT NULL,
+    "Notes" character varying(500),
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
+    "TenantId" uuid NOT NULL,
+    CONSTRAINT "PK_cash_counter_sessions" PRIMARY KEY ("Id")
+);
+
+ALTER TABLE ONLY fees.cash_counter_sessions FORCE ROW LEVEL SECURITY;
+ALTER TABLE fees.cash_counter_sessions ENABLE ROW LEVEL SECURITY;
+CREATE INDEX "IX_cash_counter_sessions_TenantId_OpenedByUserId_Status" ON fees.cash_counter_sessions USING btree ("TenantId", "OpenedByUserId", "Status");
+CREATE INDEX "IX_cash_counter_sessions_TenantId_OpenedAt" ON fees.cash_counter_sessions USING btree ("TenantId", "OpenedAt");
+CREATE POLICY tenant_isolation ON fees.cash_counter_sessions USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+CREATE TABLE fees.student_fee_credit_entries (
+    "Id" uuid NOT NULL,
+    "StudentId" uuid NOT NULL,
+    "StudentName" character varying(150) NOT NULL,
+    "AdmissionNumber" character varying(50) NOT NULL,
+    "EntryType" character varying(30) NOT NULL,
+    "Amount" numeric(12,2) NOT NULL,
+    "Method" character varying(30) NOT NULL,
+    "ReceiptNumber" character varying(64) NOT NULL,
+    "ReferenceNo" character varying(128),
+    "FeeInvoiceId" uuid,
+    "CollectedByUserId" uuid NOT NULL,
+    "Notes" character varying(500),
+    "OccurredAt" timestamp with time zone NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
+    "TenantId" uuid NOT NULL,
+    CONSTRAINT "PK_student_fee_credit_entries" PRIMARY KEY ("Id")
+);
+
+ALTER TABLE ONLY fees.student_fee_credit_entries FORCE ROW LEVEL SECURITY;
+ALTER TABLE fees.student_fee_credit_entries ENABLE ROW LEVEL SECURITY;
+CREATE INDEX "IX_student_fee_credit_entries_TenantId_StudentId_OccurredAt" ON fees.student_fee_credit_entries USING btree ("TenantId", "StudentId", "OccurredAt");
+CREATE POLICY tenant_isolation ON fees.student_fee_credit_entries USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+CREATE TABLE attendance.school_events (
+    "Id" uuid NOT NULL,
+    "Title" character varying(150) NOT NULL,
+    "Description" character varying(500),
+    "StartDate" date NOT NULL,
+    "EndDate" date NOT NULL,
+    "Category" character varying(30) NOT NULL,
+    "Audience" character varying(40) NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "RowVersion" bigint DEFAULT 0 NOT NULL,
+    "TenantId" uuid NOT NULL,
+    CONSTRAINT "PK_school_events" PRIMARY KEY ("Id")
+);
+
+ALTER TABLE ONLY attendance.school_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE attendance.school_events ENABLE ROW LEVEL SECURITY;
+CREATE INDEX "IX_school_events_TenantId_StartDate_EndDate" ON attendance.school_events USING btree ("TenantId", "StartDate", "EndDate");
+CREATE POLICY tenant_isolation ON attendance.school_events USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
 
 
 --

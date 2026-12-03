@@ -1,14 +1,20 @@
+import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
+import '../../../core/utils/file_download_helper.dart';
+import '../../master_data/models/class_item.dart';
 import '../../parent_portal/presentation/widgets/parent_child_selector.dart';
+import 'widgets/cash_counter_session_dialog.dart';
 import 'widgets/counter_payment_dialog.dart';
 import 'widgets/fee_class_leaderboard.dart';
 import 'widgets/fee_executive_summary.dart';
 import 'widgets/fee_invoice_card.dart';
+import 'widgets/fee_structure_editor_dialog.dart';
+import 'widgets/fee_structures_tab_view.dart';
 import 'widgets/upi_payment_dialog.dart';
 
 class FeesScreen extends ConsumerStatefulWidget {
@@ -32,6 +38,9 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
   List<Map<String, dynamic>> _parentChildren = [];
   Map<String, dynamic>? _summary;
   List<Map<String, dynamic>> _classSummaries = [];
+  List<Map<String, dynamic>> _structures = [];
+  List<ClassRoomItem> _classes = [];
+  List<Map<String, dynamic>> _academicYears = [];
   bool _loading = true;
 
   final List<String> _classList = const [
@@ -85,6 +94,17 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     final auth = ref.read(authProvider);
 
     if (auth.isDemoMode) {
+      if (auth.isParent) {
+        final demoChildren = await ref.read(linkedChildrenProvider.future);
+        _parentChildren = demoChildren;
+        if (demoChildren.isNotEmpty) {
+          final active = resolveSelectedChild(demoChildren, ref.read(selectedChildIdProvider))!;
+          final activeId = childIdOf(active);
+          if (ref.read(selectedChildIdProvider) != activeId) {
+            ref.read(selectedChildIdProvider.notifier).state = activeId;
+          }
+        }
+      }
       _loadDemoData();
       return;
     }
@@ -119,6 +139,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
         }
       }
 
+      final canManage = _canManageFees();
       final results = await Future.wait([
         api.getFeeInvoices(
           studentId: parentStudentId,
@@ -129,6 +150,9 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
         ),
         api.getFeeSummary(),
         if (!isParent) api.getClassFeeSummaries() else Future.value(<dynamic>[]),
+        if (canManage) api.getFeeStructures() else Future.value(<dynamic>[]),
+        if (canManage) api.getAcademicClasses() else Future.value(<dynamic>[]),
+        if (canManage) api.getAcademicYears() else Future.value(<dynamic>[]),
       ]);
 
       if (!mounted) return;
@@ -136,6 +160,12 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
         _invoices = (results[0] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         _summary = Map<String, dynamic>.from(results[1] as Map);
         _classSummaries = (results[2] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _structures = (results[3] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _classes = (results[4] as List<dynamic>)
+            .whereType<Map<String, dynamic>>()
+            .map(ClassRoomItem.fromJson)
+            .toList();
+        _academicYears = (results[5] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         _loading = false;
       });
     } catch (_) {
@@ -275,12 +305,80 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
         {'className': 'Class 7-A', 'totalBilled': 3500.0, 'totalCollected': 2800.0, 'collectionPercentage': 80.0},
       ];
 
+      _academicYears = [
+        {'id': 'ay-demo-2026', 'name': '2026-27'},
+      ];
+
+      _classes = const [
+        ClassRoomItem(
+          id: 'cls-demo-10',
+          name: 'Class 10',
+          sections: [
+            SectionItem(id: 'sec-demo-10a', classRoomId: 'cls-demo-10', name: 'A'),
+            SectionItem(id: 'sec-demo-10b', classRoomId: 'cls-demo-10', name: 'B'),
+          ],
+        ),
+        ClassRoomItem(
+          id: 'cls-demo-9',
+          name: 'Class 9',
+          sections: [
+            SectionItem(id: 'sec-demo-9a', classRoomId: 'cls-demo-9', name: 'A'),
+          ],
+        ),
+        ClassRoomItem(
+          id: 'cls-demo-8',
+          name: 'Class 8',
+          sections: [
+            SectionItem(id: 'sec-demo-8a', classRoomId: 'cls-demo-8', name: 'A'),
+          ],
+        ),
+      ];
+
+      _structures = [
+        {
+          'id': 'struct-demo-10',
+          'academicYearId': 'ay-demo-2026',
+          'classRoomId': 'cls-demo-10',
+          'className': 'Class 10',
+          'termName': 'April 2026',
+          'dueDate': '2026-04-15',
+          'upiVpa': 'dpsbokaro@sbi',
+          'totalAmount': 4500.0,
+          'isActive': true,
+          'items': [
+            {'headName': 'Tuition Fee', 'category': 'Tuition', 'amount': 3500.0, 'isMandatory': true},
+            {'headName': 'Computer Lab Fee', 'category': 'Lab', 'amount': 600.0, 'isMandatory': true},
+            {'headName': 'Activity & Sports Fee', 'category': 'Activity', 'amount': 400.0, 'isMandatory': true},
+          ],
+        },
+        {
+          'id': 'struct-demo-9',
+          'academicYearId': 'ay-demo-2026',
+          'classRoomId': 'cls-demo-9',
+          'className': 'Class 9',
+          'termName': 'April 2026',
+          'dueDate': '2026-04-15',
+          'upiVpa': 'dpsbokaro@sbi',
+          'totalAmount': 4200.0,
+          'isActive': true,
+          'items': [
+            {'headName': 'Tuition Fee', 'category': 'Tuition', 'amount': 3200.0, 'isMandatory': true},
+            {'headName': 'Computer Lab Fee', 'category': 'Lab', 'amount': 600.0, 'isMandatory': true},
+            {'headName': 'Activity & Sports Fee', 'category': 'Activity', 'amount': 400.0, 'isMandatory': true},
+          ],
+        },
+      ];
+
       _loading = false;
     });
   }
 
   List<Map<String, dynamic>> _filteredInvoices() {
     final query = _searchController.text.trim().toLowerCase();
+    final auth = ref.read(authProvider);
+    final activeDemoChildName = (auth.isDemoMode && auth.isParent && _parentChildren.isNotEmpty)
+        ? childNameOf(resolveSelectedChild(_parentChildren, ref.read(selectedChildIdProvider))!).toLowerCase()
+        : null;
 
     return _invoices.where((inv) {
       final className = (inv['className'] ?? '').toString();
@@ -290,6 +388,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
       final admissionNumber = (inv['admissionNumber'] ?? '').toString().toLowerCase();
       final invoiceNumber = (inv['invoiceNumber'] ?? '').toString().toLowerCase();
 
+      if (activeDemoChildName != null && studentName != activeDemoChildName) return false;
       if (_selectedClass != 'All' && !className.startsWith(_selectedClass)) return false;
       if (_selectedSection != 'All' && !className.endsWith('-$_selectedSection') && !className.endsWith(' $_selectedSection')) return false;
       if (_selectedMonth != 'All Months' && termName != _selectedMonth) return false;
@@ -421,6 +520,68 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     }
   }
 
+  Future<void> _downloadReceipt(String paymentId, String receiptNumber) async {
+    final auth = ref.read(authProvider);
+    if (auth.isDemoMode) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Demo mode: connect to backend to download PDF for $receiptNumber.'),
+        ),
+      );
+      return;
+    }
+
+    if (paymentId.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Payment reference missing for receipt download.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    final isHindi = VidyalayaLocalizations.of(context).isHindi;
+    final lang = isHindi ? 'hi' : 'en';
+    final safeBase = receiptNumber.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final fileName = '${safeBase.isEmpty ? 'fee-receipt' : safeBase}.pdf';
+
+    try {
+      final bytes = Uint8List.fromList(
+        await ref.read(apiClientProvider).downloadFeeReceiptPdf(paymentId, lang: lang),
+      );
+      if (bytes.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Receipt PDF is empty or unavailable.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      final savedPath = await saveDownloadedBytes(fileName, bytes);
+      if (!mounted || savedPath == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Saved receipt $fileName'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to download receipt PDF.')),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   Future<void> _sendReminders() async {
     try {
       final res = await ref.read(apiClientProvider).dispatchFeeReminders();
@@ -439,6 +600,200 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     }
   }
 
+  String _formatDateOnly(DateTime dt) =>
+      '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+
+  Future<void> _openCounterShiftDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => CashCounterSessionDialog(
+        api: ref.read(apiClientProvider),
+        isDemoMode: ref.read(authProvider).isDemoMode,
+      ),
+    );
+  }
+
+  Future<void> _applyOverdueLateFees() async {
+    if (ref.read(authProvider).isDemoMode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demo: Evaluated overdue invoices for late fees.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      return;
+    }
+
+    try {
+      final res = await ref.read(apiClientProvider).applyOverdueLateFees();
+      await _loadData();
+      if (!mounted) return;
+      final updated = (res['updatedInvoices'] as num?)?.toInt() ?? 0;
+      final added = (res['totalLateFeeAdded'] as num?)?.toDouble() ?? 0;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Late fees applied to $updated invoice(s) (+₹${added.toStringAsFixed(0)}).'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to apply late fees: $e'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Future<void> _createFeeStructure(FeeStructureEditorResult res) async {
+    final total = res.items.fold<double>(0, (sum, i) => sum + ((i['amount'] as num?)?.toDouble() ?? 0));
+    final dueStr = _formatDateOnly(res.dueDate);
+
+    if (ref.read(authProvider).isDemoMode) {
+      setState(() {
+        _structures.insert(0, {
+          'id': 'struct-demo-${DateTime.now().millisecondsSinceEpoch}',
+          'academicYearId': res.academicYearId,
+          'classRoomId': res.classRoomId,
+          'className': res.className,
+          'termName': res.termName,
+          'dueDate': dueStr,
+          'upiVpa': res.upiVpa,
+          'totalAmount': total,
+          'isActive': true,
+          'items': res.items,
+        });
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Fee structure created for ${res.className}.'), backgroundColor: AppColors.success),
+      );
+      return;
+    }
+
+    try {
+      await ref.read(apiClientProvider).createFeeStructure({
+        'academicYearId': res.academicYearId,
+        'classRoomId': res.classRoomId,
+        'className': res.className,
+        'termName': res.termName,
+        'dueDate': dueStr,
+        'upiVpa': res.upiVpa,
+        'items': res.items,
+      });
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Fee structure created for ${res.className}.'), backgroundColor: AppColors.success),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to create fee structure: $e'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Future<void> _updateFeeStructure(String id, FeeStructureEditorResult res) async {
+    final total = res.items.fold<double>(0, (sum, i) => sum + ((i['amount'] as num?)?.toDouble() ?? 0));
+    final dueStr = _formatDateOnly(res.dueDate);
+
+    if (ref.read(authProvider).isDemoMode) {
+      setState(() {
+        final idx = _structures.indexWhere((s) => s['id'].toString() == id);
+        if (idx >= 0) {
+          _structures[idx] = {
+            ..._structures[idx],
+            'termName': res.termName,
+            'dueDate': dueStr,
+            'upiVpa': res.upiVpa,
+            'isActive': res.isActive,
+            'totalAmount': total,
+            'items': res.items,
+          };
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Fee structure updated.'), backgroundColor: AppColors.success),
+      );
+      return;
+    }
+
+    try {
+      await ref.read(apiClientProvider).updateFeeStructure(id, {
+        'termName': res.termName,
+        'dueDate': dueStr,
+        'upiVpa': res.upiVpa,
+        'isActive': res.isActive,
+        'items': res.items,
+      });
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Fee structure updated.'), backgroundColor: AppColors.success),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to update fee structure: $e'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Future<void> _deleteFeeStructure(String id) async {
+    if (ref.read(authProvider).isDemoMode) {
+      setState(() => _structures.removeWhere((s) => s['id'].toString() == id));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Fee structure removed.'), backgroundColor: AppColors.success),
+      );
+      return;
+    }
+
+    try {
+      await ref.read(apiClientProvider).deleteFeeStructure(id);
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Fee structure removed.'), backgroundColor: AppColors.success),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to remove fee structure: $e'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Future<void> _publishFeeStructure(String structureId, String? sectionId, double concession) async {
+    if (ref.read(authProvider).isDemoMode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demo: Fee invoices published to students in class.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      return;
+    }
+
+    try {
+      final api = ref.read(apiClientProvider);
+      final created = sectionId == null
+          ? await api.publishFeeStructureToClass(structureId, concession: concession)
+          : await api.publishFeeStructureToSection(structureId, sectionId, concession: concession);
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Published ${created.length} new fee invoice(s).'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Publish failed: $e'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = VidyalayaLocalizations.of(context);
@@ -446,7 +801,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     final canManage = _canManageFees();
     final filtered = _filteredInvoices();
 
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(l10n.feesTitle, style: AppTypography.titleMedium),
@@ -456,17 +811,63 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
             icon: const Icon(Icons.refresh),
             onPressed: _loadData,
           ),
-          if (canManage)
+          if (canManage) ...[
+            IconButton(
+              tooltip: 'Cash Counter Shift',
+              icon: const Icon(Icons.point_of_sale_outlined),
+              onPressed: _openCounterShiftDialog,
+            ),
+            IconButton(
+              tooltip: 'Apply Overdue Late Fees',
+              icon: const Icon(Icons.schedule_outlined),
+              onPressed: _applyOverdueLateFees,
+            ),
             IconButton(
               tooltip: 'Send Payment Reminders',
               icon: const Icon(Icons.send_outlined),
               onPressed: _sendReminders,
             ),
+          ],
         ],
+        bottom: canManage
+            ? const TabBar(
+                tabs: [
+                  Tab(icon: Icon(Icons.receipt_long_outlined, size: 18), text: 'Invoices & Collections'),
+                  Tab(icon: Icon(Icons.tune_outlined, size: 18), text: 'Fee Structures'),
+                ],
+              )
+            : null,
       ),
-      body: _loading
-          ? const AppLoader.page()
-          : RefreshIndicator(
+      body: canManage
+          ? TabBarView(
+              children: [
+                _buildInvoicesTab(isParent, canManage, filtered),
+                FeeStructuresTabView(
+                  structures: _structures,
+                  classes: _classes,
+                  academicYears: _academicYears,
+                  isLoading: _loading,
+                  onRefresh: _loadData,
+                  onCreateStructure: _createFeeStructure,
+                  onUpdateStructure: _updateFeeStructure,
+                  onDeleteStructure: _deleteFeeStructure,
+                  onPublishInvoices: _publishFeeStructure,
+                ),
+              ],
+            )
+          : _buildInvoicesTab(isParent, canManage, filtered),
+    );
+
+    if (canManage) {
+      return DefaultTabController(length: 2, child: scaffold);
+    }
+    return scaffold;
+  }
+
+  Widget _buildInvoicesTab(bool isParent, bool canManage, List<Map<String, dynamic>> filtered) {
+    return _loading
+        ? const AppLoader.page()
+        : RefreshIndicator(
               onRefresh: _loadData,
               child: ListView(
                 children: [
@@ -534,61 +935,91 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                         ],
 
                         // Dropdowns: Class, Section, Month
-                        Row(
-                          children: [
-                            if (!isParent) ...[
-                              // Class Dropdown
-                              Expanded(
-                                flex: 3,
-                                child: DropdownButtonFormField<String>(
-                                  value: _selectedClass,
-                                  decoration: InputDecoration(
-                                    labelText: 'Class',
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final classDropdown = DropdownButtonFormField<String>(
+                              value: _selectedClass,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: 'Class',
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              items: _classList
+                                  .map((c) => DropdownMenuItem(
+                                        value: c,
+                                        child: Text(c, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) setState(() => _selectedClass = v);
+                              },
+                            );
+                            final sectionDropdown = DropdownButtonFormField<String>(
+                              value: _selectedSection,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: 'Sec',
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              items: _sectionList
+                                  .map((s) => DropdownMenuItem(
+                                        value: s,
+                                        child: Text(s, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) setState(() => _selectedSection = v);
+                              },
+                            );
+                            final monthDropdown = DropdownButtonFormField<String>(
+                              value: _selectedMonth,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: 'Month',
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              items: _monthList
+                                  .map((m) => DropdownMenuItem(
+                                        value: m,
+                                        child: Text(m, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) setState(() => _selectedMonth = v);
+                              },
+                            );
+
+                            if (!isParent && constraints.maxWidth < 480) {
+                              return Column(
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(flex: 3, child: classDropdown),
+                                      const SizedBox(width: 8),
+                                      Expanded(flex: 2, child: sectionDropdown),
+                                    ],
                                   ),
-                                  items: _classList.map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 13)))).toList(),
-                                  onChanged: (v) {
-                                    if (v != null) setState(() => _selectedClass = v);
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              // Section Dropdown
-                              Expanded(
-                                flex: 2,
-                                child: DropdownButtonFormField<String>(
-                                  value: _selectedSection,
-                                  decoration: InputDecoration(
-                                    labelText: 'Sec',
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                  ),
-                                  items: _sectionList.map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 13)))).toList(),
-                                  onChanged: (v) {
-                                    if (v != null) setState(() => _selectedSection = v);
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            // Month Dropdown
-                            Expanded(
-                              flex: 4,
-                              child: DropdownButtonFormField<String>(
-                                value: _selectedMonth,
-                                decoration: InputDecoration(
-                                  labelText: 'Month',
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                ),
-                                items: _monthList.map((m) => DropdownMenuItem(value: m, child: Text(m, style: const TextStyle(fontSize: 13)))).toList(),
-                                onChanged: (v) {
-                                  if (v != null) setState(() => _selectedMonth = v);
-                                },
-                              ),
-                            ),
-                          ],
+                                  const SizedBox(height: 8),
+                                  monthDropdown,
+                                ],
+                              );
+                            }
+
+                            return Row(
+                              children: [
+                                if (!isParent) ...[
+                                  Expanded(flex: 3, child: classDropdown),
+                                  const SizedBox(width: 8),
+                                  Expanded(flex: 2, child: sectionDropdown),
+                                  const SizedBox(width: 8),
+                                ],
+                                Expanded(flex: 4, child: monthDropdown),
+                              ],
+                            );
+                          },
                         ),
                         const SizedBox(height: 12),
 
@@ -652,23 +1083,16 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                         child: FeeInvoiceCard(
                           invoice: inv,
                           canManage: canManage,
+                          canPayViaUpi: ref.watch(authProvider).isParent || ref.watch(authProvider).role == 'SchoolAdmin',
                           onPayViaUpi: () => _payViaUpi(inv),
                           onRecordCounterPayment: () => _recordCounterPayment(inv),
-                          onDownloadReceipt: (rcp) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Downloading bilingual receipt $rcp...'),
-                                backgroundColor: AppColors.success,
-                              ),
-                            );
-                          },
+                          onDownloadReceipt: (paymentId, receiptNo) => _downloadReceipt(paymentId, receiptNo),
                         ),
                       );
                     }),
                 ],
               ),
-            ),
-    );
+            );
   }
 
   String? GuidOrNull(String? val) {

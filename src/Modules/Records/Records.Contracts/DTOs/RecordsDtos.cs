@@ -57,6 +57,12 @@ public record GuardianDto(
     string? Email,
     string? Address);
 
+public record StaffCredentialsDto(
+    string Email,
+    string? TemporaryPassword,
+    bool MustChangePassword,
+    bool ExistingAccountLinked);
+
 public record StaffDto(
     Guid Id,
     string EmployeeCode,
@@ -67,7 +73,8 @@ public record StaffDto(
     string Mobile,
     string Role,
     string? Designation,
-    string? PhotoUrl = null);
+    string? PhotoUrl = null,
+    StaffCredentialsDto? Credentials = null);
 
 public record StaffDetailDto(
     Guid Id,

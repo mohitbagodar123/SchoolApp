@@ -1,8 +1,10 @@
+import 'dart:typed_data';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
 class ProfileAvatar extends StatelessWidget {
   final String? resolvedPhotoUrl;
+  final Uint8List? localImageBytes;
   final String fallbackText;
   final double radius;
   final VoidCallback? onUploadTap;
@@ -10,6 +12,7 @@ class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({
     super.key,
     required this.resolvedPhotoUrl,
+    this.localImageBytes,
     required this.fallbackText,
     this.radius = 22,
     this.onUploadTap,
@@ -24,22 +27,39 @@ class ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasPhoto = resolvedPhotoUrl != null && resolvedPhotoUrl!.isNotEmpty;
+    final trimmedUrl = resolvedPhotoUrl?.trim();
+    final hasLocalBytes = localImageBytes != null && localImageBytes!.isNotEmpty;
+    final hasPhoto = trimmedUrl != null && trimmedUrl.isNotEmpty;
+
+    Widget content;
+    if (hasLocalBytes) {
+      content = ClipOval(
+        child: Image.memory(
+          localImageBytes!,
+          width: radius * 2,
+          height: radius * 2,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _fallbackChild(),
+        ),
+      );
+    } else if (hasPhoto) {
+      content = ClipOval(
+        child: Image.network(
+          trimmedUrl,
+          width: radius * 2,
+          height: radius * 2,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _fallbackChild(),
+        ),
+      );
+    } else {
+      content = _fallbackChild();
+    }
 
     final avatar = CircleAvatar(
       radius: radius,
       backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-      child: hasPhoto
-          ? ClipOval(
-              child: Image.network(
-                resolvedPhotoUrl!,
-                width: radius * 2,
-                height: radius * 2,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _fallbackChild(),
-              ),
-            )
-          : _fallbackChild(),
+      child: content,
     );
 
     if (onUploadTap == null) return avatar;
@@ -73,8 +93,9 @@ class ProfileAvatar extends StatelessWidget {
   }
 
   Widget _fallbackChild() {
+    final display = fallbackText.trim().isEmpty ? '?' : fallbackText.trim();
     return Text(
-      fallbackText,
+      display,
       style: TextStyle(
         fontWeight: FontWeight.bold,
         color: AppColors.primary,

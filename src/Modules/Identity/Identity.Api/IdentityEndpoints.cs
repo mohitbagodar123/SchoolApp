@@ -64,6 +64,37 @@ public static class IdentityEndpoints
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // 3b. SuperAdmin Master PIN MFA Verification
+        authGroup.MapPost("/mfa/verify", async (VerifyMfaRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var command = new VerifySuperAdminMfaCommand(req.MfaChallengeToken, req.MasterPin, req.DeviceName, req.Platform);
+            var result = await dispatcher.SendAsync(command, ct).ConfigureAwait(false);
+
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : MapErrorToProblem(result.Error);
+        })
+        .WithName("VerifySuperAdminMfa")
+        .Produces(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // 3c. Change Password (for forced first-login rotation or self-service)
+        authGroup.MapPost("/change-password", async (ChangePasswordRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var command = new ChangePasswordCommand(req.CurrentPassword, req.NewPassword);
+            var result = await dispatcher.SendAsync(command, ct).ConfigureAwait(false);
+
+            return result.IsSuccess
+                ? Results.Ok(new { changed = true })
+                : MapErrorToProblem(result.Error);
+        })
+        .RequireAuthorization()
+        .WithName("ChangePassword")
+        .Produces(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status401Unauthorized);
+
         // 4. Refresh Token
         authGroup.MapPost("/refresh", async (RefreshTokenRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -197,6 +228,8 @@ public static class IdentityEndpoints
 public record RequestOtpRequest(string Mobile);
 public record VerifyOtpRequest(string Mobile, string Otp, string DeviceName, string Platform);
 public record StaffLoginRequest(string Email, string Password, string DeviceName, string Platform);
+public record VerifyMfaRequest(string MfaChallengeToken, string MasterPin, string? DeviceName = null, string? Platform = null);
+public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 public record RefreshTokenRequest(string RefreshToken);
 public record SwitchSchoolRequest(Guid TargetTenantId);
 public record RegisterDeviceTokenRequest(string Token, string Platform, string? DeviceName = null);

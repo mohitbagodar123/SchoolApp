@@ -36,11 +36,41 @@ public static class FeesEndpoints
                 : MapError(result.Error);
         }).RequireAuthorization("perm:fees.manage").WithName("CreateFeeStructure");
 
+        fees.MapPut("/structures/{id:guid}", async (Guid id, UpdateFeeStructureRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(
+                new UpdateFeeStructureCommand(
+                    id,
+                    req.TermName,
+                    req.DueDate,
+                    req.UpiVpa,
+                    req.IsActive,
+                    req.Items,
+                    req.LateFeeGraceDays,
+                    req.LateFeeFlatAmount,
+                    req.LateFeePerDayAmount,
+                    req.LateFeeMaxAmount),
+                ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("UpdateFeeStructure");
+
+        fees.MapDelete("/structures/{id:guid}", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new DeleteFeeStructureCommand(id), ct);
+            return result.IsSuccess ? Results.NoContent() : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("DeleteFeeStructure");
+
         fees.MapPost("/structures/{id:guid}/publish-section/{sectionId:guid}", async (Guid id, Guid sectionId, decimal? concession, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
             var result = await dispatcher.SendAsync(new GenerateInvoicesForSectionCommand(id, sectionId, concession ?? 0m), ct);
             return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
         }).RequireAuthorization("perm:fees.manage").WithName("GenerateSectionFeeInvoices");
+
+        fees.MapPost("/structures/{id:guid}/publish-class", async (Guid id, decimal? concession, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new GenerateInvoicesForClassCommand(id, concession ?? 0m), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("GenerateClassFeeInvoices");
 
         // FEE-001 & FEE-002: Invoices & Summary
         fees.MapGet("/invoices", async (Guid? studentId, string? status, string? className, string? termName, string? searchTerm, IQueryDispatcher dispatcher, CancellationToken ct) =>
@@ -98,6 +128,57 @@ public static class FeesEndpoints
             return result.IsSuccess ? Results.Ok(new { remindersQueued = result.Value }) : MapError(result.Error);
         }).RequireAuthorization("perm:fees.manage").WithName("DispatchFeeReminders");
 
+        // FEE-005: Late Fee Automation
+        fees.MapPost("/invoices/apply-late-fees", async (DateOnly? asOfDate, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new ApplyOverdueLateFeesCommand(asOfDate), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("ApplyOverdueLateFees");
+
+        // FEE-006: Advance Fee Credits
+        fees.MapGet("/credits/{studentId:guid}", async (Guid studentId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetStudentFeeCreditQuery(studentId), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.read").WithName("GetStudentFeeCredit");
+
+        fees.MapPost("/credits", async (RecordAdvanceFeeCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("RecordAdvanceFee");
+
+        fees.MapPost("/invoices/{id:guid}/apply-credit", async (Guid id, ApplyCreditRequest? req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new ApplyStudentCreditToInvoiceCommand(id, req?.Amount, req?.Notes), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("ApplyStudentCreditToInvoice");
+
+        // FEE-007: Cash Counter Shift Sessions
+        fees.MapGet("/counter-sessions/active", async (IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetActiveCashCounterSessionQuery(), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("GetActiveCashCounterSession");
+
+        fees.MapGet("/counter-sessions", async (int? limit, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetCashCounterSessionsQuery(limit ?? 30), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("GetCashCounterSessions");
+
+        fees.MapPost("/counter-sessions/open", async (OpenCashCounterSessionCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("OpenCashCounterSession");
+
+        fees.MapPost("/counter-sessions/{id:guid}/close", async (Guid id, CloseCounterSessionRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new CloseCashCounterSessionCommand(id, req.DeclaredCashAmount, req.Notes), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("CloseCashCounterSession");
+
         // FEE-003: Payment Gateway Webhook (anonymous, HMAC-SHA256 verified before touching TenantContext or DB)
         endpoints.MapPost("/api/v1/fees/webhooks/payment", async (
             FeeWebhookRequest req,
@@ -150,6 +231,21 @@ public static class FeesEndpoints
         return Results.Problem(error.Description, statusCode: statusCode, title: error.Code);
     }
 }
+
+public record UpdateFeeStructureRequest(
+    string TermName,
+    DateOnly DueDate,
+    string UpiVpa,
+    bool IsActive,
+    List<FeeHeadItemDto> Items,
+    int LateFeeGraceDays = 0,
+    decimal LateFeeFlatAmount = 0m,
+    decimal LateFeePerDayAmount = 0m,
+    decimal? LateFeeMaxAmount = null);
+
+public record ApplyCreditRequest(decimal? Amount, string? Notes);
+
+public record CloseCounterSessionRequest(decimal DeclaredCashAmount, string? Notes);
 
 public record InitiateUpiRequest(decimal? Amount);
 

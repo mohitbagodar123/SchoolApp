@@ -131,6 +131,9 @@ class AuthState {
   final String? mobile;
   final String? identifier;
   final String? errorMessage;
+  final String? mfaChallengeToken;
+  final String? pendingMfaEmail;
+  final bool mustChangePassword;
 
   const AuthState({
     this.isAuthenticated = false,
@@ -142,10 +145,15 @@ class AuthState {
     this.mobile,
     this.identifier,
     this.errorMessage,
+    this.mfaChallengeToken,
+    this.pendingMfaEmail,
+    this.mustChangePassword = false,
   });
 
   bool get isParent => role?.toLowerCase() == 'parent';
   bool get isTeacher => role?.toLowerCase() == 'teacher';
+  bool get isSuperAdmin => role?.toLowerCase() == 'superadmin';
+  bool get requiresMfa => mfaChallengeToken != null && mfaChallengeToken!.isNotEmpty;
   bool get isAdmin =>
       role != null &&
       (role!.toLowerCase() == 'schooladmin' ||
@@ -162,6 +170,10 @@ class AuthState {
     String? mobile,
     String? identifier,
     String? errorMessage,
+    String? mfaChallengeToken,
+    bool clearMfaChallenge = false,
+    String? pendingMfaEmail,
+    bool? mustChangePassword,
   }) {
     return AuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
@@ -173,6 +185,9 @@ class AuthState {
       mobile: mobile ?? this.mobile,
       identifier: identifier ?? this.identifier,
       errorMessage: errorMessage,
+      mfaChallengeToken: clearMfaChallenge ? null : (mfaChallengeToken ?? this.mfaChallengeToken),
+      pendingMfaEmail: clearMfaChallenge ? null : (pendingMfaEmail ?? this.pendingMfaEmail),
+      mustChangePassword: mustChangePassword ?? this.mustChangePassword,
     );
   }
 }
@@ -201,6 +216,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         userId: me['id']?.toString(),
         mobile: me['mobile'] as String?,
         identifier: (me['email'] as String?) ?? (me['mobile'] as String?),
+        mustChangePassword: me['mustChangePassword'] == true,
       );
     } catch (_) {
       await _tokenStorage.clearTokens();
@@ -237,7 +253,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<bool> staffLogin(String email, String password) async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
+    state = state.copyWith(isLoading: true, errorMessage: null, clearMfaChallenge: true);
     try {
       final res = await _apiClient.staffLogin(
         email: email.trim(),
@@ -245,10 +261,68 @@ class AuthNotifier extends StateNotifier<AuthState> {
         deviceName: '$_platformName Workstation',
         platform: _platformName,
       );
+      if (res['mfaRequired'] == true) {
+        final challenge = res['mfaChallengeToken'] as String?;
+        if (challenge == null || challenge.isEmpty) {
+          state = state.copyWith(isLoading: false, errorMessage: 'MFA challenge missing from server response.');
+          return false;
+        }
+        state = state.copyWith(
+          isLoading: false,
+          mfaChallengeToken: challenge,
+          pendingMfaEmail: email.trim(),
+        );
+        return false;
+      }
       await _saveTokenResponse(res, identifier: email.trim());
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: ApiErrorMapper.toUserMessage(e, fallback: 'Invalid email or password.'));
+      return false;
+    }
+  }
+
+  Future<bool> verifySuperAdminMfa(String masterPin) async {
+    final challenge = state.mfaChallengeToken;
+    if (challenge == null || challenge.isEmpty) return false;
+
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final res = await _apiClient.verifySuperAdminMfa(
+        mfaChallengeToken: challenge,
+        masterPin: masterPin.trim(),
+        deviceName: '$_platformName Workstation',
+        platform: _platformName,
+      );
+      await _saveTokenResponse(res, identifier: state.pendingMfaEmail ?? 'superadmin');
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: ApiErrorMapper.toUserMessage(e, fallback: 'Invalid Platform Master PIN.'),
+      );
+      return false;
+    }
+  }
+
+  void cancelMfaChallenge() {
+    state = state.copyWith(clearMfaChallenge: true, errorMessage: null);
+  }
+
+  Future<bool> changePassword(String currentPassword, String newPassword) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      await _apiClient.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      state = state.copyWith(isLoading: false, mustChangePassword: false);
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: ApiErrorMapper.toUserMessage(e, fallback: 'Unable to update password.'),
+      );
       return false;
     }
   }
@@ -286,6 +360,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       userId: userId,
       mobile: mobile,
       identifier: identifier,
+      mustChangePassword: res['mustChangePassword'] == true,
     );
   }
 
@@ -475,9 +550,7 @@ final linkedChildrenProvider = FutureProvider<List<Map<String, dynamic>>>((ref) 
     ];
   }
 
-  final mobile = auth.mobile ?? auth.identifier;
-  if (mobile == null || mobile.isEmpty) return const [];
-
+  final mobile = auth.mobile ?? '';
   final api = ref.read(apiClientProvider);
   final raw = await api.getLinkedChildren(mobile);
   return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();

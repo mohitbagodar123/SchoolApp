@@ -199,7 +199,8 @@ public class SendNotificationCommandHandler : ICommandHandler<SendNotificationCo
                     delivery.ReadAt != null,
                     delivery.SentAt ?? delivery.CreatedAt,
                     notification.TargetRoute,
-                    notification.Metadata);
+                    notification.Metadata,
+                    notification.Attachments);
                 await _realtimeNotifier.NotifyUserAsync(tenantId.Value, delivery.RecipientId, item, cancellationToken);
             }
         }

@@ -69,9 +69,9 @@ Priority: P0 = MVP must-have, P1 = MVP should-have, P2 = Phase 2+.
 | ID | Requirement | Pri |
 | --- | --- | --- |
 | TEN-1 | Each school is an isolated tenant; no query may return another school's data | P0 |
-| TEN-2 | Super-admin creates a school, sets academic year, board, languages, plan limits | P0 |
-| TEN-3 | Bulk import of students, guardians, staff and classes from CSV/Excel with validation report and dry-run | P0 |
-| AUTH-1 | Login by mobile number + OTP (primary for parents/students); email/password for staff | P0 |
+| TEN-2 | Super-admin creates a school, sets academic year, board, languages, plan limits, and provisions the initial Principal account (`Implemented`) | P0 |
+| TEN-3 | Bulk import of students, guardians, staff and classes from CSV/Excel with validation report and dry-run (`Implemented`) | P0 |
+| AUTH-1 | Login by mobile number + OTP (parents/students); email/password for staff; restrictive Email + Password + Master PIN MFA (+ optional IP allowlist) for `SuperAdmin` (`Implemented`) | P0 |
 | AUTH-2 | Role-based access control: Admin, Teacher, Parent, Student, plus custom roles later | P0 |
 | AUTH-3 | One parent login shows all linked children, even across schools | P0 |
 | AUTH-4 | Device/session management, forced logout, audit log of admin actions | P1 |

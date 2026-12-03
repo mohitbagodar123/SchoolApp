@@ -4,7 +4,10 @@ public record TokenResponse(
     string AccessToken,
     string RefreshToken,
     int ExpiresInSeconds,
-    string TokenType = "Bearer");
+    string TokenType = "Bearer",
+    bool MfaRequired = false,
+    string? MfaChallengeToken = null,
+    bool MustChangePassword = false);
 
 public record UserProfileDto(
     Guid Id,
@@ -13,7 +16,8 @@ public record UserProfileDto(
     string Role,
     Guid TenantId,
     Guid MembershipId,
-    bool IsSuperAdmin);
+    bool IsSuperAdmin,
+    bool MustChangePassword = false);
 
 public record MembershipDto(
     Guid MembershipId,

@@ -68,6 +68,8 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<DecideStaffLeaveCommand, StaffLeaveRequestDto>, DecideStaffLeaveCommandHandler>();
         services.AddScoped<ICommandHandler<UpsertSchoolHolidayCommand, SchoolHolidayDto>, UpsertSchoolHolidayCommandHandler>();
         services.AddScoped<ICommandHandler<RolloverStaffLeaveBalancesCommand, LeaveRolloverResultDto>, RolloverStaffLeaveBalancesCommandHandler>();
+        services.AddScoped<ICommandHandler<CreateSchoolEventCommand, SchoolEventDto>, CreateSchoolEventCommandHandler>();
+        services.AddScoped<ICommandHandler<DeleteSchoolEventCommand, bool>, DeleteSchoolEventCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<GetOrCreateAttendanceSessionQuery, AttendanceSessionDto>, GetOrCreateAttendanceSessionQueryHandler>();
@@ -84,6 +86,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetStaffOverrideRequestsQuery, List<StaffOverrideRequestDto>>, GetStaffOverrideRequestsQueryHandler>();
         services.AddScoped<IQueryHandler<GetStaffLeaveRequestsQuery, List<StaffLeaveRequestDto>>, GetStaffLeaveRequestsQueryHandler>();
         services.AddScoped<IQueryHandler<GetSchoolHolidaysQuery, List<SchoolHolidayDto>>, GetSchoolHolidaysQueryHandler>();
+        services.AddScoped<IQueryHandler<GetSchoolCalendarQuery, List<SchoolCalendarItemDto>>, GetSchoolCalendarQueryHandler>();
 
         return services;
     }

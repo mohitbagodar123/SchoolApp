@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 
 import '../../../core/state/app_providers.dart';
+import '../../../core/utils/file_download_helper.dart';
 import '../state/notification_providers.dart';
 
 class InboxScreen extends ConsumerStatefulWidget {
@@ -16,6 +21,22 @@ class InboxScreen extends ConsumerStatefulWidget {
 
 class _InboxScreenState extends ConsumerState<InboxScreen> {
   String _filter = 'All'; // All, Unread, Action Required
+  late final NotificationCenterNotifier _notifier;
+  bool _hasUnread = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _notifier = ref.read(notificationCenterProvider.notifier);
+  }
+
+  @override
+  void dispose() {
+    if (_hasUnread) {
+      unawaited(_notifier.markAllAsRead());
+    }
+    super.dispose();
+  }
 
   List<InboxNotification> _applyFilter(List<InboxNotification> items) {
     if (_filter == 'Unread') {
@@ -43,7 +64,43 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (!mounted) return;
     final route = msg.targetRoute;
     if (route != null && route.isNotEmpty && route != '/inbox') {
-      context.go(route);
+      context.push(route);
+    }
+  }
+
+  Future<void> _downloadAttachment(String url) async {
+    final segments = url.split('/');
+    final fileName = segments.isNotEmpty && segments.last.isNotEmpty ? segments.last : 'attachment';
+    if (url.startsWith('demo://')) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Demo attachment: $fileName')),
+      );
+      return;
+    }
+
+    try {
+      final bytes = Uint8List.fromList(await ref.read(apiClientProvider).downloadHomeworkAttachment(url));
+      if (bytes.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Attachment is empty or unavailable.'), backgroundColor: AppColors.error),
+        );
+        return;
+      }
+      final savedPath = await saveDownloadedBytes(fileName, bytes);
+      if (!mounted || savedPath == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saved $fileName'), backgroundColor: AppColors.success),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to download attachment.')),
+          backgroundColor: AppColors.error,
+        ),
+      );
     }
   }
 
@@ -52,6 +109,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final l10n = VidyalayaLocalizations.of(context);
     final auth = ref.watch(authProvider);
     final notifState = ref.watch(notificationCenterProvider);
+    _hasUnread = notifState.unreadCount > 0;
     final filtered = _applyFilter(notifState.items);
     final canCompose = !auth.isParent;
 
@@ -226,6 +284,21 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               ),
               const SizedBox(height: 6),
               Text(msg.body, style: AppTypography.bodyMedium),
+              if (msg.attachments.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: msg.attachments.map((url) {
+                    final fileName = url.split('/').lastOrNull ?? 'attachment';
+                    return ActionChip(
+                      avatar: const Icon(Icons.download_outlined, size: 16, color: AppColors.primary),
+                      label: Text(fileName.isEmpty ? 'Attachment' : fileName, overflow: TextOverflow.ellipsis),
+                      onPressed: () => _downloadAttachment(url),
+                    );
+                  }).toList(),
+                ),
+              ],
               if (msg.requiresAction || (msg.targetRoute != null && msg.targetRoute != '/inbox')) ...[
                 const SizedBox(height: 12),
                 Wrap(

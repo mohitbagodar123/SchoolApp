@@ -4,6 +4,7 @@ using School.Attendance.Contracts.DTOs;
 using School.Attendance.Domain.Entities;
 using School.Attendance.Domain.Enums;
 using School.Identity.Contracts;
+using School.Messaging.Contracts;
 using School.Records.Contracts;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
@@ -25,19 +26,22 @@ public class SubmitStaffLeaveCommandHandler : ICommandHandler<SubmitStaffLeaveCo
     private readonly ICurrentUser _currentUser;
     private readonly IUserDirectory _userDirectory;
     private readonly IStaffDirectory _staffDirectory;
+    private readonly IMessagingService? _messagingService;
 
     public SubmitStaffLeaveCommandHandler(
         IAttendanceDbContext db,
         ITenantContext tenantContext,
         ICurrentUser currentUser,
         IUserDirectory userDirectory,
-        IStaffDirectory staffDirectory)
+        IStaffDirectory staffDirectory,
+        IMessagingService? messagingService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _currentUser = currentUser;
         _userDirectory = userDirectory;
         _staffDirectory = staffDirectory;
+        _messagingService = messagingService;
     }
 
     public async Task<Result<StaffLeaveRequestDto>> HandleAsync(
@@ -88,6 +92,38 @@ public class SubmitStaffLeaveCommandHandler : ICommandHandler<SubmitStaffLeaveCo
 
         _db.StaffLeaveRequests.Add(req);
         await _db.SaveChangesAsync(cancellationToken);
+
+        if (_messagingService is not null)
+        {
+            var title = $"Staff {req.LeaveType} Leave Request";
+            var body = $"{staff.FullName} submitted a {req.LeaveType} leave request ({req.StartDate:dd MMM} - {req.EndDate:dd MMM}).";
+            var metadata = new Dictionary<string, string>
+            {
+                ["staffLeaveId"] = req.Id.ToString(),
+                ["staffId"] = req.StaffId.ToString(),
+                ["leaveType"] = req.LeaveType.ToString()
+            };
+
+            await _messagingService.SendRoleNotificationAsync(
+                tenantId,
+                "Principal",
+                title,
+                body,
+                type: "LeaveUpdate",
+                targetRoute: "/staff-board",
+                metadata: metadata,
+                cancellationToken: cancellationToken);
+
+            await _messagingService.SendRoleNotificationAsync(
+                tenantId,
+                "SchoolAdmin",
+                title,
+                body,
+                type: "LeaveUpdate",
+                targetRoute: "/staff-board",
+                metadata: metadata,
+                cancellationToken: cancellationToken);
+        }
 
         return Result<StaffLeaveRequestDto>.Success(new StaffLeaveRequestDto(
             req.Id,

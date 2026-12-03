@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using School.Identity.Contracts;
 using School.Records.Application.Common;
 using School.Records.Contracts.DTOs;
 using School.Records.Domain.Entities;
@@ -18,7 +19,9 @@ public record CreateStaffCommand(
     string Mobile,
     string Role = "Teacher",
     string? Designation = null,
-    string? PhotoUrl = null) : ICommand<StaffDto>;
+    string? PhotoUrl = null,
+    bool CreateLoginAccount = true,
+    string? TemporaryPassword = null) : ICommand<StaffDto>;
 
 public class CreateStaffCommandValidator : AbstractValidator<CreateStaffCommand>
 {
@@ -30,6 +33,10 @@ public class CreateStaffCommandValidator : AbstractValidator<CreateStaffCommand>
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(255);
         RuleFor(x => x.Mobile).NotEmpty().MaximumLength(20);
         RuleFor(x => x.Role).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.TemporaryPassword)
+            .MinimumLength(8)
+            .MaximumLength(128)
+            .When(x => !string.IsNullOrWhiteSpace(x.TemporaryPassword));
     }
 }
 
@@ -38,15 +45,18 @@ public class CreateStaffCommandHandler : ICommandHandler<CreateStaffCommand, Sta
     private readonly IRecordsDbContext _db;
     private readonly ITenantContext _tenantContext;
     private readonly ILogger<CreateStaffCommandHandler> _logger;
+    private readonly IUserProvisioningService? _userProvisioningService;
 
     public CreateStaffCommandHandler(
         IRecordsDbContext db,
         ITenantContext tenantContext,
-        ILogger<CreateStaffCommandHandler> logger)
+        ILogger<CreateStaffCommandHandler> logger,
+        IUserProvisioningService? userProvisioningService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _logger = logger;
+        _userProvisioningService = userProvisioningService;
     }
 
     public async Task<Result<StaffDto>> HandleAsync(CreateStaffCommand command, CancellationToken cancellationToken = default)
@@ -60,6 +70,9 @@ public class CreateStaffCommandHandler : ICommandHandler<CreateStaffCommand, Sta
         }
 
         var normalizedCode = command.EmployeeCode.Trim().ToUpperInvariant();
+        var normalizedEmail = command.Email.Trim().ToLowerInvariant();
+        var normalizedMobile = command.Mobile.Trim();
+
         var exists = await _db.Staff.AnyAsync(s =>
             s.TenantId == tenantId.Value &&
             s.EmployeeCode == normalizedCode &&
@@ -71,6 +84,28 @@ public class CreateStaffCommandHandler : ICommandHandler<CreateStaffCommand, Sta
             return Result<StaffDto>.Failure(Error.Conflict("STAFF_CODE_EXISTS", $"Staff with employee code '{command.EmployeeCode}' already exists."));
         }
 
+        var duplicateEmail = await _db.Staff.AnyAsync(s =>
+            s.TenantId == tenantId.Value &&
+            s.Email == normalizedEmail &&
+            s.DeletedAt == null,
+            cancellationToken);
+
+        if (duplicateEmail)
+        {
+            return Result<StaffDto>.Failure(Error.Conflict("STAFF_EMAIL_EXISTS", $"A staff member with email '{normalizedEmail}' already exists in this school."));
+        }
+
+        var duplicateMobile = await _db.Staff.AnyAsync(s =>
+            s.TenantId == tenantId.Value &&
+            s.Mobile == normalizedMobile &&
+            s.DeletedAt == null,
+            cancellationToken);
+
+        if (duplicateMobile)
+        {
+            return Result<StaffDto>.Failure(Error.Conflict("STAFF_MOBILE_EXISTS", $"A staff member with mobile '{normalizedMobile}' already exists in this school."));
+        }
+
         var staff = new Domain.Entities.Staff
         {
             Id = Guid.CreateVersion7(),
@@ -78,14 +113,41 @@ public class CreateStaffCommandHandler : ICommandHandler<CreateStaffCommand, Sta
             EmployeeCode = normalizedCode,
             FirstName = command.FirstName.Trim(),
             LastName = command.LastName.Trim(),
-            Email = command.Email.Trim().ToLowerInvariant(),
-            Mobile = command.Mobile.Trim(),
+            Email = normalizedEmail,
+            Mobile = normalizedMobile,
             Role = command.Role.Trim(),
             Designation = command.Designation?.Trim(),
             PhotoUrl = string.IsNullOrWhiteSpace(command.PhotoUrl) ? null : command.PhotoUrl.Trim(),
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         };
+
+        StaffCredentialsDto? credentials = null;
+        if (command.CreateLoginAccount && _userProvisioningService is not null)
+        {
+            var provResult = await _userProvisioningService.ProvisionOrResetStaffAsync(
+                new ProvisionStaffAccountRequest(
+                    tenantId.Value,
+                    staff.Id,
+                    staff.Email,
+                    staff.Mobile,
+                    staff.Role,
+                    command.TemporaryPassword,
+                    MustChangePassword: true,
+                    OverwriteExistingPassword: false),
+                cancellationToken);
+
+            if (!provResult.IsSuccess)
+            {
+                return Result<StaffDto>.Failure(provResult.Error);
+            }
+
+            credentials = new StaffCredentialsDto(
+                provResult.Value.Email,
+                provResult.Value.TemporaryPassword,
+                provResult.Value.MustChangePassword,
+                provResult.Value.ExistingAccountLinked);
+        }
 
         _db.Staff.Add(staff);
         await _db.SaveChangesAsync(cancellationToken);
@@ -102,7 +164,8 @@ public class CreateStaffCommandHandler : ICommandHandler<CreateStaffCommand, Sta
             staff.Mobile,
             staff.Role,
             staff.Designation,
-            staff.PhotoUrl));
+            staff.PhotoUrl,
+            credentials));
     }
 }
 
@@ -245,11 +308,16 @@ public class SoftDeleteStaffCommandHandler : ICommandHandler<SoftDeleteStaffComm
 {
     private readonly IRecordsDbContext _db;
     private readonly ITenantContext _tenantContext;
+    private readonly IUserProvisioningService? _userProvisioningService;
 
-    public SoftDeleteStaffCommandHandler(IRecordsDbContext db, ITenantContext tenantContext)
+    public SoftDeleteStaffCommandHandler(
+        IRecordsDbContext db,
+        ITenantContext tenantContext,
+        IUserProvisioningService? userProvisioningService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
+        _userProvisioningService = userProvisioningService;
     }
 
     public async Task<Result<bool>> HandleAsync(SoftDeleteStaffCommand command, CancellationToken cancellationToken = default)
@@ -276,7 +344,74 @@ public class SoftDeleteStaffCommandHandler : ICommandHandler<SoftDeleteStaffComm
         staff.SoftDelete();
         await _db.SaveChangesAsync(cancellationToken);
 
+        if (_userProvisioningService is not null)
+        {
+            await _userProvisioningService.SuspendStaffMembershipAsync(tenantId.Value, staff.Id, cancellationToken);
+        }
+
         return Result<bool>.Success(true);
+    }
+}
+
+public record IssueStaffCredentialsCommand(Guid StaffId, string? TemporaryPassword = null) : ICommand<StaffCredentialsDto>;
+
+public class IssueStaffCredentialsCommandHandler : ICommandHandler<IssueStaffCredentialsCommand, StaffCredentialsDto>
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly IUserProvisioningService _userProvisioningService;
+
+    public IssueStaffCredentialsCommandHandler(
+        IRecordsDbContext db,
+        ITenantContext tenantContext,
+        IUserProvisioningService userProvisioningService)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _userProvisioningService = userProvisioningService;
+    }
+
+    public async Task<Result<StaffCredentialsDto>> HandleAsync(IssueStaffCredentialsCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<StaffCredentialsDto>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var staff = await _db.Staff.AsNoTracking().FirstOrDefaultAsync(
+            s => s.Id == command.StaffId && s.TenantId == tenantId.Value && s.DeletedAt == null,
+            cancellationToken);
+
+        if (staff is null)
+        {
+            return Result<StaffCredentialsDto>.Failure(Error.NotFound("STAFF_NOT_FOUND", "Staff member not found."));
+        }
+
+        var provResult = await _userProvisioningService.ProvisionOrResetStaffAsync(
+            new ProvisionStaffAccountRequest(
+                tenantId.Value,
+                staff.Id,
+                staff.Email,
+                staff.Mobile,
+                staff.Role,
+                command.TemporaryPassword,
+                MustChangePassword: true,
+                OverwriteExistingPassword: true),
+            cancellationToken);
+
+        if (!provResult.IsSuccess)
+        {
+            return Result<StaffCredentialsDto>.Failure(provResult.Error);
+        }
+
+        return Result<StaffCredentialsDto>.Success(new StaffCredentialsDto(
+            provResult.Value.Email,
+            provResult.Value.TemporaryPassword,
+            provResult.Value.MustChangePassword,
+            provResult.Value.ExistingAccountLinked));
     }
 }
 

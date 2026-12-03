@@ -30,6 +30,7 @@ public class AttendanceDbContext : DbContext, IAttendanceDbContext
     public DbSet<StaffLeaveRequest> StaffLeaveRequests => Set<StaffLeaveRequest>();
     public DbSet<StaffLeaveBalance> StaffLeaveBalances => Set<StaffLeaveBalance>();
     public DbSet<SchoolHoliday> SchoolHolidays => Set<SchoolHoliday>();
+    public DbSet<SchoolEvent> SchoolEvents => Set<SchoolEvent>();
 
     public async Task<long> NextSyncSeqAsync(CancellationToken cancellationToken = default)
     {
@@ -194,6 +195,18 @@ public class AttendanceDbContext : DbContext, IAttendanceDbContext
             b.HasKey(h => h.Id);
             b.HasIndex(h => new { h.TenantId, h.Date }).IsUnique();
             b.Property(h => h.Name).HasMaxLength(150).IsRequired();
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<SchoolEvent>(b =>
+        {
+            b.ToTable("school_events");
+            b.HasKey(ev => ev.Id);
+            b.HasIndex(ev => new { ev.TenantId, ev.StartDate, ev.EndDate });
+            b.Property(ev => ev.Title).HasMaxLength(150).IsRequired();
+            b.Property(ev => ev.Description).HasMaxLength(500);
+            b.Property(ev => ev.Category).HasConversion<string>().HasMaxLength(30).IsRequired();
+            b.Property(ev => ev.Audience).HasMaxLength(40).IsRequired();
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
 

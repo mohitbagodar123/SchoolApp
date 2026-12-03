@@ -51,6 +51,7 @@ public class MessagingService : IMessagingService
         string title,
         string body,
         List<string>? attachments = null,
+        string? targetRoute = null,
         CancellationToken cancellationToken = default)
     {
         var command = new SendNotificationCommand(
@@ -60,7 +61,8 @@ public class MessagingService : IMessagingService
             Priority: "Default",
             AudienceType: "Section",
             TargetId: sectionId,
-            Attachments: attachments);
+            Attachments: attachments,
+            TargetRoute: targetRoute);
 
         var result = await _sendHandler.HandleAsync(command, cancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? result.Value : null;

@@ -44,8 +44,8 @@ The MVP gives Indian K-12 schools a single digital system for the daily loop: wh
 
 | Module | In MVP | Deferred / Post-MVP Roadmap |
 | --- | --- | --- |
-| Tenancy and onboarding | School creation by Super-Admin, academic year, classes, sections, subjects, settings, CSV import with dry-run (`Implemented`) | Self-serve signup, plans and billing, SSO, white-label (`Planned`) |
-| Identity and access | Mobile OTP login (parents, students), email and password (staff), roles, device sessions, school switching (`Implemented`) | TOTP 2FA, custom roles, biometric/PIN app unlock (`Planned`) |
+| Tenancy and onboarding | School creation & initial Principal provisioning (with temporary password handoff) by `SuperAdmin`, academic year, classes, sections, subjects, settings, CSV import with dry-run (`Implemented`) | Self-serve signup, plans and billing, SSO, white-label (`Planned`) |
+| Identity and access | Mobile OTP login (parents, students), email and password (staff), forced first-login password rotation, restrictive `SuperAdmin` Master PIN MFA + optional IP/VPN allowlist, device sessions, school switching (`Implemented`) | TOTP 2FA, custom roles, biometric/PIN app unlock (`Planned`) |
 | Attendance | Daily and period-wise marking, offline, cut-off, audited corrections, parent absence alerts, reports and export (`Implemented`) | Parent prior leave requests (`LV-001..003`, `Implemented`), QR or biometric check-in, staff attendance (`ATT-017`) |
 | Student records | Profiles, guardians and linking, enrolment history, sensitive-data protection, documents list, consent records (`Implemented`) | Year-end promotion (`PRO-001`), TC/Bonafide PDFs (`PRO-004`), UDISE+/APAAR ID (`STU-012`), behavior/achievement badges (`STU-013`) |
 | Academics | Exams, subjects, grading scales, marks entry and approval workflow, report card PDF, parent notification (`Implemented`), custom exam schedule setup + Hall Tickets & Student ID Cards (`Implemented`) | Co-scholastic NEP holistic grades (`ACA-013`), AI early risk flags (`AI-001`) |
@@ -70,7 +70,7 @@ Each story has acceptance criteria (AC). Numbered requirements that make these t
 
 | Story | Acceptance criteria |
 | --- | --- |
-| As a Super-Admin, I create a school with name, board, timezone, languages and SMS budget, and invite its first Admin | School appears in the console; invite is sent by email or SMS; Admin can log in; school data is invisible to other schools |
+| As a Super-Admin, I log in restrictively and create a school with name, board, timezone, languages, SMS budget, and initial Principal credentials | Super-Admin passes Email + Password + Platform Master PIN MFA (and optional IP allowlist); school appears in `/platform/schools`; one-time temporary password is shown for Principal handoff; Principal is forced to change password on first login; school data is invisible to other schools (`Implemented`) |
 | As an Admin, I set up the academic year, terms, classes, sections and subjects | Year starts in April by default and is editable; one current year; sections unique per class; changes after attendance exists are blocked or warned |
 | As an Admin, I upload CSV or Excel files for students, guardians and staff | Downloadable templates; a dry-run reports row-level errors (missing fields, duplicate admission numbers, bad mobile numbers) without saving; commit imports only valid rows or all-or-nothing per my choice; up to 5,000 rows per file; formula-injection characters are neutralised; a summary report can be downloaded |
 | As an Admin, I assign teachers to class-section-subject and name class teachers | A teacher sees only assigned classes; one class teacher per section |

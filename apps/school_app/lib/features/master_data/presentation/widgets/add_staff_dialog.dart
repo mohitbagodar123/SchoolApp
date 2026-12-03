@@ -1,7 +1,11 @@
+import 'dart:typed_data';
 import 'package:design_system/design_system.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/state/app_providers.dart';
+import '../../../../core/widgets/profile_avatar.dart';
+import 'staff_credentials_dialog.dart';
 
 class AddStaffDialog extends ConsumerStatefulWidget {
   const AddStaffDialog({super.key});
@@ -18,10 +22,14 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
   final _emailController = TextEditingController();
   final _mobileController = TextEditingController();
   final _designationController = TextEditingController();
+  final _tempPasswordController = TextEditingController();
 
   String _selectedRole = 'Teacher';
+  bool _createLoginAccount = true;
   bool _isSubmitting = false;
   String? _errorMessage;
+  Uint8List? _selectedPhotoBytes;
+  String? _selectedPhotoName;
 
   final List<String> _roles = const ['Teacher', 'SchoolAdmin', 'Principal', 'Accountant'];
 
@@ -33,7 +41,20 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
     _emailController.dispose();
     _mobileController.dispose();
     _designationController.dispose();
+    _tempPasswordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    final picked = await FilePicker.pickFiles(type: FileType.image);
+    if (picked.isEmpty) return;
+    final file = picked.first;
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty || !mounted) return;
+    setState(() {
+      _selectedPhotoBytes = bytes;
+      _selectedPhotoName = file.name;
+    });
   }
 
   Future<void> _submit() async {
@@ -46,7 +67,7 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
 
     try {
       final client = ref.read(apiClientProvider);
-      await client.createStaff({
+      final staffRes = await client.createStaff({
         'employeeCode': _employeeCodeController.text.trim(),
         'firstName': _firstNameController.text.trim(),
         'lastName': _lastNameController.text.trim(),
@@ -54,10 +75,29 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
         'mobile': _mobileController.text.trim(),
         'role': _selectedRole,
         'designation': _designationController.text.trim().isEmpty ? null : _designationController.text.trim(),
+        'createLoginAccount': _createLoginAccount,
+        if (_createLoginAccount && _tempPasswordController.text.trim().isNotEmpty)
+          'temporaryPassword': _tempPasswordController.text.trim(),
       });
 
+      final staffId = staffRes['id']?.toString();
+      if (staffId != null && _selectedPhotoBytes != null && _selectedPhotoName != null) {
+        final uploadedUrl = await client.uploadProfilePhoto(_selectedPhotoBytes!, _selectedPhotoName!);
+        await client.updateStaffPhoto(staffId, uploadedUrl);
+      }
+
       if (mounted) {
-        Navigator.of(context).pop(true);
+        final creds = staffRes['credentials'];
+        if (creds is Map<String, dynamic>) {
+          await showIssuedStaffCredentialsDialog(
+            context,
+            staffName: '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'.trim(),
+            credentials: creds,
+          );
+        }
+        if (mounted) {
+          Navigator.of(context).pop(true);
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -108,6 +148,28 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
                     ],
                   ),
                   const SizedBox(height: 16),
+                  Center(
+                    child: Column(
+                      children: [
+                        ProfileAvatar(
+                          resolvedPhotoUrl: null,
+                          localImageBytes: _selectedPhotoBytes,
+                          fallbackText: ProfileAvatar.initialsFromName(
+                            '${_firstNameController.text} ${_lastNameController.text}',
+                          ),
+                          radius: 34,
+                          onUploadTap: _pickPhoto,
+                        ),
+                        const SizedBox(height: 6),
+                        TextButton.icon(
+                          onPressed: _pickPhoto,
+                          icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                          label: Text(_selectedPhotoBytes == null ? 'Choose Profile Photo' : 'Change Photo'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   if (_errorMessage != null) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -225,6 +287,31 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
                       prefixIcon: Icon(Icons.work_outline),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Create login credentials'),
+                    subtitle: const Text('Allow this staff member to sign in on Staff Login'),
+                    value: _createLoginAccount,
+                    onChanged: (v) => setState(() => _createLoginAccount = v),
+                  ),
+                  if (_createLoginAccount) ...[
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _tempPasswordController,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Temporary Password (optional)',
+                        hintText: 'Leave blank to auto-generate',
+                        prefixIcon: Icon(Icons.vpn_key_outlined),
+                      ),
+                      validator: (v) {
+                        if (!_createLoginAccount || v == null || v.trim().isEmpty) return null;
+                        if (v.trim().length < 8) return 'Must be at least 8 characters';
+                        return null;
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,

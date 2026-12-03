@@ -88,49 +88,49 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 1. Compact Executive Header
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+              Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.sm,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Flexible(
-                              child: Text(
-                                'Principal Overview',
-                                style: AppTypography.displayLarge,
-                                overflow: TextOverflow.ellipsis,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const Text(
+                            'Principal Overview',
+                            style: AppTypography.displayLarge,
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                            ),
+                            child: const Text(
+                              'AY 2026–27',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.md),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(AppRadius.pill),
-                              ),
-                              child: const Text(
-                                'AY 2026–27',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isDemo
-                              ? 'Delhi Public School (Offline Preview)'
-                              : 'Delhi Public School • ${auth.identifier ?? ''}',
-                          style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted),
-                        ),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        isDemo
+                            ? 'Delhi Public School (Offline Preview)'
+                            : 'Delhi Public School • ${auth.identifier ?? ''}',
+                        style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted),
+                      ),
+                    ],
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -301,7 +301,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           _CommandItem(Icons.currency_rupee, 'Fee Ledger & UPI', 'Invoices, receipts & reminders', () => context.push('/fees')),
                           _CommandItem(Icons.hub_outlined, 'Master Data Hub', 'Staff, classes, subjects & exams', () => context.push('/master-data')),
                           _CommandItem(Icons.cloud_upload_outlined, 'CSV Import & Feed', 'Bulk upload students & staff', () => context.push('/admin/import')),
-                          _CommandItem(Icons.apartment_outlined, 'School Onboarding', 'Setup academic structure', () => context.push('/admin/onboard')),
                           _CommandItem(Icons.settings_outlined, 'School Settings', 'Cut-off time, SMS & language', () => context.push('/settings')),
                         ],
                       ),

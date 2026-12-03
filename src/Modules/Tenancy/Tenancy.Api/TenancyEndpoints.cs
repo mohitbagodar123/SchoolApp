@@ -28,7 +28,7 @@ public static class TenancyEndpoints
         {
             var result = await dispatcher.SendAsync(command, ct);
             return result.IsSuccess
-                ? Results.Created($"/api/v1/platform/schools/{result.Value.Id}", result.Value)
+                ? Results.Created($"/api/v1/platform/schools/{result.Value.School.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).WithName("CreateSchool");
 

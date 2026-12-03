@@ -1,6 +1,9 @@
 # Vidyalaya (विद्यालय) — School Onboarding & Bulk Data Ingestion Guide
 
-This comprehensive operational guide walks **School Administrators**, **Principals**, and **Platform Onboarding Specialists** through the end-to-end process of setting up a new school tenant on Vidyalaya, establishing academic sessions, and safely migrating student and teacher rosters using pre-validated Excel/CSV data feeds.
+This comprehensive operational guide walks **Platform Operators (`SuperAdmin`)** and **School Principals / Administrators** through the end-to-end process of provisioning a new school tenant on Vidyalaya, handing over Principal credentials, establishing academic sessions, and safely migrating student and teacher rosters using pre-validated Excel/CSV data feeds.
+
+> [!IMPORTANT]
+> **Role Separation**: Creating new school tenants (`/platform/schools` and `/admin/onboard`) is restricted **exclusively to the Platform Operator (`SuperAdmin`)** via Email + Password + Platform Master PIN MFA. School Principals and School Admins never see `/admin/onboard` and instead configure their own already-provisioned school via **School Settings** (`/settings`), **Master Data Hub** (`/master-data`), and **CSV Bulk Import** (`/admin/import`).
 
 ---
 
@@ -31,18 +34,18 @@ Vidyalaya is a multi-tenant school management platform built for CBSE, ICSE, and
 
 ## 2. Step-by-Step Onboarding Process
 
-### Phase 1: Institutional Tenant Profile (`/admin/onboard`)
+### Phase 1: Institutional Tenant Profile & Principal Provisioning (`/platform/schools` → `/admin/onboard`, `SuperAdmin` Only)
 
-1. Open the Vidyalaya Web or Desktop App and log in as an administrator.
-2. Navigate to **Admin Console → School Onboarding Wizard** (`/admin/onboard`).
-3. Fill in the **School Identification Details**:
+1. Open the Vidyalaya Web or Desktop App and sign in under **Staff Login** with your `SuperAdmin` email and password, then enter your **Platform Master PIN / Passphrase** when prompted.
+2. From the **Platform Schools Console** (`/platform/schools`), click **Onboard New School** (`/admin/onboard`).
+3. Fill in the **School Identification Details** and **Initial Principal Account**:
    * **Official School Name**: Full legal name (e.g., `Delhi Public School, Sector 4`).
    * **School Short Code**: 4 to 8 alphanumeric characters used in admission IDs (e.g., `DPS-SEC4`).
    * **Affiliation Board**: Choose from `CBSE (Central Board)`, `ICSE / CISCE`, `State Board`, or `IB`.
    * **Affiliation / Registration Number**: Board registration number (e.g., `CBSE-2130842`).
    * **Campus Address & Postal PIN**: Official campus location.
-   * **Principal Email & Official Phone**: Primary contact for system alerts and DLT-SMS sender registration.
-4. Click **Next: Academic Calendar**.
+   * **Official Email & Phone** + **Initial Principal Details**: Name, login email, mobile, and optional temporary password (auto-generated if left blank).
+4. Complete the wizard (`POST /api/v1/platform/schools`). Copy the **one-time Principal credentials** from the confirmation dialog and hand them over to the Principal — they will be required to set a new password on their first login (`/change-password`).
 
 ---
 

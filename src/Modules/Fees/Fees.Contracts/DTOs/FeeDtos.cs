@@ -16,7 +16,11 @@ public record FeeStructureDto(
     string UpiVpa,
     decimal TotalAmount,
     bool IsActive,
-    List<FeeHeadItemDto> Items);
+    List<FeeHeadItemDto> Items,
+    int LateFeeGraceDays = 0,
+    decimal LateFeeFlatAmount = 0m,
+    decimal LateFeePerDayAmount = 0m,
+    decimal? LateFeeMaxAmount = null);
 
 public record FeePaymentDto(
     Guid Id,
@@ -80,3 +84,45 @@ public record ClassFeeSummaryDto(
     decimal TotalCollected,
     decimal TotalOutstanding,
     double CollectionPercentage);
+
+public record ApplyLateFeesResultDto(
+    int EvaluatedInvoices,
+    int UpdatedInvoices,
+    decimal TotalLateFeeAdded);
+
+public record StudentFeeCreditEntryDto(
+    Guid Id,
+    Guid StudentId,
+    string StudentName,
+    string AdmissionNumber,
+    string EntryType,
+    decimal Amount,
+    string Method,
+    string ReceiptNumber,
+    string? ReferenceNo,
+    Guid? FeeInvoiceId,
+    string? Notes,
+    DateTimeOffset OccurredAt);
+
+public record StudentFeeCreditSummaryDto(
+    Guid StudentId,
+    decimal AvailableBalance,
+    List<StudentFeeCreditEntryDto> Entries);
+
+public record CashCounterSessionDto(
+    Guid Id,
+    Guid OpenedByUserId,
+    string OpenedByName,
+    DateTimeOffset OpenedAt,
+    decimal OpeningCashAmount,
+    Guid? ClosedByUserId,
+    DateTimeOffset? ClosedAt,
+    decimal? DeclaredCashAmount,
+    decimal ExpectedCashAmount,
+    decimal ExpectedUpiAmount,
+    decimal ExpectedCardAmount,
+    decimal ExpectedChequeAmount,
+    decimal ExpectedNetBankingAmount,
+    decimal? VarianceAmount,
+    string Status,
+    string? Notes);

@@ -79,10 +79,10 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     });
 
     final routes = isParent
-        ? const ['/parent', '/homework', '/leave', '/fees', '/inbox', '/settings']
+        ? const ['/parent', '/homework', '/leave', '/fees', '/calendar', '/inbox', '/settings']
         : isTeacher
-            ? const ['/teacher', '/staff-attendance', '/attendance', '/marks/entry', '/homework', '/leave', '/timetable', '/session-closeout', '/inbox']
-            : const ['/dashboard', '/students', '/staff-board', '/payroll', '/session-closeout', '/master-data', '/timetable', '/marks/approval', '/fees', '/inbox', '/settings'];
+            ? const ['/teacher', '/staff-attendance', '/attendance', '/marks/entry', '/homework', '/leave', '/timetable', '/calendar', '/session-closeout', '/inbox']
+            : const ['/dashboard', '/students', '/staff-board', '/payroll', '/session-closeout', '/master-data', '/timetable', '/calendar', '/marks/approval', '/fees', '/inbox', '/settings'];
 
     final destinations = isParent
         ? [
@@ -105,6 +105,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
               icon: Icons.currency_rupee,
               selectedIcon: Icons.currency_rupee,
               label: l10n.feesTab,
+            ),
+            NavigationDestinationItem(
+              icon: Icons.calendar_month_outlined,
+              selectedIcon: Icons.calendar_month,
+              label: 'Calendar',
             ),
             NavigationDestinationItem(
               icon: Icons.inbox_outlined,
@@ -155,6 +160,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   label: 'Timetable',
                 ),
                 NavigationDestinationItem(
+                  icon: Icons.calendar_month_outlined,
+                  selectedIcon: Icons.calendar_month,
+                  label: 'Calendar',
+                ),
+                NavigationDestinationItem(
                   icon: Icons.school_outlined,
                   selectedIcon: Icons.school,
                   label: 'Closeout',
@@ -200,6 +210,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   icon: Icons.table_chart_outlined,
                   selectedIcon: Icons.table_chart,
                   label: 'Timetable',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.calendar_month_outlined,
+                  selectedIcon: Icons.calendar_month,
+                  label: 'Calendar',
                 ),
                 NavigationDestinationItem(
                   icon: Icons.verified_outlined,
@@ -249,14 +264,17 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
           },
           destinations: destinations,
           appBar: AppBar(
+            titleSpacing: MediaQuery.sizeOf(context).width < 600 ? 0 : null,
             title: Row(
               children: [
-                const Icon(Icons.school, color: AppColors.primary, size: 24),
-                const SizedBox(width: 8),
+                Icon(Icons.school, color: AppColors.primary, size: MediaQuery.sizeOf(context).width < 600 ? 20 : 24),
+                SizedBox(width: MediaQuery.sizeOf(context).width < 600 ? 6 : 8),
                 Flexible(
                   child: Text(
                     l10n.appTitle,
-                    style: AppTypography.titleLarge,
+                    style: MediaQuery.sizeOf(context).width < 600
+                        ? AppTypography.titleLarge.copyWith(fontSize: 18)
+                        : AppTypography.titleLarge,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -285,7 +303,10 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
               if (MediaQuery.sizeOf(context).width < 768)
                 IconButton(
                   tooltip: 'Search',
-                  icon: const Icon(Icons.search),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                  icon: const Icon(Icons.search, size: 20),
                   onPressed: () => OmniSearchDialog.show(context),
                 )
               else
@@ -329,6 +350,12 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   ),
                 ),
               TextButton(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(32, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 onPressed: () {
                   ref.read(localeProvider.notifier).setLanguageCode(isHindi ? 'en' : 'hi');
                 },
@@ -336,15 +363,18 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
               ),
               IconButton(
                 tooltip: l10n.inboxTab,
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
                 onPressed: () => context.go('/inbox'),
                 icon: Badge(
                   isLabelVisible: unreadNotifications > 0,
                   label: Text(unreadNotifications > 99 ? '99+' : '$unreadNotifications'),
-                  child: const Icon(Icons.notifications_outlined),
+                  child: const Icon(Icons.notifications_outlined, size: 20),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 2),
                 child: OfflineBadge(
                   pendingSyncCount: pendingSyncCount,
                   isOffline: false,
@@ -353,6 +383,9 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
               ),
               IconButton(
                 tooltip: 'Sign out',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
                 icon: const Icon(Icons.logout, size: 20),
                 onPressed: () => ref.read(authProvider.notifier).logout(),
               ),

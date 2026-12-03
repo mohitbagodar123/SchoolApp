@@ -21,6 +21,7 @@ public interface IMessagingService
         string title,
         string body,
         List<string>? attachments = null,
+        string? targetRoute = null,
         CancellationToken cancellationToken = default);
 
     Task<NotificationDto?> SendRoleNotificationAsync(

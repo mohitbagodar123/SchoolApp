@@ -1,0 +1,311 @@
+using System.Security.Cryptography;
+using Microsoft.EntityFrameworkCore;
+using School.Identity.Application.Common;
+using School.Identity.Contracts;
+using School.Identity.Domain.Entities;
+using School.SharedKernel.Primitives;
+
+namespace School.Identity.Infrastructure.Services;
+
+public sealed class UserProvisioningService : IUserProvisioningService
+{
+    private readonly IIdentityDbContext _dbContext;
+    private readonly IPasswordHasher _passwordHasher;
+
+    public UserProvisioningService(IIdentityDbContext dbContext, IPasswordHasher passwordHasher)
+    {
+        _dbContext = dbContext;
+        _passwordHasher = passwordHasher;
+    }
+
+    public async Task<Result<ProvisionedPrincipalDto>> ProvisionSchoolPrincipalAsync(
+        Guid tenantId,
+        string email,
+        string mobile,
+        string? temporaryPassword = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (tenantId == Guid.Empty)
+        {
+            return Result<ProvisionedPrincipalDto>.Failure(Error.Validation("INVALID_TENANT", "Tenant ID is required."));
+        }
+
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var normalizedMobile = mobile.Trim();
+
+        if (string.IsNullOrWhiteSpace(normalizedEmail) || string.IsNullOrWhiteSpace(normalizedMobile))
+        {
+            return Result<ProvisionedPrincipalDto>.Failure(Error.Validation("INVALID_PRINCIPAL", "Principal email and mobile are required."));
+        }
+
+        var rawPassword = string.IsNullOrWhiteSpace(temporaryPassword)
+            ? GenerateTemporaryPassword()
+            : temporaryPassword.Trim();
+
+        if (rawPassword.Length < 8)
+        {
+            return Result<ProvisionedPrincipalDto>.Failure(Error.Validation("WEAK_PASSWORD", "Temporary password must be at least 8 characters."));
+        }
+
+        var now = DateTimeOffset.UtcNow;
+
+        var existingUser = await _dbContext.Users
+            .FirstOrDefaultAsync(u => u.Email == normalizedEmail || u.Mobile == normalizedMobile, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (existingUser is not null && existingUser.IsSuperAdmin)
+        {
+            return Result<ProvisionedPrincipalDto>.Failure(
+                Error.Conflict("SUPERADMIN_CONFLICT", "Cannot assign SuperAdmin account as a school Principal."));
+        }
+
+        User user;
+        if (existingUser is null)
+        {
+            user = new User
+            {
+                Id = Guid.CreateVersion7(),
+                Email = normalizedEmail,
+                Mobile = normalizedMobile,
+                PasswordHash = _passwordHasher.HashPassword(rawPassword),
+                IsSuperAdmin = false,
+                MustChangePassword = true,
+                PermissionVersion = 1,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            _dbContext.Users.Add(user);
+        }
+        else
+        {
+            user = existingUser;
+            if (string.IsNullOrWhiteSpace(user.Email))
+            {
+                user.Email = normalizedEmail;
+            }
+            if (string.IsNullOrWhiteSpace(user.PasswordHash))
+            {
+                user.PasswordHash = _passwordHasher.HashPassword(rawPassword);
+                user.MustChangePassword = true;
+            }
+            user.UpdatedAt = now;
+        }
+
+        var existingMembership = await _dbContext.Memberships
+            .FirstOrDefaultAsync(m => m.UserId == user.Id && m.TenantId == tenantId, cancellationToken)
+            .ConfigureAwait(false);
+
+        Membership membership;
+        if (existingMembership is null)
+        {
+            membership = new Membership
+            {
+                Id = Guid.CreateVersion7(),
+                UserId = user.Id,
+                TenantId = tenantId,
+                Role = MembershipRoles.Principal,
+                Status = MembershipStatus.Active,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            _dbContext.Memberships.Add(membership);
+        }
+        else
+        {
+            membership = existingMembership;
+            membership.Role = MembershipRoles.Principal;
+            membership.Status = MembershipStatus.Active;
+            membership.UpdatedAt = now;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return Result<ProvisionedPrincipalDto>.Success(new ProvisionedPrincipalDto(
+            user.Id,
+            membership.Id,
+            normalizedEmail,
+            normalizedMobile,
+            rawPassword));
+    }
+
+    public async Task<Result<ProvisionStaffAccountResult>> ProvisionOrResetStaffAsync(
+        ProvisionStaffAccountRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.TenantId == Guid.Empty)
+        {
+            return Result<ProvisionStaffAccountResult>.Failure(Error.Validation("INVALID_TENANT", "Tenant ID is required."));
+        }
+
+        if (request.StaffId == Guid.Empty)
+        {
+            return Result<ProvisionStaffAccountResult>.Failure(Error.Validation("INVALID_STAFF", "Staff ID is required."));
+        }
+
+        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+        var normalizedMobile = request.Mobile.Trim();
+        if (string.IsNullOrWhiteSpace(normalizedEmail) || string.IsNullOrWhiteSpace(normalizedMobile))
+        {
+            return Result<ProvisionStaffAccountResult>.Failure(Error.Validation("INVALID_STAFF", "Staff email and mobile are required."));
+        }
+
+        var hasCustomPassword = !string.IsNullOrWhiteSpace(request.TemporaryPassword);
+        var rawPassword = hasCustomPassword ? request.TemporaryPassword!.Trim() : GenerateTemporaryPassword();
+        if (rawPassword.Length < 8)
+        {
+            return Result<ProvisionStaffAccountResult>.Failure(Error.Validation("WEAK_PASSWORD", "Temporary password must be at least 8 characters."));
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var existingUser = await _dbContext.Users
+            .FirstOrDefaultAsync(u => u.Email == normalizedEmail || u.Mobile == normalizedMobile, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (existingUser is not null && existingUser.IsSuperAdmin)
+        {
+            return Result<ProvisionStaffAccountResult>.Failure(
+                Error.Conflict("SUPERADMIN_CONFLICT", "Cannot assign SuperAdmin account as school staff."));
+        }
+
+        var role = string.IsNullOrWhiteSpace(request.Role) ? MembershipRoles.Teacher : request.Role.Trim();
+        User user;
+        string? returnedPassword;
+        bool existingLinked;
+
+        if (existingUser is null)
+        {
+            user = new User
+            {
+                Id = Guid.CreateVersion7(),
+                Email = normalizedEmail,
+                Mobile = normalizedMobile,
+                PasswordHash = _passwordHasher.HashPassword(rawPassword),
+                IsSuperAdmin = false,
+                MustChangePassword = request.MustChangePassword,
+                PermissionVersion = 1,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            _dbContext.Users.Add(user);
+            returnedPassword = rawPassword;
+            existingLinked = false;
+        }
+        else
+        {
+            user = existingUser;
+            if (string.IsNullOrWhiteSpace(user.Email))
+            {
+                user.Email = normalizedEmail;
+            }
+
+            if (string.IsNullOrWhiteSpace(user.PasswordHash) || request.OverwriteExistingPassword)
+            {
+                user.PasswordHash = _passwordHasher.HashPassword(rawPassword);
+                user.MustChangePassword = request.MustChangePassword;
+                user.ResetFailedLogins();
+                returnedPassword = rawPassword;
+                existingLinked = false;
+            }
+            else
+            {
+                returnedPassword = null;
+                existingLinked = true;
+            }
+            user.UpdatedAt = now;
+        }
+
+        var membership = await _dbContext.Memberships
+            .FirstOrDefaultAsync(m => m.UserId == user.Id && m.TenantId == request.TenantId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (membership is null)
+        {
+            membership = new Membership
+            {
+                Id = Guid.CreateVersion7(),
+                UserId = user.Id,
+                TenantId = request.TenantId,
+                StaffId = request.StaffId,
+                Role = role,
+                Status = MembershipStatus.Active,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            _dbContext.Memberships.Add(membership);
+        }
+        else
+        {
+            if (membership.StaffId.HasValue &&
+                membership.StaffId.Value != request.StaffId &&
+                membership.Status == MembershipStatus.Active)
+            {
+                return Result<ProvisionStaffAccountResult>.Failure(
+                    Error.Conflict("DUPLICATE_TENANT_STAFF_USER", "This email or mobile is already assigned to another active staff member in this school."));
+            }
+
+            membership.StaffId = request.StaffId;
+            membership.Role = role;
+            membership.Status = MembershipStatus.Active;
+            membership.UpdatedAt = now;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return Result<ProvisionStaffAccountResult>.Success(new ProvisionStaffAccountResult(
+            user.Id,
+            membership.Id,
+            user.Email ?? normalizedEmail,
+            returnedPassword,
+            user.MustChangePassword,
+            existingLinked));
+    }
+
+    public async Task SuspendStaffMembershipAsync(
+        Guid tenantId,
+        Guid staffId,
+        CancellationToken cancellationToken = default)
+    {
+        if (tenantId == Guid.Empty || staffId == Guid.Empty) return;
+
+        var memberships = await _dbContext.Memberships
+            .Where(m => m.TenantId == tenantId && m.StaffId == staffId && m.Status == MembershipStatus.Active)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (memberships.Count == 0) return;
+
+        var now = DateTimeOffset.UtcNow;
+        foreach (var m in memberships)
+        {
+            m.Status = MembershipStatus.Suspended;
+            m.UpdatedAt = now;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string GenerateTemporaryPassword()
+    {
+        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string lower = "abcdefghijkmnopqrstuvwxyz";
+        const string digits = "23456789";
+        const string symbols = "@#$%&*";
+        const string all = upper + lower + digits + symbols;
+
+        Span<char> chars = stackalloc char[12];
+        chars[0] = upper[RandomNumberGenerator.GetInt32(upper.Length)];
+        chars[1] = lower[RandomNumberGenerator.GetInt32(lower.Length)];
+        chars[2] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
+        chars[3] = symbols[RandomNumberGenerator.GetInt32(symbols.Length)];
+
+        for (var i = 4; i < chars.Length; i++)
+        {
+            chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
+        }
+
+        RandomNumberGenerator.Shuffle(chars);
+        return new string(chars);
+    }
+}

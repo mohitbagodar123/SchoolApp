@@ -47,7 +47,8 @@ public class GetMeQueryHandler : IQueryHandler<GetMeQuery, UserProfileDto>
             Role: membership?.Role ?? _currentUser.Role ?? "User",
             TenantId: tenantId,
             MembershipId: membership?.Id ?? Guid.Empty,
-            IsSuperAdmin: user.IsSuperAdmin);
+            IsSuperAdmin: user.IsSuperAdmin,
+            MustChangePassword: user.MustChangePassword);
 
         return Result<UserProfileDto>.Success(profile);
     }

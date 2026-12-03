@@ -8,19 +8,19 @@ public class User : Entity
     public string? Email { get; set; }
     public string? PasswordHash { get; set; }
     public bool IsSuperAdmin { get; set; }
+    public bool MustChangePassword { get; set; }
     public int FailedLoginAttempts { get; set; }
     public DateTimeOffset? LockoutEnd { get; set; }
     public int PermissionVersion { get; set; } = 1;
 
     public bool IsLockedOut(DateTimeOffset now) => LockoutEnd.HasValue && LockoutEnd.Value > now;
 
-    public void RecordFailedLogin(DateTimeOffset now, int maxAttempts = 5)
+    public void RecordFailedLogin(DateTimeOffset now, int maxAttempts = 5, int lockoutMinutes = 15)
     {
         FailedLoginAttempts++;
         if (FailedLoginAttempts >= maxAttempts)
         {
-            // Exponential or 15-minute standard lockout per AUTH-004
-            LockoutEnd = now.AddMinutes(15);
+            LockoutEnd = now.AddMinutes(lockoutMinutes);
         }
         UpdatedAt = now;
     }

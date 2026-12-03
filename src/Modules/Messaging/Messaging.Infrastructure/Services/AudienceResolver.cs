@@ -95,8 +95,17 @@ public class AudienceResolver : IAudienceResolver
             var guardians = await _guardianLinks.GetGuardiansForStudentAsync(tenantId, studentId, cancellationToken);
             foreach (var g in guardians)
             {
-                var tokens = await _deviceTokenRegistry.GetActiveDeviceTokensAsync(tenantId, g.GuardianId, cancellationToken);
-                targets.Add(new RecipientTarget(g.GuardianId, "Guardian", tokens.Count > 0 ? tokens[0] : null, g.Mobile, "en", tokens));
+                var recipientId = g.GuardianId;
+                if (_userDirectory != null && !string.IsNullOrWhiteSpace(g.Mobile))
+                {
+                    var userId = await _userDirectory.GetUserIdByMobileAsync(tenantId, g.Mobile, cancellationToken);
+                    if (userId.HasValue)
+                    {
+                        recipientId = userId.Value;
+                    }
+                }
+                var tokens = await _deviceTokenRegistry.GetActiveDeviceTokensAsync(tenantId, recipientId, cancellationToken);
+                targets.Add(new RecipientTarget(recipientId, "Guardian", tokens.Count > 0 ? tokens[0] : null, g.Mobile, "en", tokens));
             }
         }
     }

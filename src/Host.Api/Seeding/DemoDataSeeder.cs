@@ -407,6 +407,30 @@ public static class DemoDataSeeder
         }
         await recordsDb.SaveChangesAsync();
 
+        var demoGuardianId = Guid.Parse("01918342-1234-7000-8000-000000000050");
+        var hasSecondChildLink = await recordsDb.GuardianStudentLinks
+            .AnyAsync(l => l.GuardianId == demoGuardianId && l.StudentId == student4Id);
+        if (!hasSecondChildLink)
+        {
+            var demoGuardianExists = await recordsDb.Guardians.AnyAsync(g => g.Id == demoGuardianId);
+            if (demoGuardianExists)
+            {
+                recordsDb.GuardianStudentLinks.Add(new GuardianStudentLink
+                {
+                    Id = Guid.CreateVersion7(),
+                    TenantId = tenantId,
+                    GuardianId = demoGuardianId,
+                    StudentId = student4Id,
+                    Relationship = "Guardian",
+                    IsPrimaryContact = true,
+                    CanPickUp = true,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow
+                });
+                await recordsDb.SaveChangesAsync();
+            }
+        }
+
         // 6b. Records Module: Staff & Teaching Assignments
         var staff1Id = Guid.Parse("01918342-1234-7000-8000-000000000060");
         var staff1 = await recordsDb.Staff.FirstOrDefaultAsync(s => s.Id == staff1Id);

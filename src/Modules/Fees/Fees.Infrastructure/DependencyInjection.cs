@@ -40,12 +40,16 @@ public static class DependencyInjection
 
         // Validators
         services.AddScoped<IValidator<CreateFeeStructureCommand>, CreateFeeStructureCommandValidator>();
+        services.AddScoped<IValidator<UpdateFeeStructureCommand>, UpdateFeeStructureCommandValidator>();
         services.AddScoped<IValidator<CreateStudentInvoiceCommand>, CreateStudentInvoiceCommandValidator>();
         services.AddScoped<IValidator<RecordOfflineFeePaymentCommand>, RecordOfflineFeePaymentCommandValidator>();
 
         // Command Handlers
         services.AddScoped<ICommandHandler<CreateFeeStructureCommand, FeeStructureDto>, CreateFeeStructureCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdateFeeStructureCommand, FeeStructureDto>, UpdateFeeStructureCommandHandler>();
+        services.AddScoped<ICommandHandler<DeleteFeeStructureCommand, bool>, DeleteFeeStructureCommandHandler>();
         services.AddScoped<ICommandHandler<GenerateInvoicesForSectionCommand, List<FeeInvoiceDto>>, GenerateInvoicesForSectionCommandHandler>();
+        services.AddScoped<ICommandHandler<GenerateInvoicesForClassCommand, List<FeeInvoiceDto>>, GenerateInvoicesForClassCommandHandler>();
         services.AddScoped<ICommandHandler<CreateStudentInvoiceCommand, FeeInvoiceDto>, CreateStudentInvoiceCommandHandler>();
         services.AddScoped<ICommandHandler<InitiateUpiPaymentCommand, UpiPaymentIntentDto>, InitiateUpiPaymentCommandHandler>();
         services.AddScoped<ICommandHandler<RecordOfflineFeePaymentCommand, FeeInvoiceDto>, RecordOfflineFeePaymentCommandHandler>();

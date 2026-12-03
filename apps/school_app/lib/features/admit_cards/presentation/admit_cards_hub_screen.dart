@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
+import '../../../core/utils/file_download_helper.dart';
 import '../../master_data/models/class_item.dart';
 import '../../parent_portal/presentation/widgets/parent_child_selector.dart';
 import '../models/admit_card_item.dart';
@@ -332,69 +335,99 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
     ];
   }
 
-  void _downloadBulkAdmitCards() {
-    final client = ref.read(apiClientProvider);
-    final url = client.getAdmitCardDownloadUrl(
-      examId: _selectedExamId ?? 'exam-001',
-      sectionId: _selectedSectionId ?? 'sec-001',
-    );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Downloading bulk Admit Cards PDF for section... ($url)'),
-        backgroundColor: AppColors.primary,
-        action: SnackBarAction(
-          label: 'OK',
-          textColor: Colors.white,
-          onPressed: () {},
+  Future<void> _downloadAndSavePdf(
+    String fileName,
+    Future<List<int>> Function() fetchBytes,
+  ) async {
+    if (ref.read(authProvider).isDemoMode) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Demo mode: $fileName preview ready.'), backgroundColor: AppColors.primary),
+      );
+      return;
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Generating $fileName...'), duration: const Duration(seconds: 2)),
+      );
+    }
+
+    try {
+      final rawBytes = await fetchBytes();
+      final bytes = Uint8List.fromList(rawBytes);
+      if (bytes.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PDF is empty or unavailable.'), backgroundColor: AppColors.error),
+        );
+        return;
+      }
+
+      final savedUri = await saveDownloadedBytes(fileName, bytes);
+      if (!mounted || savedUri == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saved $fileName'), backgroundColor: AppColors.success),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to download PDF.')),
+          backgroundColor: AppColors.error,
         ),
+      );
+    }
+  }
+
+  Future<void> _downloadBulkAdmitCards() async {
+    final examId = _selectedExamId;
+    final sectionId = _selectedSectionId;
+    if (examId == null || sectionId == null) return;
+    final client = ref.read(apiClientProvider);
+    final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+    await _downloadAndSavePdf(
+      'admit-cards-section.pdf',
+      () => client.downloadAdmitCardPdf(examId: examId, sectionId: sectionId, lang: lang),
+    );
+  }
+
+  Future<void> _downloadSingleAdmitCard(StudentAdmitCardItem card) async {
+    final examId = _selectedExamId;
+    final sectionId = _selectedSectionId;
+    if (examId == null || sectionId == null) return;
+    final client = ref.read(apiClientProvider);
+    final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+    final safeAdm = card.admissionNumber.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    await _downloadAndSavePdf(
+      'admit-card-$safeAdm.pdf',
+      () => client.downloadAdmitCardPdf(
+        examId: examId,
+        sectionId: sectionId,
+        studentId: card.studentId,
+        lang: lang,
       ),
     );
   }
 
-  void _downloadSingleAdmitCard(StudentAdmitCardItem card) {
+  Future<void> _downloadBulkIdCards() async {
+    final sectionId = _selectedSectionId;
+    if (sectionId == null) return;
     final client = ref.read(apiClientProvider);
-    final url = client.getAdmitCardDownloadUrl(
-      examId: _selectedExamId ?? 'exam-001',
-      sectionId: _selectedSectionId ?? 'sec-001',
-      studentId: card.studentId,
-    );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Downloading Hall Ticket PDF for ${card.fullName}... ($url)'),
-        backgroundColor: AppColors.primary,
-      ),
+    await _downloadAndSavePdf(
+      'id-cards-section.pdf',
+      () => client.downloadStudentIdCardPdf(sectionId: sectionId),
     );
   }
 
-  void _downloadBulkIdCards() {
+  Future<void> _downloadSingleIdCard(StudentIdCardItem card) async {
+    final sectionId = _selectedSectionId;
+    if (sectionId == null) return;
     final client = ref.read(apiClientProvider);
-    final url = client.getStudentIdCardDownloadUrl(
-      sectionId: _selectedSectionId ?? 'sec-001',
-    );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Downloading bulk Student ID Cards PDF... ($url)'),
-        backgroundColor: AppColors.primary,
-        action: SnackBarAction(
-          label: 'OK',
-          textColor: Colors.white,
-          onPressed: () {},
-        ),
-      ),
-    );
-  }
-
-  void _downloadSingleIdCard(StudentIdCardItem card) {
-    final client = ref.read(apiClientProvider);
-    final url = client.getStudentIdCardDownloadUrl(
-      sectionId: _selectedSectionId ?? 'sec-001',
-      studentId: card.studentId,
-    );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Downloading Student ID Card PDF for ${card.fullName}... ($url)'),
-        backgroundColor: AppColors.primary,
-      ),
+    final safeAdm = card.admissionNumber.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    await _downloadAndSavePdf(
+      'id-card-$safeAdm.pdf',
+      () => client.downloadStudentIdCardPdf(sectionId: sectionId, studentId: card.studentId),
     );
   }
 

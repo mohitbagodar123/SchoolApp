@@ -155,6 +155,14 @@ public static class RecordsEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).RequireAuthorization("perm:staff.manage").WithName("SoftDeleteStaff");
 
+        staff.MapPost("/{id:guid}/credentials", async (Guid id, IssueStaffCredentialsRequest? req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new IssueStaffCredentialsCommand(id, req?.TemporaryPassword), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:staff.manage").WithName("IssueStaffCredentials");
+
         staff.MapGet("/assignments", async (Guid? sectionId, Guid? staffId, IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
             var result = await dispatcher.QueryAsync(new GetTeachingAssignmentsQuery(sectionId, staffId), ct);
@@ -216,6 +224,27 @@ public static class RecordsEndpoints
                 ? Results.File(result.Value, "application/pdf", $"tc-{id}.pdf")
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).RequireAuthorization("perm:students.read").WithName("DownloadStudentTcPdf");
+
+        students.MapGet("/{id:guid}/bonafide", async (Guid id, string? className, string? academicYear, string? purpose, string? lang, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GenerateBonafideCertificateQuery(
+                id,
+                className,
+                academicYear ?? "2026-27",
+                purpose ?? "General Verification",
+                lang ?? "en"), ct);
+            return result.IsSuccess
+                ? Results.File(result.Value, "application/pdf", $"bonafide-{id}.pdf")
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:students.read").WithName("DownloadStudentBonafidePdf");
+
+        students.MapGet("/udise-export", async (Guid? classRoomId, bool? includeInactive, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new ExportUdiseStudentsQuery(classRoomId, includeInactive ?? false), ct);
+            return result.IsSuccess
+                ? Results.File(result.Value.CsvBytes, "text/csv; charset=utf-8", result.Value.FileName)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:students.read").WithName("ExportUdiseStudentsCsv");
 
         students.MapPut("/{id:guid}/photo", async (Guid id, UpdatePhotoRequest body, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -360,3 +389,5 @@ public record AssignTeacherRequest(
     bool IsClassTeacher = false);
 
 public record UpdatePhotoRequest(string PhotoUrl);
+
+public record IssueStaffCredentialsRequest(string? TemporaryPassword = null);

@@ -1,9 +1,11 @@
+import 'dart:typed_data';
 import 'package:design_system/design_system.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/state/app_providers.dart';
+import '../../../../core/utils/file_download_helper.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import '../../../master_data/models/class_item.dart';
 import '../../models/student_item.dart';
@@ -212,6 +214,38 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
     }
   }
 
+  Future<void> _downloadBonafideCertificate() async {
+    final s = _student;
+    if (s == null) return;
+    if (ref.read(authProvider).isDemoMode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Demo: Bonafide PDF available in live mode.')),
+      );
+      return;
+    }
+
+    try {
+      final classLabel = _resolveClassSectionLabel(s.classRoomId, s.sectionId);
+      final bytes = await ref.read(apiClientProvider).downloadStudentBonafidePdf(
+            widget.studentId,
+            className: classLabel,
+          );
+      final saved = await saveDownloadedBytes(
+        'bonafide-${s.admissionNumber}.pdf',
+        Uint8List.fromList(bytes),
+      );
+      if (!mounted || saved == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bonafide certificate saved.'), backgroundColor: AppColors.success),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to download Bonafide PDF: $e'), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
   Widget _buildProfileHeader() {
     final s = _student!;
     final classLabel = _resolveClassSectionLabel(s.classRoomId, s.sectionId);
@@ -272,6 +306,11 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Download Bonafide Certificate',
+            icon: const Icon(Icons.verified_outlined, color: AppColors.primary),
+            onPressed: _downloadBonafideCertificate,
           ),
           IconButton(
             icon: const Icon(Icons.close),

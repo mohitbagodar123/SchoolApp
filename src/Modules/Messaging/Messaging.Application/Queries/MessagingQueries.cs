@@ -64,7 +64,8 @@ public class GetInboxQueryHandler : IQueryHandler<GetInboxQuery, List<InboxItemD
                 d.ReadAt != null,
                 d.SentAt ?? d.CreatedAt,
                 d.Notification.TargetRoute,
-                d.Notification.Metadata))
+                d.Notification.Metadata,
+                d.Notification.Attachments))
             .ToListAsync(cancellationToken);
 
         return Result<List<InboxItemDto>>.Success(items);

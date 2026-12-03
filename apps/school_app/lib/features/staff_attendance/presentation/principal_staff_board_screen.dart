@@ -94,6 +94,7 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
             children: [
               DropdownButtonFormField<String>(
                 value: status,
+                isExpanded: true,
                 items: const [
                   DropdownMenuItem(value: 'Present', child: Text('Present')),
                   DropdownMenuItem(value: 'Late', child: Text('Late')),

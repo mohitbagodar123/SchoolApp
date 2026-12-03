@@ -178,6 +178,8 @@ public class OtpTests
         public TokenResponse GenerateTokens(User user, Membership membership, DeviceSession deviceSession) =>
             throw new NotSupportedException();
 
+        public string GenerateMfaChallengeToken(Guid userId, string deviceName, string platform) => "mfa-challenge";
+        public MfaChallengePayload? ValidateMfaChallengeToken(string token) => null;
         public string HashRefreshToken(string refreshToken) => refreshToken;
         public string GenerateOpaqueRefreshToken() => "opaque";
     }

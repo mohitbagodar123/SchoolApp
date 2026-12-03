@@ -168,6 +168,32 @@ public class FeeInvoice : TenantEntity
         RecomputeTotals(at);
     }
 
+    /// <summary>
+    /// Updates the accrued late fee on an unpaid/partially paid invoice and recalculates net/status.
+    /// </summary>
+    public bool ApplyLateFee(decimal newLateFeeAmount, DateTimeOffset at)
+    {
+        if (newLateFeeAmount < 0m)
+        {
+            throw new ArgumentException("Late fee amount cannot be negative.", nameof(newLateFeeAmount));
+        }
+
+        if (Status is InvoiceStatus.Paid or InvoiceStatus.Waived || newLateFeeAmount <= LateFeeAmount)
+        {
+            return false;
+        }
+
+        LateFeeAmount = newLateFeeAmount;
+        NetAmount = Math.Max(0m, SubtotalAmount - ConcessionAmount + LateFeeAmount);
+        RecomputeTotals(at);
+        if (PaidAmount == 0m && NetAmount > 0m)
+        {
+            Status = InvoiceStatus.Overdue;
+        }
+
+        return true;
+    }
+
     private void RecomputeTotals(DateTimeOffset at)
     {
         PaidAmount = _payments

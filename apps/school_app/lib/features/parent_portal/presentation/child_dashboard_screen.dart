@@ -101,10 +101,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
       List<dynamic> rawChildren = [];
 
       if (auth.isParent) {
-        final mobile = auth.mobile ?? auth.identifier;
-        if (mobile != null && mobile.isNotEmpty) {
-          rawChildren = await api.getLinkedChildren(mobile);
-        }
+        rawChildren = await api.getLinkedChildren(auth.mobile ?? '');
       } else {
         rawChildren = await api.searchStudents();
       }

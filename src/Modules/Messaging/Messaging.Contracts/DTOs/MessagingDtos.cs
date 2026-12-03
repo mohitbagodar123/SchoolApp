@@ -74,7 +74,8 @@ public record InboxItemDto(
     bool IsRead,
     DateTimeOffset SentAt,
     string? TargetRoute = null,
-    Dictionary<string, string>? Metadata = null);
+    Dictionary<string, string>? Metadata = null,
+    List<string>? Attachments = null);
 
 public record UnreadCountDto(int UnreadCount);
 

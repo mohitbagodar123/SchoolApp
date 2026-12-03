@@ -69,13 +69,15 @@ public class StaffLoginCommandHandler : ICommandHandler<StaffLoginCommand, Token
 
         if (string.IsNullOrEmpty(user.PasswordHash) || !_passwordHasher.VerifyPassword(command.Password, user.PasswordHash))
         {
-            user.RecordFailedLogin(now, maxAttempts: 5);
+            var maxAttempts = user.IsSuperAdmin ? 3 : 5;
+            var lockoutMinutes = user.IsSuperAdmin ? 30 : 15;
+            user.RecordFailedLogin(now, maxAttempts, lockoutMinutes);
             await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
             if (user.IsLockedOut(now))
             {
                 return Result<TokenResponse>.Failure(
-                    Error.Conflict("ACCOUNT_LOCKED", "Account locked due to 5 consecutive failed login attempts."));
+                    Error.Conflict("ACCOUNT_LOCKED", $"Account locked due to {maxAttempts} consecutive failed login attempts."));
             }
 
             return Result<TokenResponse>.Failure(
@@ -85,28 +87,33 @@ public class StaffLoginCommandHandler : ICommandHandler<StaffLoginCommand, Token
         // Successful password verification
         user.ResetFailedLogins();
 
-        // Resolve staff membership (SchoolAdmin, Teacher, or SuperAdmin)
+        // SuperAdmin requires secondary Platform Master PIN verification before issuing tokens
+        if (user.IsSuperAdmin)
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            var challengeToken = _tokenService.GenerateMfaChallengeToken(user.Id, command.DeviceName, command.Platform);
+            _logger.LogInformation("SuperAdmin user {UserId} passed primary authentication; MFA challenge issued", user.Id);
+
+            return Result<TokenResponse>.Success(new TokenResponse(
+                AccessToken: string.Empty,
+                RefreshToken: string.Empty,
+                ExpiresInSeconds: 0,
+                MfaRequired: true,
+                MfaChallengeToken: challengeToken));
+        }
+
+        // Resolve staff membership (SchoolAdmin, Teacher, Principal, etc.)
         var membership = await _dbContext.Memberships
             .Where(x => x.UserId == user.Id && x.Status == MembershipStatus.Active)
             .OrderByDescending(x => x.Role == MembershipRoles.SchoolAdmin)
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        if (membership is null && !user.IsSuperAdmin)
+        if (membership is null)
         {
             return Result<TokenResponse>.Failure(
                 Error.Forbidden("NO_ACTIVE_MEMBERSHIP", "No active school staff membership assigned to this account."));
         }
-
-        // If SuperAdmin without school membership, assign platform scope tenant placeholder
-        membership ??= new Membership
-        {
-            Id = Guid.CreateVersion7(),
-            UserId = user.Id,
-            TenantId = Guid.Empty,
-            Role = MembershipRoles.SuperAdmin,
-            Status = MembershipStatus.Active
-        };
 
         var opaqueRefreshToken = _tokenService.GenerateOpaqueRefreshToken();
         var refreshTokenHash = _tokenService.HashRefreshToken(opaqueRefreshToken);
@@ -134,7 +141,8 @@ public class StaffLoginCommandHandler : ICommandHandler<StaffLoginCommand, Token
         var finalResponse = new TokenResponse(
             AccessToken: tokens.AccessToken,
             RefreshToken: opaqueRefreshToken,
-            ExpiresInSeconds: tokens.ExpiresInSeconds);
+            ExpiresInSeconds: tokens.ExpiresInSeconds,
+            MustChangePassword: user.MustChangePassword);
 
         _logger.LogInformation("Staff user {UserId} logged in successfully on {Platform}", user.Id, command.Platform);
 
