@@ -167,13 +167,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               ),
               const SizedBox(height: AppSpacing.sm),
               Container(
-                width: 56,
-                height: 56,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.border),
                 ),
-                child: const Icon(Icons.school, color: AppColors.primary, size: 32),
+                child: Image.asset(
+                  'assets/images/brand_logo.jpg',
+                  height: 44,
+                  fit: BoxFit.contain,
+                ),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(l10n.appTitle, style: AppTypography.displayLarge),
@@ -418,12 +422,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(14),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.15),
+                                color: Colors.white,
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              child: const Icon(Icons.school, color: Colors.white, size: 32),
+                              child: Image.asset(
+                                'assets/images/brand_logo.jpg',
+                                height: 48,
+                                fit: BoxFit.contain,
+                              ),
                             ),
                             const SizedBox(height: 18),
                             AnimatedBuilder(

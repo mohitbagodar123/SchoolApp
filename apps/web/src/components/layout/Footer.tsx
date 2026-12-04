@@ -18,20 +18,14 @@ export function Footer() {
         <div className="grid gap-10 md:grid-cols-4">
           {/* Brand Column */}
           <div className="md:col-span-2">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl border border-border bg-white p-1 shadow-xs">
-                <Image
-                  src={assetUrl("/logo.png")}
-                  alt="Vidyalaya logo"
-                  width={28}
-                  height={28}
-                  className="object-contain"
-                />
-              </div>
-              <span className="text-lg font-extrabold text-foreground">
-                {t.brand.name}{" "}
-                <span className="text-sm font-semibold text-secondary">{t.brand.hindiName}</span>
-              </span>
+            <Link href="/" className="inline-flex items-center">
+              <Image
+                src={assetUrl("/brand-logo.jpg")}
+                alt="Vidyalayaa — Schooling Made Simple"
+                width={200}
+                height={54}
+                className="h-12 w-auto object-contain"
+              />
             </Link>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-600">
               {t.footer.description}

@@ -28,26 +28,16 @@ export function Navbar() {
         {/* Brand */}
         <Link
           href="/"
-          className="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+          className="flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
         >
-          <div className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-border bg-white p-1 shadow-xs">
-            <Image
-              src={assetUrl("/logo.png")}
-              alt="Vidyalaya logo"
-              width={32}
-              height={32}
-              className="object-contain"
-              priority
-            />
-          </div>
-          <div className="flex flex-col leading-tight">
-            <span className="text-lg font-extrabold tracking-tight text-foreground">
-              {t.brand.name}
-              <span className="ml-1.5 text-sm font-semibold text-secondary">
-                {t.brand.hindiName}
-              </span>
-            </span>
-          </div>
+          <Image
+            src={assetUrl("/brand-logo.jpg")}
+            alt="Vidyalayaa — Schooling Made Simple"
+            width={180}
+            height={48}
+            className="h-10 w-auto object-contain"
+            priority
+          />
         </Link>
 
         {/* Desktop Nav */}
