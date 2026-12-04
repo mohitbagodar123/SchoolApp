@@ -166,25 +166,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: AppColors.border),
-                ),
+              Center(
                 child: Image.asset(
                   'assets/images/brand_logo.jpg',
-                  height: 92,
+                  height: 96,
                   fit: BoxFit.contain,
                 ),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(l10n.appTitle, style: AppTypography.displayLarge),
-              const SizedBox(height: 4),
-              Text(
-                isHindi ? 'विद्यालय प्रबंधन मंच' : 'School Management Platform',
-                style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+              const SizedBox(height: AppSpacing.sm),
+              Center(
+                child: Text(
+                  isHindi ? 'विद्यालय प्रबंधन मंच' : 'School Management Platform',
+                  style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+                ),
               ),
               const SizedBox(height: AppSpacing.xl),
               TabBar(
@@ -451,15 +445,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                               ),
                             ),
                             const SizedBox(height: 24),
-                            const Text(
-                              'Vidyalaya',
-                              style: TextStyle(
-                                fontSize: 36,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
                             Text(
                               isHindi
                                   ? 'भारतीय K-12 विद्यालयों के लिए ऑफ़लाइन-प्रथम डिजिटल परिसर।'
