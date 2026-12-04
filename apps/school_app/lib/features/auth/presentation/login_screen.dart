@@ -167,7 +167,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               ),
               const SizedBox(height: AppSpacing.sm),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(AppRadius.md),
@@ -175,7 +175,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 ),
                 child: Image.asset(
                   'assets/images/brand_logo.jpg',
-                  height: 44,
+                  height: 68,
                   fit: BoxFit.contain,
                 ),
               ),
@@ -422,14 +422,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Image.asset(
                                 'assets/images/brand_logo.jpg',
-                                height: 48,
+                                height: 72,
                                 fit: BoxFit.contain,
                               ),
                             ),
