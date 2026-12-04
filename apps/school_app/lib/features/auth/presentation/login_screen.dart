@@ -175,7 +175,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 ),
                 child: Image.asset(
                   'assets/images/brand_logo.jpg',
-                  height: 68,
+                  height: 92,
                   fit: BoxFit.contain,
                 ),
               ),
@@ -429,7 +429,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                               ),
                               child: Image.asset(
                                 'assets/images/brand_logo.jpg',
-                                height: 72,
+                                height: 96,
                                 fit: BoxFit.contain,
                               ),
                             ),

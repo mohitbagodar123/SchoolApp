@@ -22,9 +22,9 @@ export function Footer() {
               <Image
                 src={assetUrl("/brand-logo.jpg")}
                 alt="Vidyalayaa — Schooling Made Simple"
-                width={280}
-                height={76}
-                className="h-16 w-auto object-contain"
+                width={400}
+                height={108}
+                className="h-24 w-auto object-contain"
               />
             </Link>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-600">
