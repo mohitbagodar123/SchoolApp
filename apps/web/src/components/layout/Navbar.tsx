@@ -2,10 +2,12 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { GraduationCap, Menu, X, ArrowRight, Languages } from "lucide-react";
+import { Menu, X, ArrowRight, Languages } from "lucide-react";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { dictionary } from "@/lib/i18n/dictionary";
+import { assetUrl } from "@/lib/assetUrl";
 
 export function Navbar() {
   const pathname = usePathname();
@@ -28,8 +30,15 @@ export function Navbar() {
           href="/"
           className="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
-            <GraduationCap className="h-5 w-5" />
+          <div className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-border bg-white p-1 shadow-xs">
+            <Image
+              src={assetUrl("/logo.png")}
+              alt="Vidyalaya logo"
+              width={32}
+              height={32}
+              className="object-contain"
+              priority
+            />
           </div>
           <div className="flex flex-col leading-tight">
             <span className="text-lg font-extrabold tracking-tight text-foreground">

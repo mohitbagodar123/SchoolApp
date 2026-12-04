@@ -2,9 +2,11 @@
 
 import React from "react";
 import Link from "next/link";
-import { GraduationCap, ShieldCheck, Phone, Mail } from "lucide-react";
+import Image from "next/image";
+import { ShieldCheck, Phone, Mail } from "lucide-react";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { dictionary } from "@/lib/i18n/dictionary";
+import { assetUrl } from "@/lib/assetUrl";
 
 export function Footer() {
   const { locale } = useLocale();
@@ -17,8 +19,14 @@ export function Footer() {
           {/* Brand Column */}
           <div className="md:col-span-2">
             <Link href="/" className="inline-flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
-                <GraduationCap className="h-5 w-5" />
+              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl border border-border bg-white p-1 shadow-xs">
+                <Image
+                  src={assetUrl("/logo.png")}
+                  alt="Vidyalaya logo"
+                  width={28}
+                  height={28}
+                  className="object-contain"
+                />
               </div>
               <span className="text-lg font-extrabold text-foreground">
                 {t.brand.name}{" "}
