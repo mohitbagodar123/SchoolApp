@@ -10,6 +10,7 @@ using School.Identity.Application.Common;
 using School.Identity.Contracts.DTOs;
 using School.Identity.Domain.Entities;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
 
 namespace School.Identity.Application.Commands;
@@ -36,6 +37,7 @@ public class VerifySuperAdminMfaCommandHandler : ICommandHandler<VerifySuperAdmi
     private readonly IPasswordHasher _passwordHasher;
     private readonly IConfiguration _configuration;
     private readonly IAuditWriter _auditWriter;
+    private readonly ISystemScope _systemScope;
     private readonly ILogger<VerifySuperAdminMfaCommandHandler> _logger;
 
     public VerifySuperAdminMfaCommandHandler(
@@ -44,6 +46,7 @@ public class VerifySuperAdminMfaCommandHandler : ICommandHandler<VerifySuperAdmi
         IPasswordHasher passwordHasher,
         IConfiguration configuration,
         IAuditWriter auditWriter,
+        ISystemScope systemScope,
         ILogger<VerifySuperAdminMfaCommandHandler> logger)
     {
         _dbContext = dbContext;
@@ -51,6 +54,7 @@ public class VerifySuperAdminMfaCommandHandler : ICommandHandler<VerifySuperAdmi
         _passwordHasher = passwordHasher;
         _configuration = configuration;
         _auditWriter = auditWriter;
+        _systemScope = systemScope;
         _logger = logger;
     }
 
@@ -88,14 +92,17 @@ public class VerifySuperAdminMfaCommandHandler : ICommandHandler<VerifySuperAdmi
             user.RecordFailedLogin(now, maxAttempts: 3, lockoutMinutes: 30);
             await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-            await _auditWriter.WriteAsync(new CreateAuditEntryDto(
-                Guid.Empty,
-                user.Id,
-                MembershipRoles.SuperAdmin,
-                "SUPERADMIN_MFA_FAILED",
-                "User",
-                user.Id.ToString()),
-                cancellationToken).ConfigureAwait(false);
+            using (_systemScope.Begin("SuperAdmin MFA failure audit"))
+            {
+                await _auditWriter.WriteAsync(new CreateAuditEntryDto(
+                    Guid.Empty,
+                    user.Id,
+                    MembershipRoles.SuperAdmin,
+                    "SUPERADMIN_MFA_FAILED",
+                    "User",
+                    user.Id.ToString()),
+                    cancellationToken).ConfigureAwait(false);
+            }
 
             if (user.IsLockedOut(now))
             {
@@ -141,14 +148,17 @@ public class VerifySuperAdminMfaCommandHandler : ICommandHandler<VerifySuperAdmi
         _dbContext.DeviceSessions.Add(deviceSession);
         await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        await _auditWriter.WriteAsync(new CreateAuditEntryDto(
-            Guid.Empty,
-            user.Id,
-            MembershipRoles.SuperAdmin,
-            "SUPERADMIN_LOGIN_SUCCESS",
-            "DeviceSession",
-            deviceSession.Id.ToString()),
-            cancellationToken).ConfigureAwait(false);
+        using (_systemScope.Begin("SuperAdmin MFA success audit"))
+        {
+            await _auditWriter.WriteAsync(new CreateAuditEntryDto(
+                Guid.Empty,
+                user.Id,
+                MembershipRoles.SuperAdmin,
+                "SUPERADMIN_LOGIN_SUCCESS",
+                "DeviceSession",
+                deviceSession.Id.ToString()),
+                cancellationToken).ConfigureAwait(false);
+        }
 
         var tokens = _tokenService.GenerateTokens(user, membership, deviceSession);
         _logger.LogInformation("SuperAdmin user {UserId} completed MFA on {Platform}", user.Id, platform);

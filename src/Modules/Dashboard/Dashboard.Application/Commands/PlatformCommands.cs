@@ -1,8 +1,10 @@
 using FluentValidation;
 using School.Audit.Contracts;
 using School.Audit.Contracts.DTOs;
+using School.Dashboard.Contracts.DTOs;
 using School.Identity.Contracts;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
 using School.Tenancy.Contracts;
 
@@ -174,5 +176,76 @@ public class UpdateSchoolLimitsCommandHandler : ICommandHandler<UpdateSchoolLimi
             cancellationToken);
 
         return Result<bool>.Success(true);
+    }
+}
+
+public record ResetPrincipalPasswordCommand(
+    Guid SchoolId,
+    string? TemporaryPassword = null) : ICommand<ResetPrincipalPasswordResultDto>;
+
+public class ResetPrincipalPasswordCommandValidator : AbstractValidator<ResetPrincipalPasswordCommand>
+{
+    public ResetPrincipalPasswordCommandValidator()
+    {
+        RuleFor(x => x.SchoolId).NotEmpty();
+        When(x => !string.IsNullOrWhiteSpace(x.TemporaryPassword), () =>
+        {
+            RuleFor(x => x.TemporaryPassword!).MinimumLength(8).MaximumLength(128);
+        });
+    }
+}
+
+public class ResetPrincipalPasswordCommandHandler : ICommandHandler<ResetPrincipalPasswordCommand, ResetPrincipalPasswordResultDto>
+{
+    private readonly IUserProvisioningService _userProvisioning;
+    private readonly ICurrentUser _currentUser;
+    private readonly IAuditWriter _auditWriter;
+    private readonly ISystemScope _systemScope;
+
+    public ResetPrincipalPasswordCommandHandler(
+        IUserProvisioningService userProvisioning,
+        ICurrentUser currentUser,
+        IAuditWriter auditWriter,
+        ISystemScope systemScope)
+    {
+        _userProvisioning = userProvisioning;
+        _currentUser = currentUser;
+        _auditWriter = auditWriter;
+        _systemScope = systemScope;
+    }
+
+    public async Task<Result<ResetPrincipalPasswordResultDto>> HandleAsync(
+        ResetPrincipalPasswordCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var resetResult = await _userProvisioning.ResetSchoolPrincipalPasswordAsync(
+            command.SchoolId,
+            command.TemporaryPassword,
+            cancellationToken);
+
+        if (resetResult.IsFailure)
+        {
+            return Result<ResetPrincipalPasswordResultDto>.Failure(resetResult.Error);
+        }
+
+        using (_systemScope.Begin("Audit Principal password reset"))
+        {
+            await _auditWriter.WriteAsync(new CreateAuditEntryDto(
+                command.SchoolId,
+                _currentUser.UserId,
+                _currentUser.Role ?? "SuperAdmin",
+                "PRINCIPAL_PASSWORD_RESET",
+                "User",
+                resetResult.Value.UserId.ToString()),
+                cancellationToken);
+        }
+
+        return Result<ResetPrincipalPasswordResultDto>.Success(new ResetPrincipalPasswordResultDto(
+            command.SchoolId,
+            resetResult.Value.Email,
+            resetResult.Value.Mobile,
+            resetResult.Value.TemporaryPassword));
     }
 }

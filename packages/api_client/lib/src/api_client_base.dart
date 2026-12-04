@@ -83,6 +83,19 @@ class VidyalayaApiClient {
   }
 
   // Platform SuperAdmin
+  Future<Map<String, dynamic>> getPlatformOverview() async {
+    final response = await dio.get('/api/v1/platform/overview');
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getPlatformSchoolsSummary({int page = 1, int pageSize = 50}) async {
+    final response = await dio.get('/api/v1/platform/schools/summary', queryParameters: {
+      'page': page,
+      'pageSize': pageSize,
+    });
+    return response.data as List<dynamic>;
+  }
+
   Future<List<dynamic>> getPlatformSchools({int page = 1, int pageSize = 50}) async {
     final response = await dio.get('/api/v1/platform/schools', queryParameters: {
       'page': page,
@@ -129,6 +142,31 @@ class VidyalayaApiClient {
 
   Future<void> reactivatePlatformSchool(String schoolId) async {
     await dio.put('/api/v1/platform/schools/$schoolId/reactivate');
+  }
+
+  Future<void> updatePlatformSchoolLimits(
+    String schoolId, {
+    int? maxStudents,
+    int? smsMonthlyCap,
+  }) async {
+    await dio.put('/api/v1/platform/schools/$schoolId/limits', data: {
+      if (maxStudents != null) 'maxStudents': maxStudents,
+      if (smsMonthlyCap != null) 'smsMonthlyCap': smsMonthlyCap,
+    });
+  }
+
+  Future<Map<String, dynamic>> resetSchoolPrincipalPassword(
+    String schoolId, {
+    String? temporaryPassword,
+  }) async {
+    final response = await dio.post(
+      '/api/v1/platform/schools/$schoolId/reset-principal-password',
+      data: {
+        if (temporaryPassword != null && temporaryPassword.isNotEmpty)
+          'temporaryPassword': temporaryPassword,
+      },
+    );
+    return response.data as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> switchSchool(String targetTenantId) async {

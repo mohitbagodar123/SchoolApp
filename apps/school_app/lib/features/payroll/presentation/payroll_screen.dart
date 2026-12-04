@@ -23,6 +23,24 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
   bool _generating = false;
   int _selectedYear = DateTime.now().year;
   int _selectedMonth = DateTime.now().month;
+
+  static const _monthNames = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  String _monthName(int month) =>
+      (month >= 1 && month <= 12) ? _monthNames[month - 1] : 'Month $month';
   List<dynamic> _runs = [];
   List<dynamic> _structures = [];
   List<dynamic> _staffList = [];
@@ -88,7 +106,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
       final count = (detail['lineItems'] as List<dynamic>?)?.length ?? 0;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Generated draft payroll for $_selectedMonth/$_selectedYear ($count staff included).'),
+          content: Text('Generated draft payroll for ${_monthName(_selectedMonth)} $_selectedYear ($count staff included).'),
           backgroundColor: AppColors.success,
         ),
       );
@@ -426,7 +444,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                             value: _selectedMonth,
                             items: List.generate(
                               12,
-                              (i) => DropdownMenuItem(value: i + 1, child: Text('Month ${i + 1}')),
+                              (i) => DropdownMenuItem(value: i + 1, child: Text(_monthNames[i])),
                             ),
                             onChanged: (v) {
                               if (v != null) setState(() => _selectedMonth = v);
@@ -460,7 +478,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                                 final rm = r as Map<String, dynamic>;
                                 return DropdownMenuItem<String>(
                                   value: rm['id'].toString(),
-                                  child: Text('${rm['month']}/${rm['year']} (${rm['status']})'),
+                                  child: Text('${_monthName((rm['month'] as num?)?.toInt() ?? 0)} ${rm['year']} (${rm['status']})'),
                                 );
                               }).toList(),
                               onChanged: (id) {
@@ -511,7 +529,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Card(
                           child: ListTile(
-                            title: Text('Payroll ${summary['month']}/${summary['year']} (${summary['status']})'),
+                            title: Text('Payroll ${_monthName((summary['month'] as num?)?.toInt() ?? 0)} ${summary['year']} (${summary['status']})'),
                             subtitle: Text(
                               'Staff: ${summary['totalStaffCount']} • Gross: ₹${summary['totalGrossPay']} • Net: ₹${summary['totalNetPay']}',
                             ),

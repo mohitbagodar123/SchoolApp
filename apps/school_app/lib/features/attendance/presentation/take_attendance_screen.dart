@@ -68,9 +68,16 @@ class StudentRosterItem {
         id: (json['id'] ?? '').toString(),
         name: (json['name'] ?? json['fullName'] ?? 'Student').toString(),
         admissionNumber: (json['admissionNumber'] ?? '-').toString(),
-        rollNumber: (json['rollNumber'] as num?)?.toInt() ?? 0,
+        rollNumber: _parseRollNumber(json['rollNumber'], 0),
         photoUrl: json['photoUrl']?.toString(),
       );
+}
+
+int _parseRollNumber(dynamic raw, int fallback) {
+  if (raw is int) return raw;
+  if (raw is num) return raw.toInt();
+  if (raw is String) return int.tryParse(raw.trim()) ?? fallback;
+  return fallback;
 }
 
 class TakeAttendanceScreen extends ConsumerStatefulWidget {
@@ -181,7 +188,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
         await prefs.setString(_sectionsCacheKey, jsonEncode(sections.map((e) => e.toJson()).toList()));
       }
 
-      if (auth.role == 'Teacher' && auth.identifier != null) {
+      if (auth.isTeacher && auth.identifier != null) {
         final staffRaw = await api.getStaffList().catchError((_) => <dynamic>[]);
         String? staffId;
         final emailLower = auth.identifier!.toLowerCase();
@@ -213,10 +220,18 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
     setState(() {
       _allSections = sections;
       _assignedSectionIds = assignedIds;
+      // If teacher only has 0 or 1 assigned section, keep all sections accessible for proxy/switching
+      // while still prioritizing their assigned section first.
+      if (assignedIds.length <= 1 && sections.length > 1) {
+        _showAllSectionsForTeacher = true;
+      }
       _isLoadingSections = false;
       final visible = _visibleSections;
       if (visible.isNotEmpty && !visible.any((s) => s.id == _selectedSectionId)) {
-        _selectedSectionId = visible.first.id;
+        final preferred = assignedIds.isNotEmpty
+            ? visible.firstWhere((s) => assignedIds.contains(s.id), orElse: () => visible.first)
+            : visible.first;
+        _selectedSectionId = preferred.id;
       }
     });
 
@@ -260,7 +275,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
         if (id.isEmpty) continue;
         final fullName = (s['fullName'] ?? '${s['firstName'] ?? ''} ${s['lastName'] ?? ''}'.trim()).toString();
         final adm = (s['admissionNumber'] ?? '-').toString();
-        final roll = (s['rollNumber'] as num?)?.toInt() ?? fallbackRoll++;
+        final roll = _parseRollNumber(s['rollNumber'], fallbackRoll++);
         roster.add(StudentRosterItem(
           id: id,
           name: fullName.isEmpty ? 'Student' : fullName,
@@ -506,6 +521,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
                       ConstrainedBox(
                         constraints: const BoxConstraints(minWidth: 200, maxWidth: 280),
                         child: DropdownButtonFormField<String>(
+                          key: ValueKey('section_${_showAllSectionsForTeacher}_${visibleSections.length}_$_selectedSectionId'),
                           initialValue: visibleSections.any((s) => s.id == _selectedSectionId)
                               ? _selectedSectionId
                               : visibleSections.first.id,

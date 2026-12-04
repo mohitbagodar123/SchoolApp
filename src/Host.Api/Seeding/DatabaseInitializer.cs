@@ -554,6 +554,19 @@ public static class DatabaseInitializer
             return;
         }
 
+        var ownerConn = configuration.GetConnectionString("Owner");
+        if (!string.IsNullOrWhiteSpace(ownerConn))
+        {
+            await using var conn = new NpgsqlConnection(ownerConn);
+            await conn.OpenAsync();
+            await using var alterCmd = conn.CreateCommand();
+            alterCmd.CommandText = """
+                ALTER TABLE IF EXISTS identity.users
+                ADD COLUMN IF NOT EXISTS "MustChangePassword" boolean NOT NULL DEFAULT false;
+                """;
+            await alterCmd.ExecuteNonQueryAsync();
+        }
+
         using var scope = sp.CreateScope();
         var db = scope.ServiceProvider.GetService<IdentityDbContext>();
         var hasher = scope.ServiceProvider.GetService<School.Identity.Application.Common.IPasswordHasher>();

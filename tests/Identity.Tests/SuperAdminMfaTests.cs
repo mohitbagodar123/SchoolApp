@@ -9,6 +9,7 @@ using School.Identity.Contracts;
 using School.Identity.Domain.Entities;
 using School.Identity.Infrastructure.Persistence;
 using School.Identity.Infrastructure.Services;
+using School.SharedKernel.MultiTenancy;
 using Xunit;
 
 namespace School.Identity.Tests;
@@ -106,7 +107,7 @@ public class SuperAdminMfaTests
 
         var challenge = tokenService.GenerateMfaChallengeToken(user.Id, "Laptop", "Windows");
         var handler = new VerifySuperAdminMfaCommandHandler(
-            db, tokenService, hasher, config, audit, NullLogger<VerifySuperAdminMfaCommandHandler>.Instance);
+            db, tokenService, hasher, config, audit, new SystemScope(), NullLogger<VerifySuperAdminMfaCommandHandler>.Instance);
 
         var result = await handler.HandleAsync(new VerifySuperAdminMfaCommand(challenge, "987654", "Laptop", "Windows"));
 
@@ -142,7 +143,7 @@ public class SuperAdminMfaTests
 
         var challenge = tokenService.GenerateMfaChallengeToken(user.Id, "Laptop", "Windows");
         var handler = new VerifySuperAdminMfaCommandHandler(
-            db, tokenService, hasher, config, audit, NullLogger<VerifySuperAdminMfaCommandHandler>.Instance);
+            db, tokenService, hasher, config, audit, new SystemScope(), NullLogger<VerifySuperAdminMfaCommandHandler>.Instance);
 
         var result = await handler.HandleAsync(new VerifySuperAdminMfaCommand(challenge, "000000"));
 

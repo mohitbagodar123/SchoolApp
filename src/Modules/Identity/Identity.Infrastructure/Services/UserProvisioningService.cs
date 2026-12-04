@@ -128,6 +128,63 @@ public sealed class UserProvisioningService : IUserProvisioningService
             rawPassword));
     }
 
+    public async Task<Result<ProvisionedPrincipalDto>> ResetSchoolPrincipalPasswordAsync(
+        Guid tenantId,
+        string? temporaryPassword = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (tenantId == Guid.Empty)
+        {
+            return Result<ProvisionedPrincipalDto>.Failure(Error.Validation("INVALID_TENANT", "Tenant ID is required."));
+        }
+
+        var rawPassword = string.IsNullOrWhiteSpace(temporaryPassword)
+            ? GenerateTemporaryPassword()
+            : temporaryPassword.Trim();
+
+        if (rawPassword.Length < 8)
+        {
+            return Result<ProvisionedPrincipalDto>.Failure(Error.Validation("WEAK_PASSWORD", "Temporary password must be at least 8 characters."));
+        }
+
+        var membership = await _dbContext.Memberships
+            .Where(m => m.TenantId == tenantId && m.Status == MembershipStatus.Active &&
+                        (m.Role == MembershipRoles.Principal || m.Role == MembershipRoles.SchoolAdmin))
+            .OrderByDescending(m => m.Role == MembershipRoles.Principal)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (membership is null)
+        {
+            return Result<ProvisionedPrincipalDto>.Failure(
+                Error.NotFound("PRINCIPAL_NOT_FOUND", "No active Principal or SchoolAdmin found for this school."));
+        }
+
+        var user = await _dbContext.Users
+            .FirstOrDefaultAsync(u => u.Id == membership.UserId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (user is null || user.IsSuperAdmin)
+        {
+            return Result<ProvisionedPrincipalDto>.Failure(
+                Error.NotFound("PRINCIPAL_NOT_FOUND", "Principal user account not found."));
+        }
+
+        user.PasswordHash = _passwordHasher.HashPassword(rawPassword);
+        user.MustChangePassword = true;
+        user.ResetFailedLogins();
+        user.BumpPermissionVersion();
+
+        await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return Result<ProvisionedPrincipalDto>.Success(new ProvisionedPrincipalDto(
+            user.Id,
+            membership.Id,
+            user.Email ?? string.Empty,
+            user.Mobile,
+            rawPassword));
+    }
+
     public async Task<Result<ProvisionStaffAccountResult>> ProvisionOrResetStaffAsync(
         ProvisionStaffAccountRequest request,
         CancellationToken cancellationToken = default)

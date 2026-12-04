@@ -36,6 +36,11 @@ public interface IUserProvisioningService
         string? temporaryPassword = null,
         CancellationToken cancellationToken = default);
 
+    Task<Result<ProvisionedPrincipalDto>> ResetSchoolPrincipalPasswordAsync(
+        Guid tenantId,
+        string? temporaryPassword = null,
+        CancellationToken cancellationToken = default);
+
     Task<Result<ProvisionStaffAccountResult>> ProvisionOrResetStaffAsync(
         ProvisionStaffAccountRequest request,
         CancellationToken cancellationToken = default);

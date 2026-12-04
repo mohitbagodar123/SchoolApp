@@ -1030,6 +1030,7 @@ CREATE TABLE identity.users (
     "Email" character varying(256),
     "PasswordHash" character varying(512),
     "IsSuperAdmin" boolean NOT NULL,
+    "MustChangePassword" boolean DEFAULT false NOT NULL,
     "FailedLoginAttempts" integer NOT NULL,
     "LockoutEnd" timestamp with time zone,
     "PermissionVersion" integer NOT NULL,

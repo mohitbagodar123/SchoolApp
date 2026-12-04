@@ -80,3 +80,12 @@ public record PlatformOverviewDto(
 public record UpdateSchoolLimitsRequestDto(
     int? MaxStudents = null,
     int? SmsMonthlyCap = null);
+
+public record ResetPrincipalPasswordRequestDto(
+    string? TemporaryPassword = null);
+
+public record ResetPrincipalPasswordResultDto(
+    Guid SchoolId,
+    string PrincipalEmail,
+    string PrincipalMobile,
+    string TemporaryPassword);

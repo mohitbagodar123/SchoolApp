@@ -59,9 +59,13 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
               (y) => y['isCurrent'] == true,
               orElse: () => _years.first as Map<String, dynamic>,
             );
-        _sourceYearId = current['id'].toString();
+        _sourceYearId ??= current['id'].toString();
         final other = _years.cast<Map<String, dynamic>>().where((y) => y['id'].toString() != _sourceYearId).toList();
-        if (other.isNotEmpty) _targetYearId = other.first['id'].toString();
+        if (other.isEmpty) {
+          _targetYearId = null;
+        } else if (_targetYearId == null || !other.any((y) => y['id'].toString() == _targetYearId)) {
+          _targetYearId = other.first['id'].toString();
+        }
       }
 
       if (_classes.isNotEmpty) {
@@ -390,52 +394,101 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
                 ),
 
                 // Tab 2: Student Promotion
-                Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: 170,
-                            child: DropdownButtonFormField<String>(
-                              value: _years.any((y) => y['id'].toString() == _sourceYearId) ? _sourceYearId : null,
-                              isExpanded: true,
-                              decoration: const InputDecoration(labelText: 'Source Year'),
-                              items: _years
-                                  .map((y) => DropdownMenuItem<String>(
-                                        value: y['id'].toString(),
-                                        child: Text((y['name'] ?? '').toString(), overflow: TextOverflow.ellipsis),
-                                      ))
-                                  .toList(),
-                              onChanged: (v) => setState(() => _sourceYearId = v),
+                Builder(
+                  builder: (context) {
+                    final targetYears = _years.where((y) => y['id'].toString() != _sourceYearId).toList();
+                    final validTargetYearId = targetYears.any((y) => y['id'].toString() == _targetYearId)
+                        ? _targetYearId
+                        : null;
+
+                    return Column(
+                      children: [
+                        if (targetYears.isEmpty)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: AppColors.warning.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.info_outline, color: AppColors.warning, size: 20),
+                                const SizedBox(width: 10),
+                                const Expanded(
+                                  child: Text(
+                                    'Only one academic year exists. Create the next academic year (e.g. 2027-28) to enable Target Year selection and promotion preview.',
+                                  ),
+                                ),
+                                if (!isTeacher) ...[
+                                  const SizedBox(width: 10),
+                                  FilledButton.tonalIcon(
+                                    onPressed: _busy ? null : _createNextAcademicYear,
+                                    icon: const Icon(Icons.add, size: 16),
+                                    label: const Text('Create Next Year'),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          SizedBox(
-                            width: 170,
-                            child: DropdownButtonFormField<String>(
-                              value: _years.any((y) => y['id'].toString() == _targetYearId) ? _targetYearId : null,
-                              isExpanded: true,
-                              decoration: const InputDecoration(labelText: 'Target Year'),
-                              items: _years
-                                  .where((y) => y['id'].toString() != _sourceYearId)
-                                  .map((y) => DropdownMenuItem<String>(
-                                        value: y['id'].toString(),
-                                        child: Text((y['name'] ?? '').toString(), overflow: TextOverflow.ellipsis),
-                                      ))
-                                  .toList(),
-                              onChanged: (v) => setState(() => _targetYearId = v),
-                            ),
-                          ),
-                          if (!isTeacher)
-                            OutlinedButton.icon(
-                              onPressed: _busy ? null : _createNextAcademicYear,
-                              icon: const Icon(Icons.add, size: 16),
-                              label: const Text('New Year'),
-                            ),
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 170,
+                                child: DropdownButtonFormField<String>(
+                                  key: ValueKey('source_year_$_sourceYearId'),
+                                  initialValue: _years.any((y) => y['id'].toString() == _sourceYearId) ? _sourceYearId : null,
+                                  isExpanded: true,
+                                  decoration: const InputDecoration(labelText: 'Source Year'),
+                                  items: _years
+                                      .map((y) => DropdownMenuItem<String>(
+                                            value: y['id'].toString(),
+                                            child: Text((y['name'] ?? '').toString(), overflow: TextOverflow.ellipsis),
+                                          ))
+                                      .toList(),
+                                  onChanged: (v) => setState(() {
+                                    _sourceYearId = v;
+                                    if (_targetYearId == v) {
+                                      final next = _years.where((y) => y['id'].toString() != v).toList();
+                                      _targetYearId = next.isNotEmpty ? next.first['id'].toString() : null;
+                                    }
+                                  }),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 200,
+                                child: DropdownButtonFormField<String>(
+                                  key: ValueKey('target_year_${targetYears.length}_$validTargetYearId'),
+                                  initialValue: validTargetYearId,
+                                  isExpanded: true,
+                                  decoration: InputDecoration(
+                                    labelText: 'Target Year',
+                                    hintText: targetYears.isEmpty ? 'Create next year first' : 'Select target year',
+                                  ),
+                                  items: targetYears
+                                      .map((y) => DropdownMenuItem<String>(
+                                            value: y['id'].toString(),
+                                            child: Text((y['name'] ?? '').toString(), overflow: TextOverflow.ellipsis),
+                                          ))
+                                      .toList(),
+                                  onChanged: targetYears.isEmpty
+                                      ? null
+                                      : (v) => setState(() => _targetYearId = v),
+                                ),
+                              ),
+                              if (!isTeacher)
+                                OutlinedButton.icon(
+                                  onPressed: _busy ? null : _createNextAcademicYear,
+                                  icon: const Icon(Icons.add, size: 16),
+                                  label: const Text('New Year'),
+                                ),
                           SizedBox(
                             width: 220,
                             child: DropdownButtonFormField<String>(
@@ -537,6 +590,8 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
                             ),
                     ),
                   ],
+                );
+                  },
                 ),
 
                 // Tab 3: New Session Setup

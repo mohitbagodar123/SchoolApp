@@ -12,7 +12,6 @@ class SchoolCalendarScreen extends ConsumerStatefulWidget {
 
 class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
   static const _monthNames = [
-    'All Months',
     'January',
     'February',
     'March',
@@ -27,8 +26,12 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
     'December',
   ];
 
+  static const _weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
   int _selectedYear = DateTime.now().year;
-  int _selectedMonth = DateTime.now().month; // 0 = All Months
+  int _selectedMonth = DateTime.now().month;
+  DateTime _selectedDate = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+  bool _agendaView = false;
   bool _loading = true;
   List<Map<String, dynamic>> _items = [];
 
@@ -50,8 +53,8 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
             'itemType': 'Event',
             'title': 'Term 2 Parent-Teacher Meeting (PTM)',
             'description': 'Parents of Classes 1 to 10 • 9:00 AM to 1:00 PM',
-            'startDate': '$_selectedYear-12-12',
-            'endDate': '$_selectedYear-12-12',
+            'startDate': '$_selectedYear-${_selectedMonth.toString().padLeft(2, '0')}-12',
+            'endDate': '$_selectedYear-${_selectedMonth.toString().padLeft(2, '0')}-12',
             'category': 'PTM',
             'audience': 'Parents',
             'isPaidHoliday': false,
@@ -61,8 +64,8 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
             'itemType': 'Holiday',
             'title': 'Christmas Day',
             'description': null,
-            'startDate': '$_selectedYear-12-25',
-            'endDate': '$_selectedYear-12-25',
+            'startDate': '$_selectedYear-${_selectedMonth.toString().padLeft(2, '0')}-25',
+            'endDate': '$_selectedYear-${_selectedMonth.toString().padLeft(2, '0')}-25',
             'category': 'Holiday',
             'audience': 'All',
             'isPaidHoliday': true,
@@ -76,7 +79,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
     try {
       final raw = await ref.read(apiClientProvider).getSchoolCalendar(
             year: _selectedYear,
-            month: _selectedMonth == 0 ? null : _selectedMonth,
+            month: _selectedMonth,
           );
       if (!mounted) return;
       setState(() {
@@ -92,10 +95,47 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
     }
   }
 
-  Future<void> _showAddEventDialog() async {
+  void _changeMonth(int delta) {
+    final next = DateTime(_selectedYear, _selectedMonth + delta, 1);
+    setState(() {
+      _selectedYear = next.year;
+      _selectedMonth = next.month;
+      _selectedDate = next;
+    });
+    _loadCalendar();
+  }
+
+  void _jumpToToday() {
+    final now = DateTime.now();
+    setState(() {
+      _selectedYear = now.year;
+      _selectedMonth = now.month;
+      _selectedDate = DateTime(now.year, now.month, now.day);
+    });
+    _loadCalendar();
+  }
+
+  List<Map<String, dynamic>> _itemsForDate(DateTime date) {
+    final target = DateTime(date.year, date.month, date.day);
+    return _items.where((item) {
+      final start = _parseDate(item['startDate']?.toString());
+      final end = _parseDate(item['endDate']?.toString()) ?? start;
+      if (start == null || end == null) return false;
+      return !target.isBefore(start) && !target.isAfter(end);
+    }).toList();
+  }
+
+  DateTime? _parseDate(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    final parsed = DateTime.tryParse(raw.split('T').first);
+    if (parsed == null) return null;
+    return DateTime(parsed.year, parsed.month, parsed.day);
+  }
+
+  Future<void> _showAddEventDialog({DateTime? initialDate}) async {
     final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
-    DateTime startDate = DateTime(_selectedYear, _selectedMonth == 0 ? DateTime.now().month : _selectedMonth, 15);
+    DateTime startDate = initialDate ?? _selectedDate;
     DateTime endDate = startDate;
     String category = 'Academic';
     String audience = 'All';
@@ -113,6 +153,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                 children: [
                   TextField(
                     controller: titleCtrl,
+                    autofocus: true,
                     decoration: const InputDecoration(labelText: 'Event Title', border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 10),
@@ -159,7 +200,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                               context: ctx,
                               initialDate: startDate,
                               firstDate: DateTime(2024),
-                              lastDate: DateTime(2030),
+                              lastDate: DateTime(2035),
                             );
                             if (picked != null) {
                               setDlgState(() {
@@ -180,7 +221,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                               context: ctx,
                               initialDate: endDate,
                               firstDate: startDate,
-                              lastDate: DateTime(2030),
+                              lastDate: DateTime(2035),
                             );
                             if (picked != null) {
                               setDlgState(() => endDate = picked);
@@ -208,6 +249,11 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
       ),
     );
 
+    final title = titleCtrl.text.trim();
+    final desc = descCtrl.text.trim();
+    titleCtrl.dispose();
+    descCtrl.dispose();
+
     if (saved != true || !mounted) return;
 
     if (ref.read(authProvider).isDemoMode) {
@@ -215,8 +261,8 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
         _items.insert(0, {
           'id': 'demo-ev-${DateTime.now().millisecondsSinceEpoch}',
           'itemType': 'Event',
-          'title': titleCtrl.text.trim(),
-          'description': descCtrl.text.trim().isEmpty ? null : descCtrl.text.trim(),
+          'title': title,
+          'description': desc.isEmpty ? null : desc,
           'startDate': _fmtDate(startDate),
           'endDate': _fmtDate(endDate),
           'category': category,
@@ -229,8 +275,8 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
 
     try {
       await ref.read(apiClientProvider).createSchoolEvent({
-        'title': titleCtrl.text.trim(),
-        'description': descCtrl.text.trim().isEmpty ? null : descCtrl.text.trim(),
+        'title': title,
+        'description': desc.isEmpty ? null : desc,
         'startDate': _fmtDate(startDate),
         'endDate': _fmtDate(endDate),
         'category': category,
@@ -245,9 +291,9 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
     }
   }
 
-  Future<void> _showAddHolidayDialog() async {
+  Future<void> _showAddHolidayDialog({DateTime? initialDate}) async {
     final nameCtrl = TextEditingController();
-    DateTime date = DateTime(_selectedYear, _selectedMonth == 0 ? DateTime.now().month : _selectedMonth, 15);
+    DateTime date = initialDate ?? _selectedDate;
     bool isPaid = true;
 
     final saved = await showDialog<bool>(
@@ -262,6 +308,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
               children: [
                 TextField(
                   controller: nameCtrl,
+                  autofocus: true,
                   decoration: const InputDecoration(labelText: 'Holiday Name', border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 10),
@@ -273,7 +320,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                       context: ctx,
                       initialDate: date,
                       firstDate: DateTime(2024),
-                      lastDate: DateTime(2030),
+                      lastDate: DateTime(2035),
                     );
                     if (picked != null) setDlgState(() => date = picked);
                   },
@@ -301,6 +348,9 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
       ),
     );
 
+    final name = nameCtrl.text.trim();
+    nameCtrl.dispose();
+
     if (saved != true || !mounted) return;
 
     if (ref.read(authProvider).isDemoMode) {
@@ -308,7 +358,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
         _items.add({
           'id': 'demo-hol-${DateTime.now().millisecondsSinceEpoch}',
           'itemType': 'Holiday',
-          'title': nameCtrl.text.trim(),
+          'title': name,
           'description': null,
           'startDate': _fmtDate(date),
           'endDate': _fmtDate(date),
@@ -323,175 +373,435 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
     try {
       await ref.read(apiClientProvider).upsertSchoolHoliday(
             date: _fmtDate(date),
-            name: nameCtrl.text.trim(),
+            name: name,
             isPaidHoliday: isPaid,
           );
       await _loadCalendar();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to save holiday: $e'), backgroundColor: AppColors.error),
+        SnackBar(content: Text('Failed to create holiday: $e'), backgroundColor: AppColors.error),
       );
     }
   }
 
-  Future<void> _deleteEvent(String id) async {
+  Future<void> _deleteItem(Map<String, dynamic> item) async {
+    final id = item['id']?.toString();
+    if (id == null) return;
+    final isHoliday = item['itemType'] == 'Holiday';
+
     if (ref.read(authProvider).isDemoMode) {
-      setState(() => _items.removeWhere((i) => i['id'].toString() == id));
+      setState(() => _items.removeWhere((e) => e['id'] == id));
       return;
     }
+
     try {
-      await ref.read(apiClientProvider).deleteSchoolEvent(id);
+      final api = ref.read(apiClientProvider);
+      if (!isHoliday) {
+        await api.deleteSchoolEvent(id);
+      }
       await _loadCalendar();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to delete event: $e'), backgroundColor: AppColors.error),
+        SnackBar(content: Text('Delete failed: $e'), backgroundColor: AppColors.error),
       );
     }
   }
 
-  String _fmtDate(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-  Color _badgeColor(String category) => switch (category) {
-        'Holiday' => AppColors.error,
-        'Exam' => AppColors.warning,
-        'PTM' => AppColors.primary,
-        'Sports' => AppColors.success,
-        'Cultural' => Colors.purple,
-        _ => AppColors.info,
-      };
+  Color _itemColor(Map<String, dynamic> item) {
+    if (item['itemType'] == 'Holiday') return AppColors.error;
+    final cat = (item['category'] ?? '').toString().toLowerCase();
+    if (cat == 'exam') return AppColors.primary;
+    if (cat == 'ptm') return AppColors.warning;
+    return AppColors.success;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = ref.watch(authProvider).isAdmin;
+    final auth = ref.watch(authProvider);
+    final isAdmin = !auth.isParent && !auth.isTeacher;
+    final isWide = MediaQuery.sizeOf(context).width >= 960;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Events & Holiday Calendar', style: AppTypography.titleMedium),
+        title: const Text('School Calendar & Holidays', style: AppTypography.titleMedium),
         actions: [
-          if (isAdmin) ...[
-            IconButton(
-              tooltip: 'Add Holiday',
-              icon: const Icon(Icons.beach_access_outlined),
-              onPressed: _showAddHolidayDialog,
-            ),
-            IconButton(
-              tooltip: 'Add Event',
-              icon: const Icon(Icons.add_circle_outline),
-              onPressed: _showAddEventDialog,
-            ),
-          ],
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadCalendar,
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, icon: Icon(Icons.calendar_month, size: 16), label: Text('Calendar')),
+              ButtonSegment(value: true, icon: Icon(Icons.view_agenda_outlined, size: 16), label: Text('Agenda')),
+            ],
+            selected: {_agendaView},
+            onSelectionChanged: (v) => setState(() => _agendaView = v.first),
           ),
+          const SizedBox(width: 8),
+          if (isAdmin) ...[
+            OutlinedButton.icon(
+              onPressed: () => _showAddHolidayDialog(initialDate: _selectedDate),
+              icon: const Icon(Icons.beach_access_outlined, size: 16),
+              label: const Text('Holiday'),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: () => _showAddEventDialog(initialDate: _selectedDate),
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Event'),
+            ),
+            const SizedBox(width: 12),
+          ],
         ],
       ),
       body: Column(
         children: [
+          // Month Navigation Bar
           Container(
-            color: AppColors.surface,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            color: AppColors.surface,
             child: Row(
               children: [
-                DropdownButton<int>(
-                  value: _selectedYear,
-                  items: [2025, 2026, 2027]
-                      .map((y) => DropdownMenuItem(value: y, child: Text('$y')))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setState(() => _selectedYear = v);
-                      _loadCalendar();
-                    }
-                  },
+                IconButton(
+                  tooltip: 'Previous Month',
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: () => _changeMonth(-1),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: DropdownButton<int>(
-                    isExpanded: true,
-                    value: _selectedMonth,
-                    items: List.generate(
-                      _monthNames.length,
-                      (idx) => DropdownMenuItem(value: idx, child: Text(_monthNames[idx])),
+                Text(
+                  '${_monthNames[_selectedMonth - 1]} $_selectedYear',
+                  style: AppTypography.titleMedium,
+                ),
+                IconButton(
+                  tooltip: 'Next Month',
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: () => _changeMonth(1),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: _jumpToToday,
+                  child: const Text('Today'),
+                ),
+                const Spacer(),
+                _LegendDot(color: AppColors.error, label: 'Holiday'),
+                const SizedBox(width: 12),
+                _LegendDot(color: AppColors.primary, label: 'Exam'),
+                const SizedBox(width: 12),
+                _LegendDot(color: AppColors.warning, label: 'PTM'),
+                const SizedBox(width: 12),
+                _LegendDot(color: AppColors.success, label: 'Event'),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: AppColors.border),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _agendaView
+                    ? _buildAgendaView(isAdmin)
+                    : isWide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(flex: 3, child: _buildMonthGrid(isAdmin)),
+                              const VerticalDivider(width: 1, color: AppColors.border),
+                              SizedBox(width: 360, child: _buildSelectedDayPanel(isAdmin)),
+                            ],
+                          )
+                        : Column(
+                            children: [
+                              Expanded(flex: 3, child: _buildMonthGrid(isAdmin)),
+                              const Divider(height: 1, color: AppColors.border),
+                              Expanded(flex: 2, child: _buildSelectedDayPanel(isAdmin)),
+                            ],
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMonthGrid(bool isAdmin) {
+    final firstDayOfMonth = DateTime(_selectedYear, _selectedMonth, 1);
+    final daysInMonth = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
+    final leadingEmpty = firstDayOfMonth.weekday % 7; // Sunday = 0
+    final totalCells = ((leadingEmpty + daysInMonth + 6) ~/ 7) * 7;
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        children: [
+          Row(
+            children: _weekdays
+                .map((d) => Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          d,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ))
+                .toList(),
+          ),
+          Expanded(
+            child: GridView.builder(
+              itemCount: totalCells,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 7,
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+                childAspectRatio: 1.15,
+              ),
+              itemBuilder: (context, index) {
+                final dayNum = index - leadingEmpty + 1;
+                if (dayNum < 1 || dayNum > daysInMonth) {
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.background.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    onChanged: (v) {
-                      if (v != null) {
-                        setState(() => _selectedMonth = v);
-                        _loadCalendar();
-                      }
-                    },
+                  );
+                }
+
+                final cellDate = DateTime(_selectedYear, _selectedMonth, dayNum);
+                final isSelected = cellDate == _selectedDate;
+                final isToday = cellDate == todayDate;
+                final dayItems = _itemsForDate(cellDate);
+
+                return InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => setState(() => _selectedDate = cellDate),
+                  onDoubleTap: isAdmin ? () => _showAddEventDialog(initialDate: cellDate) : null,
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? AppColors.primary.withValues(alpha: 0.08)
+                          : AppColors.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isSelected
+                            ? AppColors.primary
+                            : (isToday ? AppColors.success : AppColors.border),
+                        width: isSelected ? 1.8 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: isToday
+                                  ? BoxDecoration(
+                                      color: AppColors.primary,
+                                      borderRadius: BorderRadius.circular(12),
+                                    )
+                                  : null,
+                              child: Text(
+                                '$dayNum',
+                                style: AppTypography.bodySmall.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: isToday ? Colors.white : AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            if (dayItems.length > 2)
+                              Text(
+                                '+${dayItems.length - 2}',
+                                style: AppTypography.bodySmall.copyWith(
+                                  fontSize: 10,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        ...dayItems.take(2).map((item) {
+                          final color = _itemColor(item);
+                          return Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 2),
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              (item['title'] ?? '').toString(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: color,
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSelectedDayPanel(bool isAdmin) {
+    final dayItems = _itemsForDate(_selectedDate);
+    final dateLabel = '${_selectedDate.day} ${_monthNames[_selectedDate.month - 1]} ${_selectedDate.year}';
+
+    return Container(
+      color: AppColors.surface,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.event_note, color: AppColors.primary, size: 20),
+              const SizedBox(width: 8),
+              Expanded(child: Text(dateLabel, style: AppTypography.titleMedium)),
+            ],
+          ),
+          if (isAdmin) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => _showAddEventDialog(initialDate: _selectedDate),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Add Event'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showAddHolidayDialog(initialDate: _selectedDate),
+                    icon: const Icon(Icons.beach_access_outlined, size: 16),
+                    label: const Text('Add Holiday'),
                   ),
                 ),
               ],
             ),
-          ),
-          const Divider(height: 1),
+          ],
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: AppColors.border),
+          const SizedBox(height: 12),
           Expanded(
-            child: _loading
-                ? const AppLoader.page()
-                : _items.isEmpty
-                    ? const Center(child: Text('No events or holidays scheduled for this period.'))
-                    : ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _items.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final item = _items[index];
-                          final category = (item['category'] ?? 'Academic').toString();
-                          final color = _badgeColor(category);
-                          final isEvent = item['itemType'] == 'Event';
-                          final startDate = (item['startDate'] ?? '').toString();
-                          final endDate = (item['endDate'] ?? '').toString();
-                          final dateLabel = startDate == endDate ? startDate : '$startDate to $endDate';
-
-                          return Card(
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: const BorderSide(color: AppColors.border),
-                            ),
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: color.withValues(alpha: 0.12),
-                                child: Icon(
-                                  isEvent ? Icons.event_outlined : Icons.beach_access_outlined,
-                                  color: color,
-                                ),
-                              ),
-                              title: Text(
-                                (item['title'] ?? '').toString(),
-                                style: AppTypography.titleSmall.copyWith(fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const SizedBox(height: 2),
-                                  Text('$dateLabel  •  $category  •  ${item['audience'] ?? 'All'}'),
-                                  if ((item['description'] ?? '').toString().isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: Text(item['description'].toString()),
-                                    ),
-                                ],
-                              ),
-                              trailing: (isAdmin && isEvent)
-                                  ? IconButton(
-                                      icon: const Icon(Icons.delete_outline, color: AppColors.error),
-                                      onPressed: () => _deleteEvent(item['id'].toString()),
-                                    )
-                                  : null,
-                            ),
-                          );
-                        },
-                      ),
+            child: dayItems.isEmpty
+                ? Center(
+                    child: Text(
+                      isAdmin
+                          ? 'No events or holidays on this date.\nClick "Add Event" or "Add Holiday" above.'
+                          : 'No events or holidays scheduled on this date.',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: dayItems.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, idx) => _buildEventCard(dayItems[idx], isAdmin),
+                  ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildAgendaView(bool isAdmin) {
+    if (_items.isEmpty) {
+      return const Center(child: Text('No events or holidays scheduled for this period.'));
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: _items.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (_, idx) => _buildEventCard(_items[idx], isAdmin),
+    );
+  }
+
+  Widget _buildEventCard(Map<String, dynamic> item, bool isAdmin) {
+    final isHoliday = item['itemType'] == 'Holiday';
+    final color = _itemColor(item);
+    final start = (item['startDate'] ?? '').toString().split('T').first;
+    final end = (item['endDate'] ?? '').toString().split('T').first;
+    final dateText = start == end || end.isEmpty ? start : '$start → $end';
+
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: color.withValues(alpha: 0.12),
+          child: Icon(
+            isHoliday ? Icons.beach_access_outlined : Icons.event,
+            color: color,
+            size: 20,
+          ),
+        ),
+        title: Text(item['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$dateText • ${item['category'] ?? 'Event'} • ${item['audience'] ?? 'All'}'),
+            if (item['description'] != null && item['description'].toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(item['description'].toString(), style: const TextStyle(fontSize: 12)),
+              ),
+          ],
+        ),
+        trailing: (isAdmin && !isHoliday)
+            ? IconButton(
+                tooltip: 'Delete',
+                icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                onPressed: () => _deleteItem(item),
+              )
+            : null,
+      ),
+    );
+  }
+
+  static String _fmtDate(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _LegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(label, style: AppTypography.bodySmall),
+      ],
     );
   }
 }

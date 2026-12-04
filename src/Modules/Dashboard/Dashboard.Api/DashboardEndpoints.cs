@@ -162,6 +162,19 @@ public static class DashboardEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).WithName("UpdateSchoolLimits");
 
+        platformGroup.MapPost("/schools/{id:guid}/reset-principal-password", async (
+            Guid id,
+            ResetPrincipalPasswordRequestDto? request,
+            ICommandHandler<ResetPrincipalPasswordCommand, ResetPrincipalPasswordResultDto> handler,
+            CancellationToken ct) =>
+        {
+            var command = new ResetPrincipalPasswordCommand(id, request?.TemporaryPassword);
+            var result = await handler.HandleAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("ResetPrincipalPassword");
+
         return endpoints;
     }
 

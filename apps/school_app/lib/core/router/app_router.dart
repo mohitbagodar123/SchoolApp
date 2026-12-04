@@ -77,6 +77,9 @@ class AppRouter {
         }
         final loc = state.matchedLocation;
         const superAdminOnly = {'/platform/schools', '/admin/onboard'};
+        if (isAuthenticated && isSuperAdmin && !superAdminOnly.contains(loc)) {
+          return '/platform/schools';
+        }
         if (isAuthenticated && !isSuperAdmin && superAdminOnly.contains(loc)) {
           return homeRoute;
         }
@@ -106,6 +109,10 @@ class AppRouter {
         GoRoute(
           path: '/platform/schools',
           builder: (context, state) => const PlatformSchoolsScreen(),
+        ),
+        GoRoute(
+          path: '/admin/onboard',
+          builder: (context, state) => const SchoolOnboardingWizardScreen(),
         ),
         ShellRoute(
           navigatorKey: shellNavigatorKey,
@@ -182,10 +189,6 @@ class AppRouter {
             GoRoute(
               path: '/admin/import',
               builder: (context, state) => const CsvImportWizardScreen(),
-            ),
-            GoRoute(
-              path: '/admin/onboard',
-              builder: (context, state) => const SchoolOnboardingWizardScreen(),
             ),
             GoRoute(
               path: '/homework',

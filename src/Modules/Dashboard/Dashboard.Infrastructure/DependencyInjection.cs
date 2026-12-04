@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<SuspendSchoolCommand>, SuspendSchoolCommandValidator>();
         services.AddScoped<IValidator<ReactivateSchoolCommand>, ReactivateSchoolCommandValidator>();
         services.AddScoped<IValidator<UpdateSchoolLimitsCommand>, UpdateSchoolLimitsCommandValidator>();
+        services.AddScoped<IValidator<ResetPrincipalPasswordCommand>, ResetPrincipalPasswordCommandValidator>();
 
         // Command Handlers
         services.AddScoped<ICommandHandler<AssignTeacherCommand, TeacherAssignmentDto>, AssignTeacherCommandHandler>();
@@ -48,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<SuspendSchoolCommand, bool>, SuspendSchoolCommandHandler>();
         services.AddScoped<ICommandHandler<ReactivateSchoolCommand, bool>, ReactivateSchoolCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateSchoolLimitsCommand, bool>, UpdateSchoolLimitsCommandHandler>();
+        services.AddScoped<ICommandHandler<ResetPrincipalPasswordCommand, ResetPrincipalPasswordResultDto>, ResetPrincipalPasswordCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<GetSchoolAdminDashboardQuery, SchoolAdminDashboardDto>, GetSchoolAdminDashboardQueryHandler>();
