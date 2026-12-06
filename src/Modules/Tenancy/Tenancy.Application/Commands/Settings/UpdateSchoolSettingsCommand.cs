@@ -14,7 +14,6 @@ public record UpdateSchoolSettingsCommand(
     string AttendanceMode,
     TimeSpan CutOffTime,
     string GradingScheme,
-    bool SmsFallbackEnabled,
     List<string> SupportedLanguages) : ICommand<SchoolSettingsDto>;
 
 public class UpdateSchoolSettingsCommandValidator : AbstractValidator<UpdateSchoolSettingsCommand>
@@ -73,7 +72,6 @@ public class UpdateSchoolSettingsCommandHandler : ICommandHandler<UpdateSchoolSe
             command.AttendanceMode,
             command.CutOffTime,
             command.GradingScheme,
-            command.SmsFallbackEnabled,
             command.SupportedLanguages);
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -86,7 +84,6 @@ public class UpdateSchoolSettingsCommandHandler : ICommandHandler<UpdateSchoolSe
             settings.AttendanceMode,
             settings.CutOffTime,
             settings.GradingScheme,
-            settings.SmsFallbackEnabled,
             settings.SupportedLanguages));
     }
 }

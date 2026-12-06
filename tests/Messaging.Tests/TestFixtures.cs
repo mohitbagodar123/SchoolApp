@@ -117,8 +117,6 @@ public class TestTenantService : ITenantService
             "Active",
             null,
             1000,
-            5000,
-            120,
             "admin@greenwood.edu.in",
             "+919876543210",
             DateTimeOffset.UtcNow);
@@ -138,8 +136,6 @@ public class TestTenantService : ITenantService
             "Active",
             null,
             1000,
-            5000,
-            120,
             "admin@greenwood.edu.in",
             "+919876543210",
             DateTimeOffset.UtcNow);
@@ -147,7 +143,7 @@ public class TestTenantService : ITenantService
         return Task.FromResult(new List<SchoolDto> { school });
     }
 
-    public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, int? smsMonthlyCap, CancellationToken cancellationToken = default) =>
+    public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
 
     public Task<bool> SuspendSchoolAsync(Guid schoolId, string reason, CancellationToken cancellationToken = default) =>
@@ -159,8 +155,6 @@ public class TestTenantService : ITenantService
 
 public class TestSchoolSettingsService : ISchoolSettingsService
 {
-    public bool SmsFallbackEnabled { get; set; } = true;
-
     public Task<SchoolSettingsDto?> GetSettingsAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         var dto = new SchoolSettingsDto(
@@ -168,7 +162,6 @@ public class TestSchoolSettingsService : ISchoolSettingsService
             "Daily",
             TimeSpan.FromHours(11),
             "CBSE",
-            SmsFallbackEnabled,
             ["en", "hi"]);
 
         return Task.FromResult<SchoolSettingsDto?>(dto);
@@ -216,35 +209,6 @@ public class TestPushGateway : IPushGateway
 
         SentPushes.Add((deviceToken, title, body));
         return Task.FromResult(new PushResult(true, "fcm-" + Guid.NewGuid().ToString("N")[..12], false, null, null));
-    }
-}
-
-public class TestSmsGateway : ISmsGateway
-{
-    public List<(string Dest, string DltTemplateId, string Body)> SentSms { get; } = new();
-    public bool FailAll { get; set; }
-
-    public Task<SmsResult> SendSmsAsync(
-        Guid tenantId,
-        string destinationNumber,
-        string dltTemplateId,
-        string dltPrincipalEntityId,
-        string dltHeaderId,
-        string messageText,
-        CancellationToken cancellationToken = default)
-    {
-        if (FailAll)
-        {
-            return Task.FromResult(new SmsResult(false, null, "SMS_GATEWAY_DOWN", "Simulated SMS outage."));
-        }
-
-        if (string.IsNullOrWhiteSpace(dltTemplateId))
-        {
-            return Task.FromResult(new SmsResult(false, null, "DLT_TEMPLATE_MISSING", "Missing template id."));
-        }
-
-        SentSms.Add((destinationNumber, dltTemplateId, messageText));
-        return Task.FromResult(new SmsResult(true, "SMS-" + Guid.NewGuid().ToString("N")[..8], null, null));
     }
 }
 

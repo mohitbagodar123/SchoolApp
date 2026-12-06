@@ -114,8 +114,7 @@ public class ReactivateSchoolCommandHandler : ICommandHandler<ReactivateSchoolCo
 
 public record UpdateSchoolLimitsCommand(
     Guid SchoolId,
-    int? MaxStudents = null,
-    int? SmsMonthlyCap = null) : ICommand<bool>;
+    int? MaxStudents = null) : ICommand<bool>;
 
 public class UpdateSchoolLimitsCommandValidator : AbstractValidator<UpdateSchoolLimitsCommand>
 {
@@ -125,10 +124,6 @@ public class UpdateSchoolLimitsCommandValidator : AbstractValidator<UpdateSchool
         When(x => x.MaxStudents.HasValue, () =>
         {
             RuleFor(x => x.MaxStudents!.Value).GreaterThan(0);
-        });
-        When(x => x.SmsMonthlyCap.HasValue, () =>
-        {
-            RuleFor(x => x.SmsMonthlyCap!.Value).GreaterThanOrEqualTo(0);
         });
     }
 }
@@ -156,7 +151,6 @@ public class UpdateSchoolLimitsCommandHandler : ICommandHandler<UpdateSchoolLimi
         var success = await _tenantService.UpdateSchoolLimitsAsync(
             command.SchoolId,
             command.MaxStudents,
-            command.SmsMonthlyCap,
             cancellationToken);
 
         if (!success)
@@ -172,7 +166,7 @@ public class UpdateSchoolLimitsCommandHandler : ICommandHandler<UpdateSchoolLimi
             "LIMITS_UPDATED",
             "SchoolLimits",
             command.SchoolId.ToString(),
-            AfterStateJson: System.Text.Json.JsonSerializer.Serialize(new { command.MaxStudents, command.SmsMonthlyCap })),
+            AfterStateJson: System.Text.Json.JsonSerializer.Serialize(new { command.MaxStudents })),
             cancellationToken);
 
         return Result<bool>.Success(true);

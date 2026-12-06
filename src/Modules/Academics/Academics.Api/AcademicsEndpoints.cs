@@ -6,6 +6,7 @@ using School.Academics.Application.Commands;
 using School.Academics.Application.Commands.Timetable;
 using School.Academics.Application.Queries;
 using School.Academics.Application.Queries.AdmitCards;
+using School.Academics.Application.Queries.ReportCards;
 using School.Academics.Application.Queries.Timetable;
 using School.Academics.Contracts.DTOs;
 using School.SharedKernel.CQRS;
@@ -182,6 +183,22 @@ public static class AcademicsEndpoints
                 ? Results.Ok(new { read = true })
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
         }).RequireAuthorization("perm:reportcards.read").WithName("MarkReportCardRead");
+
+        academics.MapGet("/report-cards/data", async (Guid examId, Guid sectionId, Guid? studentId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetSectionReportCardsDataQuery(examId, sectionId, studentId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:reportcards.read").WithName("GetSectionReportCardsData");
+
+        academics.MapGet("/report-cards/download-pdf", async (Guid examId, Guid sectionId, Guid? studentId, string? lang, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new DownloadSectionReportCardsPdfQuery(examId, sectionId, studentId, lang ?? "en"), ct);
+            return result.IsSuccess
+                ? Results.File(result.Value.FileBytes, "application/pdf", result.Value.FileName)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:reportcards.read").WithName("DownloadSectionReportCardsPdf");
 
         // HW-001 to HW-004: Digital Homework & Daily Class Diary
         academics.MapPost("/homework", async (PublishHomeworkRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>

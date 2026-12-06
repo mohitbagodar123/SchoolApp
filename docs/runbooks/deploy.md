@@ -44,9 +44,6 @@ JWT_ISSUER=https://api.yourdomain.com
 JWT_AUDIENCE=https://api.yourdomain.com
 CORS_ALLOWED_ORIGINS=https://app.yourdomain.com
 
-# SMS / DLT Gateway (e.g., MSG91)
-SMS_PROVIDER=MSG91
-
 # Platform SuperAdmin (Restrictive Login & School Onboarding)
 SuperAdmin__Email=founder@yourdomain.com
 SuperAdmin__Password=<strong-superadmin-password>

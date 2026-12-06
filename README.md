@@ -21,7 +21,7 @@ Vidyalaya is an offline-first, multi-tenant School Management platform engineere
 | **WP5** | Student Records, AES Field Encryption & DPDP Consent | ✅ Complete | 10 tests |
 | **WP6** | Attendance Engine, Offline Sync & Cut-Off Rules | ✅ Complete | 15 tests |
 | **WP7** | Academics, CBSE 9-Pt Grading & QuestPDF Report Cards | ✅ Complete | 23 tests |
-| **WP8** | Messaging, DLT-Compliant SMS & Background Outbox Worker | ✅ Complete | 15 tests |
+| **WP8** | Push and In-App Messaging & Background Outbox Worker | ✅ Complete | 15 tests |
 | **WP9** | Admin Dashboard, Audit Log & Platform Operator Console | ✅ Complete | 19 tests |
 | **WP10** | Flutter Client Monorepo, Offline Drift & Sync Engine | ✅ Complete | Client scaffold |
 | **WP11** | Flutter Feature Screens (Attendance, Marks, Parent Portal, Timetable, Fees, Admit/ID Cards) | ✅ Complete | Feature screens |
@@ -38,7 +38,7 @@ Vidyalaya is an offline-first, multi-tenant School Management platform engineere
 - **Append-Only Audit Log**: Strict immutable audit logging (`ADM-004`, `PLT-006`) with database role restricted to `INSERT` and `SELECT` only.
 - **Offline-First Classroom Ops**: Drift + SQLite on Android/Windows desktop with UUIDv7 IDs, client-side change journals, and two-way sync protocol (`/sync/push`, `/sync/pull`).
 - **CBSE 9-Point Grading & QuestPDF**: High-fidelity A4 report cards generated using QuestPDF with bilingual English and Hindi (Devanagari) font embedding.
-- **Indian DLT Compliance**: SMS pipeline enforcing mandatory Principal Entity ID, Header ID, and registered DLT Template IDs with tenant monthly SMS quotas.
+- **App Notifications**: Firebase push notifications with an in-app inbox when a parent has no active push token.
 - **Self-Hosted Deployment Target**: Engineered for local **Proxmox Virtual Environment (PVE)** running on Debian/Ubuntu VM/LXC with Docker Compose, MinIO, and Caddy reverse proxy.
 
 ---

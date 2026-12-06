@@ -70,24 +70,17 @@ public class FanOutAndRetryTests
     }
 
     [Fact]
-    public async Task DispatchDeliveries_FCMUnregistered_InvalidatesTokenAndFallsBackToSms()
+    public async Task DispatchDeliveries_FCMUnregistered_InvalidatesTokenWithoutSmsFallback()
     {
         var (db, tenantId, _) = TestContextFactory.CreateInMemory();
         var pushGateway = new TestPushGateway();
-        var smsGateway = new TestSmsGateway();
         var tokenRegistry = new TestDeviceTokenRegistry();
-        var studentDirectory = new TestStudentDirectory();
-        var guardianLinks = new TestGuardianLinks();
 
         var studentId = Guid.CreateVersion7();
         var guardianId = Guid.CreateVersion7();
         var unregisteredToken = "unregistered:device_token_xyz";
 
         tokenRegistry.Tokens[guardianId] = unregisteredToken;
-        guardianLinks.StudentGuardians[studentId] = [
-            new GuardianLinkDto(guardianId, "Sunil Gupta", "+919877788899", "Father", true, true)
-        ];
-
         var notification = Notification.Create(
             tenantId,
             Guid.Empty,
@@ -115,11 +108,7 @@ public class FanOutAndRetryTests
         var handler = new DispatchDeliveriesCommandHandler(
             db,
             pushGateway,
-            smsGateway,
-            tokenRegistry,
-            studentDirectory,
-            guardianLinks,
-            NullLogger<DispatchDeliveriesCommandHandler>.Instance);
+            tokenRegistry);
 
         await handler.HandleAsync(new DispatchDeliveriesCommand(), CancellationToken.None);
 
@@ -131,11 +120,7 @@ public class FanOutAndRetryTests
         failedPush.Status.Should().Be(DeliveryStatus.Failed);
         failedPush.ErrorCode.Should().Be("UNREGISTERED");
 
-        // Immediate SMS fallback queued
-        var smsFallback = await db.Deliveries.FirstOrDefaultAsync(d => d.Channel == DeliveryChannel.Sms && d.RecipientId == guardianId);
-        smsFallback.Should().NotBeNull();
-        smsFallback!.Destination.Should().Be("+919877788899");
-        smsFallback.Status.Should().Be(DeliveryStatus.Queued);
+        (await db.Deliveries.CountAsync(d => d.RecipientId == guardianId)).Should().Be(1);
     }
 
     [Fact]
@@ -233,65 +218,6 @@ public class FanOutAndRetryTests
     }
 
     [Fact]
-    public async Task ProcessSmsFallback_UnacknowledgedPushAfter3Minutes_CreatesSmsDelivery()
-    {
-        var (db, tenantId, _) = TestContextFactory.CreateInMemory();
-        var settingsService = new TestSchoolSettingsService { SmsFallbackEnabled = true };
-        var guardianLinks = new TestGuardianLinks();
-
-        var studentId = Guid.CreateVersion7();
-        var guardianId = Guid.CreateVersion7();
-
-        guardianLinks.StudentGuardians[studentId] = [
-            new GuardianLinkDto(guardianId, "Naveen Kumar", "+919866677788", "Father", true, true)
-        ];
-
-        var notification = Notification.Create(
-            tenantId,
-            Guid.Empty,
-            "System",
-            NotificationType.AbsenceAlert,
-            NotificationPriority.Critical,
-            "Absence Alert",
-            "Student absent",
-            AudienceType.Student,
-            targetId: studentId);
-        db.Notifications.Add(notification);
-
-        // Push delivery dispatched 4 minutes ago without delivery ack
-        var pushDelivery = Delivery.Create(
-            tenantId,
-            notification.Id,
-            guardianId,
-            "Guardian",
-            DeliveryChannel.Push,
-            "token_no_ack",
-            "en",
-            "dedupe_fallback_3min");
-        pushDelivery.MarkDispatched("fcm-msg-old", DateTimeOffset.UtcNow.AddMinutes(-4));
-        db.Deliveries.Add(pushDelivery);
-        await db.SaveChangesAsync();
-
-        var handler = new ProcessSmsFallbackCommandHandler(
-            db,
-            settingsService,
-            guardianLinks,
-            NullLogger<ProcessSmsFallbackCommandHandler>.Instance);
-
-        var result = await handler.HandleAsync(new ProcessSmsFallbackCommand(), CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(1);
-
-        // ATT-012: Fallback SMS delivery created
-        var fallbackSms = await db.Deliveries.FirstOrDefaultAsync(
-            d => d.Channel == DeliveryChannel.Sms && d.RecipientId == guardianId);
-        fallbackSms.Should().NotBeNull();
-        fallbackSms!.Destination.Should().Be("+919866677788");
-        fallbackSms.Status.Should().Be(DeliveryStatus.Queued);
-    }
-
-    [Fact]
     public async Task DispatchDeliveries_WhenTenantContextIsNull_ShouldNotThrowNullableException()
     {
         var dbName = Guid.NewGuid().ToString();
@@ -305,11 +231,7 @@ public class FanOutAndRetryTests
         var handler = new DispatchDeliveriesCommandHandler(
             db,
             new TestPushGateway(),
-            new TestSmsGateway(),
-            new TestDeviceTokenRegistry(),
-            new TestStudentDirectory(),
-            new TestGuardianLinks(),
-            NullLogger<DispatchDeliveriesCommandHandler>.Instance);
+            new TestDeviceTokenRegistry());
 
         var result = await handler.HandleAsync(new DispatchDeliveriesCommand(50), CancellationToken.None);
 

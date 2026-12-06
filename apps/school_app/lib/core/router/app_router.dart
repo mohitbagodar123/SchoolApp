@@ -13,6 +13,7 @@ import '../../features/platform/presentation/platform_schools_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/dashboard/presentation/teacher_dashboard_screen.dart';
 import '../../features/fees/presentation/fees_screen.dart';
+import '../../features/financial_growth/presentation/financial_growth_screen.dart';
 import '../../features/homework/presentation/homework_screen.dart';
 import '../../features/leave/presentation/leave_requests_screen.dart';
 import '../../features/marks/presentation/marks_approval_screen.dart';
@@ -90,7 +91,7 @@ class AppRouter {
           }
         }
         if (isAuthenticated && isTeacher) {
-          const adminOnly = {'/dashboard', '/master-data', '/admin/import', '/admin/onboard', '/marks/approval', '/fees', '/staff-board', '/payroll'};
+          const adminOnly = {'/dashboard', '/master-data', '/admin/import', '/admin/onboard', '/marks/approval', '/fees', '/finance/growth', '/staff-board', '/payroll'};
           if (adminOnly.contains(loc)) {
             return '/teacher';
           }
@@ -201,6 +202,10 @@ class AppRouter {
             GoRoute(
               path: '/fees',
               builder: (context, state) => const FeesScreen(),
+            ),
+            GoRoute(
+              path: '/finance/growth',
+              builder: (context, state) => const FinancialGrowthScreen(),
             ),
             GoRoute(
               path: '/master-data',

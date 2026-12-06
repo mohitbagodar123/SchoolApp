@@ -169,9 +169,9 @@ public class CertificatesAndUdiseExportTests
     {
         public Task<bool> IsTenantActiveAsync(Guid tenantId, CancellationToken ct = default) => Task.FromResult(true);
         public Task<SchoolDto?> GetSchoolByIdAsync(Guid tenantId, CancellationToken ct = default) =>
-            Task.FromResult<SchoolDto?>(new SchoolDto(tenantId, "Vidyalaya Demo School", "VDS001", "CBSE", "Asia/Kolkata", ["en", "hi"], "Active", null, 1000, 5000, 0, "admin@vidyalaya.edu", "+919876543210", DateTimeOffset.UtcNow));
+            Task.FromResult<SchoolDto?>(new SchoolDto(tenantId, "Vidyalaya Demo School", "VDS001", "CBSE", "Asia/Kolkata", ["en", "hi"], "Active", null, 1000, "admin@vidyalaya.edu", "+919876543210", DateTimeOffset.UtcNow));
         public Task<List<SchoolDto>> GetAllSchoolsAsync(CancellationToken ct = default) => Task.FromResult(new List<SchoolDto>());
-        public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, int? smsMonthlyCap, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, CancellationToken ct = default) => Task.FromResult(true);
         public Task<bool> SuspendSchoolAsync(Guid schoolId, string reason, CancellationToken ct = default) => Task.FromResult(true);
         public Task<bool> ReactivateSchoolAsync(Guid schoolId, CancellationToken ct = default) => Task.FromResult(true);
     }

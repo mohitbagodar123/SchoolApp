@@ -21,9 +21,9 @@ class AuthInterceptor extends QueuedInterceptor {
 
   @override
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
-    // Skip auth header for login and OTP endpoints
+    // Skip auth header for unauthenticated login endpoints.
     final path = options.path;
-    if (path.contains('/api/v1/auth/otp') ||
+    if (path.contains('/api/v1/auth/parent/login') ||
         path.contains('/api/v1/auth/staff/login') ||
         path.contains('/api/v1/auth/refresh')) {
       return handler.next(options);

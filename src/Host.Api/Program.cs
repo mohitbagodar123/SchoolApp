@@ -42,18 +42,14 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Supply dev-only fallback secrets exclusively in Development; fail closed in non-Development
 const string devJwtFallback = "default_development_secret_signing_key_at_least_32_chars_2026";
-const string devOtpFallback = "vidyalaya_dev_otp_hmac_key_at_least_32_chars_2026";
 const string devWebhookFallback = "vidyalaya_fee_webhook_secret_2026";
-const string devSmsWebhookFallback = "vidyalaya_sms_dlr_webhook_secret_2026";
 const string devEncFallback = "vidyalaya_aes_256_encryption_key_sample_2026_at_least_32";
 
 if (builder.Environment.IsDevelopment())
 {
     var devOverrides = new Dictionary<string, string?>();
     if (string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"])) devOverrides["Jwt:SigningKey"] = devJwtFallback;
-    if (string.IsNullOrWhiteSpace(builder.Configuration["Otp:SecretKey"])) devOverrides["Otp:SecretKey"] = devOtpFallback;
     if (string.IsNullOrWhiteSpace(builder.Configuration["Fees:WebhookSecret"])) devOverrides["Fees:WebhookSecret"] = devWebhookFallback;
-    if (string.IsNullOrWhiteSpace(builder.Configuration["Messaging:DlrWebhookSecret"])) devOverrides["Messaging:DlrWebhookSecret"] = devSmsWebhookFallback;
     if (string.IsNullOrWhiteSpace(builder.Configuration["Security:EncryptionKey"])) devOverrides["Security:EncryptionKey"] = devEncFallback;
     if (devOverrides.Count > 0)
     {
@@ -63,9 +59,7 @@ if (builder.Environment.IsDevelopment())
 else
 {
     ValidateRequiredSecret(builder.Configuration, "Jwt:SigningKey", 32, devJwtFallback);
-    ValidateRequiredSecret(builder.Configuration, "Otp:SecretKey", 32, devOtpFallback);
     ValidateRequiredSecret(builder.Configuration, "Fees:WebhookSecret", 32, devWebhookFallback);
-    ValidateRequiredSecret(builder.Configuration, "Messaging:DlrWebhookSecret", 32, devSmsWebhookFallback);
     ValidateRequiredSecret(builder.Configuration, "Security:EncryptionKey", 32, devEncFallback);
     if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Default")))
     {

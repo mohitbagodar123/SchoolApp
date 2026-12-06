@@ -588,7 +588,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Reminders dispatched: ${res['dispatchedReminders']} SMS/Push queued.'),
+          content: Text('Reminders dispatched: ${res['dispatchedReminders']} app notifications queued.'),
           backgroundColor: AppColors.success,
         ),
       );

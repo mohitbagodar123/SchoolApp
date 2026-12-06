@@ -144,6 +144,29 @@ public static class DatabaseInitializer
             upgradeCmd.CommandText = """
                 ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "MustChangePassword" boolean NOT NULL DEFAULT false;
 
+                CREATE TABLE IF NOT EXISTS dashboard.school_expenses (
+                    "Id" uuid NOT NULL,
+                    "Title" character varying(200) NOT NULL,
+                    "Category" character varying(50) NOT NULL,
+                    "Amount" numeric(18,2) NOT NULL,
+                    "ExpenseDate" date NOT NULL,
+                    "PaymentMode" character varying(40) NOT NULL,
+                    "VendorName" character varying(160),
+                    "ReferenceNumber" character varying(100),
+                    "Notes" character varying(500),
+                    "IsVoided" boolean NOT NULL DEFAULT false,
+                    "VoidedAt" timestamp with time zone,
+                    "VoidReason" character varying(300),
+                    "TenantId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    CONSTRAINT "PK_school_expenses" PRIMARY KEY ("Id")
+                );
+                CREATE INDEX IF NOT EXISTS "IX_school_expenses_TenantId_ExpenseDate" ON dashboard.school_expenses ("TenantId", "ExpenseDate");
+                CREATE INDEX IF NOT EXISTS "IX_school_expenses_TenantId_Category" ON dashboard.school_expenses ("TenantId", "Category");
+                GRANT SELECT, INSERT, UPDATE, DELETE ON dashboard.school_expenses TO school_app, school_admin_bypass;
+
                 CREATE TABLE IF NOT EXISTS attendance.leave_requests (
                     "Id" uuid NOT NULL,
                     "StudentId" uuid NOT NULL,
@@ -268,7 +291,6 @@ public static class DatabaseInitializer
                 ALTER TABLE academics.exam_subjects ADD COLUMN IF NOT EXISTS "EndTime" character varying(20);
                 ALTER TABLE academics.exam_subjects ADD COLUMN IF NOT EXISTS "RoomNumber" character varying(50);
 
-                ALTER TABLE identity.otp_challenges ALTER COLUMN "RowVersion" SET DEFAULT 0;
                 ALTER TABLE identity.device_sessions ALTER COLUMN "RowVersion" SET DEFAULT 0;
                 ALTER TABLE identity.memberships ALTER COLUMN "RowVersion" SET DEFAULT 0;
                 ALTER TABLE identity.users ALTER COLUMN "RowVersion" SET DEFAULT 0;

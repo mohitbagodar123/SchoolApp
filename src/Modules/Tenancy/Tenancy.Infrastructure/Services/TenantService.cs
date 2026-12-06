@@ -52,8 +52,6 @@ public class TenantService : ITenantService
             school.Status,
             school.SuspensionReason,
             school.MaxStudents,
-            school.SmsMonthlyCap,
-            school.SmsUsedThisMonth,
             school.ContactEmail,
             school.ContactMobile,
             school.CreatedAt);
@@ -78,14 +76,12 @@ public class TenantService : ITenantService
             s.Status,
             s.SuspensionReason,
             s.MaxStudents,
-            s.SmsMonthlyCap,
-            s.SmsUsedThisMonth,
             s.ContactEmail,
             s.ContactMobile,
             s.CreatedAt)).ToList();
     }
 
-    public async Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, int? smsMonthlyCap, CancellationToken cancellationToken = default)
+    public async Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, CancellationToken cancellationToken = default)
     {
         using var scope = _systemScope.Begin("Update school limits via system scope");
 
@@ -93,8 +89,7 @@ public class TenantService : ITenantService
         if (school is null) return false;
 
         var targetMax = maxStudents ?? school.MaxStudents;
-        var targetSms = smsMonthlyCap ?? school.SmsMonthlyCap;
-        school.UpdateLimits(targetMax, targetSms);
+        school.UpdateLimits(targetMax);
         await _db.SaveChangesAsync(cancellationToken);
         return true;
     }
@@ -151,7 +146,6 @@ public class SchoolSettingsService : ISchoolSettingsService
                 "Daily",
                 new TimeSpan(11, 0, 0),
                 "Percentage",
-                true,
                 ["en", "hi"]);
         }
 
@@ -160,7 +154,6 @@ public class SchoolSettingsService : ISchoolSettingsService
             settings.AttendanceMode,
             settings.CutOffTime,
             settings.GradingScheme,
-            settings.SmsFallbackEnabled,
             settings.SupportedLanguages);
     }
 

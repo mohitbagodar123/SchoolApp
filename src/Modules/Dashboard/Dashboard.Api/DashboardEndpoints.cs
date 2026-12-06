@@ -30,6 +30,66 @@ public static class DashboardEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).WithName("GetSchoolAdminDashboard");
 
+        adminGroup.MapGet("/financial-growth", async (
+            string? period,
+            IQueryHandler<GetPrincipalFinancialGrowthQuery, PrincipalFinancialGrowthDto> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(new GetPrincipalFinancialGrowthQuery(period ?? "6m"), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("GetPrincipalFinancialGrowth");
+
+        adminGroup.MapGet("/expenses", async (
+            DateOnly? fromDate,
+            DateOnly? toDate,
+            string? category,
+            bool? includeVoided,
+            IQueryHandler<GetSchoolExpensesQuery, List<SchoolExpenseDto>> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(
+                new GetSchoolExpensesQuery(fromDate, toDate, category, includeVoided ?? false),
+                ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("GetSchoolExpenses");
+
+        adminGroup.MapPost("/expenses", async (
+            RecordSchoolExpenseRequestDto req,
+            ICommandDispatcher dispatcher,
+            CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(
+                new RecordSchoolExpenseCommand(
+                    req.Title,
+                    req.Category,
+                    req.Amount,
+                    req.ExpenseDate,
+                    req.PaymentMode,
+                    req.VendorName,
+                    req.ReferenceNumber,
+                    req.Notes),
+                ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("RecordSchoolExpense");
+
+        adminGroup.MapPost("/expenses/{id:guid}/void", async (
+            Guid id,
+            VoidSchoolExpenseRequestDto? req,
+            ICommandDispatcher dispatcher,
+            CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new VoidSchoolExpenseCommand(id, req?.Reason), ct);
+            return result.IsSuccess
+                ? Results.Ok(new { voided = true })
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("VoidSchoolExpense");
+
         // 2. Teacher Assignments (ADM-002)
         var assignmentGroup = endpoints.MapGroup("/api/v1/dashboard/teacher-assignments")
             .WithTags("Dashboard - Teacher Assignments")
@@ -155,7 +215,7 @@ public static class DashboardEndpoints
             ICommandHandler<UpdateSchoolLimitsCommand, bool> handler,
             CancellationToken ct) =>
         {
-            var command = new UpdateSchoolLimitsCommand(id, request.MaxStudents, request.SmsMonthlyCap);
+            var command = new UpdateSchoolLimitsCommand(id, request.MaxStudents);
             var result = await handler.HandleAsync(command, ct);
             return result.IsSuccess
                 ? Results.NoContent()

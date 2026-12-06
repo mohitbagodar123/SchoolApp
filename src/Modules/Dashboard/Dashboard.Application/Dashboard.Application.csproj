@@ -16,6 +16,8 @@
     <ProjectReference Include="..\..\Academics\Academics.Contracts\Academics.Contracts.csproj" />
     <ProjectReference Include="..\..\Messaging\Messaging.Contracts\Messaging.Contracts.csproj" />
     <ProjectReference Include="..\..\Audit\Audit.Contracts\Audit.Contracts.csproj" />
+    <ProjectReference Include="..\..\Fees\Fees.Contracts\Fees.Contracts.csproj" />
+    <ProjectReference Include="..\..\Payroll\Payroll.Contracts\Payroll.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

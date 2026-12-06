@@ -33,7 +33,6 @@ public class TestSchoolSettingsService : ISchoolSettingsService
             "Daily",
             CutOffTime,
             "CBSE",
-            true,
             ["en", "hi"]);
         return Task.FromResult<SchoolSettingsDto?>(dto);
     }

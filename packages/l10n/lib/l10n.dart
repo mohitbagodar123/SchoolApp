@@ -20,8 +20,6 @@ class VidyalayaLocalizations {
   String get appTitle => isHindi ? 'विद्यालय' : 'Vidyalaya';
   String get loginTitle => isHindi ? 'लॉग इन करें' : 'Sign In';
   String get mobileNumberLabel => isHindi ? 'मोबाइल नंबर' : 'Mobile Number';
-  String get requestOtpButton => isHindi ? 'ओटीपी भेजें' : 'Send OTP';
-  String get verifyOtpButton => isHindi ? 'सत्यापित करें' : 'Verify & Sign In';
   String get staffLoginTab => isHindi ? 'कर्मचारी लॉगिन' : 'Staff Login';
   String get parentLoginTab => isHindi ? 'अभिभावक / छात्र' : 'Parent / Student';
   String get offlineBanner => isHindi

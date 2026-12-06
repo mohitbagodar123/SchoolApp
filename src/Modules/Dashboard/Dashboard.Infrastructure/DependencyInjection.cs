@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<ReactivateSchoolCommand>, ReactivateSchoolCommandValidator>();
         services.AddScoped<IValidator<UpdateSchoolLimitsCommand>, UpdateSchoolLimitsCommandValidator>();
         services.AddScoped<IValidator<ResetPrincipalPasswordCommand>, ResetPrincipalPasswordCommandValidator>();
+        services.AddScoped<IValidator<RecordSchoolExpenseCommand>, RecordSchoolExpenseCommandValidator>();
 
         // Command Handlers
         services.AddScoped<ICommandHandler<AssignTeacherCommand, TeacherAssignmentDto>, AssignTeacherCommandHandler>();
@@ -50,6 +51,8 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<ReactivateSchoolCommand, bool>, ReactivateSchoolCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateSchoolLimitsCommand, bool>, UpdateSchoolLimitsCommandHandler>();
         services.AddScoped<ICommandHandler<ResetPrincipalPasswordCommand, ResetPrincipalPasswordResultDto>, ResetPrincipalPasswordCommandHandler>();
+        services.AddScoped<ICommandHandler<RecordSchoolExpenseCommand, SchoolExpenseDto>, RecordSchoolExpenseCommandHandler>();
+        services.AddScoped<ICommandHandler<VoidSchoolExpenseCommand, bool>, VoidSchoolExpenseCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<GetSchoolAdminDashboardQuery, SchoolAdminDashboardDto>, GetSchoolAdminDashboardQueryHandler>();
@@ -57,6 +60,8 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetSubstituteGrantsQuery, List<SubstituteGrantDto>>, GetSubstituteGrantsQueryHandler>();
         services.AddScoped<IQueryHandler<GetPlatformOverviewQuery, PlatformOverviewDto>, GetPlatformOverviewQueryHandler>();
         services.AddScoped<IQueryHandler<GetPlatformSchoolsQuery, List<PlatformSchoolSummaryDto>>, GetPlatformSchoolsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetSchoolExpensesQuery, List<SchoolExpenseDto>>, GetSchoolExpensesQueryHandler>();
+        services.AddScoped<IQueryHandler<GetPrincipalFinancialGrowthQuery, PrincipalFinancialGrowthDto>, GetPrincipalFinancialGrowthQueryHandler>();
 
         return services;
     }

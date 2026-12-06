@@ -9,8 +9,10 @@ import '../../../core/utils/file_download_helper.dart';
 import '../../master_data/models/class_item.dart';
 import '../../parent_portal/presentation/widgets/parent_child_selector.dart';
 import '../models/admit_card_item.dart';
+import '../models/report_card_item.dart';
 import 'widgets/admit_card_preview_card.dart';
 import 'widgets/id_card_preview_card.dart';
+import 'widgets/report_card_preview_card.dart';
 
 class AdmitCardsHubScreen extends ConsumerStatefulWidget {
   const AdmitCardsHubScreen({super.key});
@@ -37,11 +39,13 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
 
   List<StudentAdmitCardItem> _admitCards = [];
   List<StudentIdCardItem> _idCards = [];
+  List<StudentReportCardItem> _reportCards = [];
+  bool _isPublishingReports = false;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
         setState(() {});
@@ -137,6 +141,16 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
             .whereType<Map<String, dynamic>>()
             .map((j) => StudentAdmitCardItem.fromJson(j))
             .toList();
+
+        final rawReportCards = await client.getSectionReportCardData(
+          examId: _selectedExamId!,
+          sectionId: _selectedSectionId!,
+          studentId: _parentStudentId,
+        );
+        _reportCards = rawReportCards
+            .whereType<Map<String, dynamic>>()
+            .map((j) => StudentReportCardItem.fromJson(j))
+            .toList();
       }
 
       if (_selectedSectionId != null) {
@@ -150,7 +164,7 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
             .toList();
       }
 
-      if (_admitCards.isEmpty && _idCards.isEmpty && ref.read(authProvider).isDemoMode) {
+      if (_admitCards.isEmpty && _idCards.isEmpty && _reportCards.isEmpty && ref.read(authProvider).isDemoMode) {
         _populateDemoData();
       }
 
@@ -333,6 +347,35 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
         validUntil: '31/03/2027',
       ),
     ];
+
+    _reportCards = [
+      const StudentReportCardItem(
+        id: 'rc-001',
+        studentId: 'std-001',
+        studentName: 'Aarav Sharma',
+        admissionNumber: 'DPS/2026/001',
+        rollNumber: '10101',
+        className: 'Class 10',
+        sectionName: 'A',
+        schoolName: 'Delhi Public School, R.K. Puram',
+        schoolBoard: 'CBSE',
+        academicYearName: '2026-2027',
+        examName: 'Term 1 Mid-Year Examination',
+        subjects: [
+          ReportCardSubjectScoreItem(subjectName: 'English Communicative', subjectCode: '101', maxMarks: 100, passingMarks: 33, marksObtained: 92, gradeLabel: 'A1'),
+          ReportCardSubjectScoreItem(subjectName: 'Mathematics Standard', subjectCode: '041', maxMarks: 100, passingMarks: 33, marksObtained: 95, gradeLabel: 'A1'),
+          ReportCardSubjectScoreItem(subjectName: 'Science', subjectCode: '086', maxMarks: 100, passingMarks: 33, marksObtained: 91, gradeLabel: 'A1'),
+        ],
+        totalMarksObtained: 278,
+        maxPossibleMarks: 300,
+        percentage: 92.67,
+        overallGrade: 'A1',
+        rank: 1,
+        attendanceDaysTotal: 110,
+        attendanceDaysPresent: 104,
+        attendancePercentage: 94.5,
+      ),
+    ];
   }
 
   Future<void> _downloadAndSavePdf(
@@ -431,6 +474,80 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
     );
   }
 
+  Future<void> _downloadBulkReportCards() async {
+    final examId = _selectedExamId;
+    final sectionId = _selectedSectionId;
+    if (examId == null || sectionId == null) return;
+    final client = ref.read(apiClientProvider);
+    final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+    await _downloadAndSavePdf(
+      'report-cards-section.pdf',
+      () => client.downloadSectionReportCardPdf(examId: examId, sectionId: sectionId, lang: lang),
+    );
+  }
+
+  Future<void> _downloadSingleReportCard(StudentReportCardItem card) async {
+    final examId = _selectedExamId;
+    final sectionId = _selectedSectionId;
+    if (examId == null || sectionId == null) return;
+    final client = ref.read(apiClientProvider);
+    final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+    final safeAdm = card.admissionNumber.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    await _downloadAndSavePdf(
+      'report-card-$safeAdm.pdf',
+      () => client.downloadSectionReportCardPdf(
+        examId: examId,
+        sectionId: sectionId,
+        studentId: card.studentId,
+        lang: lang,
+      ),
+    );
+  }
+
+  Future<void> _publishReportCardsToParents() async {
+    final examId = _selectedExamId;
+    final sectionId = _selectedSectionId;
+    if (examId == null || sectionId == null) return;
+
+    if (ref.read(authProvider).isDemoMode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Demo mode: Report cards published to parents.'), backgroundColor: AppColors.success),
+      );
+      return;
+    }
+
+    setState(() => _isPublishingReports = true);
+    try {
+      final client = ref.read(apiClientProvider);
+      final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+      final published = await client.generateAndPublishReportCards(
+        examId: examId,
+        sectionId: sectionId,
+        lang: lang,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Published ${published.length} report card(s) to parents.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      await _fetchActiveData();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to publish report cards.')),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isPublishingReports = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = VidyalayaLocalizations.of(context);
@@ -455,10 +572,21 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
           c.admissionNumber.toLowerCase().contains(q);
     }).toList();
 
+    final filteredReportCards = _reportCards.where((c) {
+      if (_searchQuery.isEmpty) return true;
+      final q = _searchQuery.toLowerCase();
+      return c.studentName.toLowerCase().contains(q) ||
+          c.rollNumber.toLowerCase().contains(q) ||
+          c.admissionNumber.toLowerCase().contains(q);
+    }).toList();
+
+    final auth = ref.watch(authProvider);
+    final isPrincipalOrAdmin = !auth.isParent && !auth.isTeacher;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          isHindi ? 'प्रवेश पत्र एवं पहचान पत्र' : 'Admit Cards & ID Cards',
+          isHindi ? 'पत्र एवं रिपोर्ट कार्ड' : 'Cards & Report Cards',
           style: AppTypography.titleLarge.copyWith(fontWeight: FontWeight.bold),
         ),
         bottom: TabBar(
@@ -474,6 +602,10 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
             Tab(
               icon: const Icon(Icons.credit_card_outlined),
               text: isHindi ? 'छात्र पहचान पत्र' : 'Student ID Cards',
+            ),
+            Tab(
+              icon: const Icon(Icons.assessment_outlined),
+              text: isHindi ? 'रिपोर्ट कार्ड' : 'Report Cards',
             ),
           ],
         ),
@@ -506,8 +638,8 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                // Exam Dropdown (Visible on Tab 0)
-                if (_tabController.index == 0 && _exams.isNotEmpty)
+                // Exam Dropdown (Visible on Admit Cards & Report Cards tabs)
+                if ((_tabController.index == 0 || _tabController.index == 2) && _exams.isNotEmpty)
                   DropdownButton<String>(
                     value: _selectedExamId,
                     hint: const Text('Select Exam'),
@@ -590,13 +722,35 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
                     label: Text(isHindi ? 'सभी प्रवेश पत्र (PDF)' : 'Print All Admit Cards (PDF)'),
                     style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
                   )
-                else
+                else if (_tabController.index == 1)
                   FilledButton.icon(
                     onPressed: _downloadBulkIdCards,
                     icon: const Icon(Icons.badge, size: 18),
                     label: Text(isHindi ? 'सभी पहचान पत्र (PDF)' : 'Print Section ID Cards (PDF)'),
                     style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+                  )
+                else ...[
+                  FilledButton.icon(
+                    onPressed: filteredReportCards.isEmpty ? null : _downloadBulkReportCards,
+                    icon: const Icon(Icons.print, size: 18),
+                    label: Text(isHindi ? 'सभी रिपोर्ट कार्ड (PDF)' : 'Print All Report Cards (PDF)'),
+                    style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
                   ),
+                  if (isPrincipalOrAdmin)
+                    OutlinedButton.icon(
+                      onPressed: (_isPublishingReports || filteredReportCards.isEmpty)
+                          ? null
+                          : _publishReportCardsToParents,
+                      icon: _isPublishingReports
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.send_outlined, size: 18),
+                      label: Text(isHindi ? 'अभिभावकों को भेजें' : 'Publish to Parents'),
+                    ),
+                ],
               ],
             ),
           ),
@@ -656,6 +810,32 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
                                       onDownloadPdf: () => _downloadSingleIdCard(card),
                                     );
                                   },
+                                );
+                              },
+                            ),
+
+                      // Tab 3: Report Cards
+                      filteredReportCards.isEmpty
+                          ? Center(
+                              child: Text(
+                                auth.isParent
+                                    ? (isHindi
+                                        ? 'इस परीक्षा के लिए रिपोर्ट कार्ड अभी प्रकाशित नहीं हुआ है।'
+                                        : 'Report card not published yet for this exam.')
+                                    : (isHindi
+                                        ? 'इस चयन के लिए कोई रिपोर्ट कार्ड नहीं मिला।'
+                                        : 'No Report Cards found for this selection.'),
+                                style: AppTypography.bodyMedium,
+                              ),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: filteredReportCards.length,
+                              itemBuilder: (context, index) {
+                                final card = filteredReportCards[index];
+                                return ReportCardPreviewCard(
+                                  card: card,
+                                  onDownloadPdf: () => _downloadSingleReportCard(card),
                                 );
                               },
                             ),

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using School.Payroll.Application.Commands;
 using School.Payroll.Application.Common;
 using School.Payroll.Application.Queries;
+using School.Payroll.Contracts;
 using School.Payroll.Contracts.DTOs;
 using School.Payroll.Infrastructure.Persistence;
 using School.Payroll.Infrastructure.Services;
@@ -34,6 +35,7 @@ public static class DependencyInjection
         }
 
         services.AddScoped<IPayrollDbContext>(sp => sp.GetRequiredService<PayrollDbContext>());
+        services.AddScoped<IPayrollAnalyticsService, PayrollAnalyticsService>();
         services.AddScoped<IPayslipPdfGenerator, QuestPdfPayslipGenerator>();
 
         // Validators

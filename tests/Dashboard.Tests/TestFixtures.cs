@@ -68,7 +68,6 @@ public class MockMessagingService : IMessagingService
     public Task<NotificationDto?> SendTargetedNotificationAsync(Guid tenantId, string title, string body, string type, string priority, string audienceType, Guid? targetId = null, List<Guid>? specificRecipientIds = null, string? targetRoute = null, Dictionary<string, string>? metadata = null, CancellationToken cancellationToken = default) => Task.FromResult<NotificationDto?>(null);
     public Task<List<InboxItemDto>> GetInboxAsync(Guid tenantId, Guid userId, int page = 1, int pageSize = 50, CancellationToken cancellationToken = default) => Task.FromResult(new List<InboxItemDto>());
     public Task<NotificationStatsDto?> GetNotificationStatsAsync(Guid tenantId, Guid notificationId, CancellationToken cancellationToken = default) => Task.FromResult<NotificationStatsDto?>(null);
-    public Task<SmsUsageDto> GetSmsUsageAsync(Guid tenantId, string? yearMonth = null, CancellationToken cancellationToken = default) => Task.FromResult(new SmsUsageDto(tenantId, yearMonth ?? "", 5000, 100, 4900, 500, 2.0, false));
     public Task<DailyDeliveryStatsDto> GetDailyDeliveryStatsAsync(Guid tenantId, DateOnly date, CancellationToken cancellationToken = default) => Task.FromResult(DeliveryStats);
     public Task<bool> AcknowledgeDeliveryAsync(Guid tenantId, Guid deliveryId, DateTimeOffset timestamp, CancellationToken cancellationToken = default) => Task.FromResult(true);
     public Task<bool> RecordMessageReadAsync(Guid tenantId, Guid deliveryId, DateTimeOffset timestamp, CancellationToken cancellationToken = default) => Task.FromResult(true);
@@ -106,7 +105,7 @@ public class MockTenantService : ITenantService
         return Task.FromResult(Schools.ToList());
     }
 
-    public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, int? smsMonthlyCap, CancellationToken cancellationToken = default)
+    public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, CancellationToken cancellationToken = default)
     {
         var index = Schools.FindIndex(s => s.Id == schoolId);
         if (index < 0) return Task.FromResult(false);
@@ -114,8 +113,7 @@ public class MockTenantService : ITenantService
         var cur = Schools[index];
         Schools[index] = cur with
         {
-            MaxStudents = maxStudents ?? cur.MaxStudents,
-            SmsMonthlyCap = smsMonthlyCap ?? cur.SmsMonthlyCap
+            MaxStudents = maxStudents ?? cur.MaxStudents
         };
         return Task.FromResult(true);
     }

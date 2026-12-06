@@ -72,7 +72,6 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
         board: _selectedBoard,
         timeZone: 'Asia/Kolkata',
         maxStudents: 1500,
-        smsMonthlyCap: 5000,
         contactEmail: _emailCtrl.text.trim(),
         contactMobile: _phoneCtrl.text.replaceAll(' ', ''),
         principalName: _principalNameCtrl.text.trim(),
@@ -254,7 +253,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
             const Text('School Profile & Identification', style: AppTypography.titleMedium),
             const SizedBox(height: 8),
             Text(
-              'Enter legal school information. This will be printed on report cards and DLT-SMS registrations.',
+              'Enter the legal school information that will appear on official school records.',
               style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 20),
@@ -488,7 +487,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
               ],
             ),
             const SizedBox(height: 20),
-            const Text('Daily Attendance Absentee Cut-Off Time (DLT-SMS dispatch trigger)', style: AppTypography.titleSmall),
+            const Text('Daily Attendance Absentee Cut-Off Time', style: AppTypography.titleSmall),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

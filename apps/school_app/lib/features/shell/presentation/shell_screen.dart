@@ -23,10 +23,16 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     try {
       final count = await syncManager.synchronize();
       if (!mounted) return;
+      final attentionCount = syncManager.needsAttentionCount;
+      final message = attentionCount > 0
+          ? '$count record(s) synced. $attentionCount record(s) need review.'
+          : count > 0
+              ? 'Synced $count offline record(s).'
+              : 'All records are up to date.';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(count > 0 ? 'Synced $count offline record(s).' : 'All records are up to date.'),
-          backgroundColor: AppColors.success,
+          content: Text(message),
+          backgroundColor: attentionCount > 0 ? AppColors.warning : AppColors.success,
         ),
       );
     } catch (_) {
@@ -46,6 +52,14 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     final auth = ref.watch(authProvider);
     final isParent = auth.isParent;
     final isTeacher = auth.isTeacher;
+
+    if (auth.needsSchoolSelection && auth.memberships.length > 1) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(authProvider.notifier).dismissSchoolSelection();
+        _showSwitchSchoolDialog(context, auth);
+      });
+    }
     final syncManager = ref.watch(syncManagerProvider);
     final pendingSyncCount = ref.watch(pendingSyncCountProvider).valueOrNull ?? syncManager.pendingCount;
     final unreadNotifications = ref.watch(notificationCenterProvider.select((s) => s.unreadCount));
@@ -381,6 +395,24 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   onSyncTap: _triggerSync,
                 ),
               ),
+              if (auth.memberships.length > 1)
+                IconButton(
+                  tooltip: 'Switch school',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                  icon: const Icon(Icons.apartment_outlined, size: 20),
+                  onPressed: () => _showSwitchSchoolDialog(context, auth),
+                ),
+              if (isParent)
+                IconButton(
+                  tooltip: 'Change PIN',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                  icon: const Icon(Icons.pin_outlined, size: 20),
+                  onPressed: () => _showChangePinDialog(context),
+                ),
               IconButton(
                 tooltip: 'Sign out',
                 visualDensity: VisualDensity.compact,
@@ -395,5 +427,145 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _showSwitchSchoolDialog(BuildContext context, AuthState auth) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Select School'),
+        content: SizedBox(
+          width: 360,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: auth.memberships.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (_, index) {
+              final m = auth.memberships[index];
+              final tenantId = m['tenantId']?.toString() ?? '';
+              final role = m['role']?.toString() ?? 'Member';
+              final isCurrent = tenantId == auth.tenantId;
+              final shortId = tenantId.length >= 8 ? tenantId.substring(0, 8) : tenantId;
+              return ListTile(
+                leading: Icon(
+                  isCurrent ? Icons.check_circle : Icons.school_outlined,
+                  color: isCurrent ? AppColors.primary : AppColors.textSecondary,
+                ),
+                title: Text('School ($shortId)', style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text('Role: $role'),
+                selected: isCurrent,
+                onTap: () async {
+                  Navigator.of(dialogCtx).pop();
+                  if (isCurrent || tenantId.isEmpty) return;
+                  final ok = await ref.read(authProvider.notifier).switchSchool(tenantId);
+                  if (ok && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Switched school workspace.'),
+                        backgroundColor: AppColors.success,
+                      ),
+                    );
+                  }
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showChangePinDialog(BuildContext context) async {
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final sixDigits = RegExp(r'^\d{6}$');
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Change 6-Digit PIN'),
+        content: SizedBox(
+          width: 340,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: currentCtrl,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 6,
+                decoration: const InputDecoration(labelText: 'Current 6-digit PIN'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: newCtrl,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 6,
+                decoration: const InputDecoration(labelText: 'New 6-digit PIN'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: confirmCtrl,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 6,
+                decoration: const InputDecoration(labelText: 'Confirm New PIN'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final cur = currentCtrl.text.trim();
+              final nxt = newCtrl.text.trim();
+              final conf = confirmCtrl.text.trim();
+              if (!sixDigits.hasMatch(cur) || !sixDigits.hasMatch(nxt)) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Both PINs must be 6 digits.'), backgroundColor: AppColors.error),
+                );
+                return;
+              }
+              if (nxt != conf) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('New PINs do not match.'), backgroundColor: AppColors.error),
+                );
+                return;
+              }
+              final ok = await ref.read(authProvider.notifier).changePin(cur, nxt);
+              if (!context.mounted) return;
+              if (ok) {
+                Navigator.of(dialogCtx).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('PIN updated successfully!'), backgroundColor: AppColors.success),
+                );
+              } else {
+                final err = ref.read(authProvider).errorMessage ?? 'Unable to update PIN.';
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(err), backgroundColor: AppColors.error),
+                );
+              }
+            },
+            child: const Text('Update PIN'),
+          ),
+        ],
+      ),
+    );
+
+    currentCtrl.dispose();
+    newCtrl.dispose();
+    confirmCtrl.dispose();
   }
 }

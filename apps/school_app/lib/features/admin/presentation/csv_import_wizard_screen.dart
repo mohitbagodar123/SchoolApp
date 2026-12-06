@@ -560,7 +560,7 @@ class _CsvImportWizardScreenState extends State<CsvImportWizardScreen> {
                   const Divider(height: 20),
                   _SummaryRow(label: 'Total Enrolled', value: '$_validRows Students'),
                   const Divider(height: 20),
-                  _SummaryRow(label: 'Guardian Logins Created', value: '$_validRows Accounts (SMS invite queued)'),
+                  _SummaryRow(label: 'Guardian Logins Created', value: '$_validRows accounts (share the PIN securely)'),
                 ],
               ),
             ),

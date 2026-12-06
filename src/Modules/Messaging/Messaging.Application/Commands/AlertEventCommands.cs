@@ -77,7 +77,7 @@ public class ProcessAbsenceAlertCommandHandler : ICommandHandler<ProcessAbsenceA
 
         var template = await _db.MessageTemplates.FirstOrDefaultAsync(
             t => t.TenantId == command.TenantId && t.TemplateKey == "absence_alert",
-            cancellationToken) ?? MessageTemplate.CreateStandardDltTemplates(command.TenantId).First(t => t.TemplateKey == "absence_alert");
+            cancellationToken) ?? MessageTemplate.CreateStandardTemplates(command.TenantId).First(t => t.TemplateKey == "absence_alert");
 
         var variables = new Dictionary<string, string>
         {
@@ -116,20 +116,8 @@ public class ProcessAbsenceAlertCommandHandler : ICommandHandler<ProcessAbsenceA
         {
             var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, guardian.GuardianId, cancellationToken);
 
-            // Channel: Push first if active device token exists, otherwise SMS fallback immediately per ATT-012
-            var channel = !string.IsNullOrWhiteSpace(deviceToken)
-                ? DeliveryChannel.Push
-                : DeliveryChannel.Sms;
-
-            var destination = channel == DeliveryChannel.Push
-                ? deviceToken!
-                : guardian.Mobile;
-
-            if (string.IsNullOrWhiteSpace(destination))
-            {
-                continue;
-            }
-
+            var channel = string.IsNullOrWhiteSpace(deviceToken) ? DeliveryChannel.InApp : DeliveryChannel.Push;
+            var destination = string.IsNullOrWhiteSpace(deviceToken) ? guardian.GuardianId.ToString() : deviceToken!;
             var guardianDedupeKey = $"{baseDedupeKey}:{guardian.GuardianId}:{channel}";
             var delivery = Delivery.Create(
                 command.TenantId,
@@ -140,6 +128,7 @@ public class ProcessAbsenceAlertCommandHandler : ICommandHandler<ProcessAbsenceA
                 destination,
                 "en",
                 guardianDedupeKey);
+            if (channel == DeliveryChannel.InApp) delivery.MarkDelivered(DateTimeOffset.UtcNow);
 
             notification.AddDelivery(delivery);
             await _db.Deliveries.AddAsync(delivery, cancellationToken);
@@ -191,7 +180,7 @@ public class ProcessAbsenceCorrectionCommandHandler : ICommandHandler<ProcessAbs
 
         var template = await _db.MessageTemplates.FirstOrDefaultAsync(
             t => t.TenantId == command.TenantId && t.TemplateKey == "absence_correction",
-            cancellationToken) ?? MessageTemplate.CreateStandardDltTemplates(command.TenantId).First(t => t.TemplateKey == "absence_correction");
+            cancellationToken) ?? MessageTemplate.CreateStandardTemplates(command.TenantId).First(t => t.TemplateKey == "absence_correction");
 
         var variables = new Dictionary<string, string>
         {
@@ -220,11 +209,9 @@ public class ProcessAbsenceCorrectionCommandHandler : ICommandHandler<ProcessAbs
         foreach (var guardian in guardians)
         {
             var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, guardian.GuardianId, cancellationToken);
-            var destination = !string.IsNullOrWhiteSpace(deviceToken) ? deviceToken : guardian.Mobile;
-            if (string.IsNullOrWhiteSpace(destination)) continue;
-
-            var channel = !string.IsNullOrWhiteSpace(deviceToken) ? DeliveryChannel.Push : DeliveryChannel.Sms;
             var dedupeKey = $"corr:{command.StudentId}:{command.Date:yyyy-MM-dd}:{guardian.GuardianId}";
+            var channel = string.IsNullOrWhiteSpace(deviceToken) ? DeliveryChannel.InApp : DeliveryChannel.Push;
+            var destination = string.IsNullOrWhiteSpace(deviceToken) ? guardian.GuardianId.ToString() : deviceToken!;
 
             var delivery = Delivery.Create(
                 command.TenantId,
@@ -235,6 +222,7 @@ public class ProcessAbsenceCorrectionCommandHandler : ICommandHandler<ProcessAbs
                 destination,
                 "en",
                 dedupeKey);
+            if (channel == DeliveryChannel.InApp) delivery.MarkDelivered(DateTimeOffset.UtcNow);
 
             notification.AddDelivery(delivery);
             await _db.Deliveries.AddAsync(delivery, cancellationToken);
@@ -296,11 +284,9 @@ public class ProcessMarksPublishedCommandHandler : ICommandHandler<ProcessMarksP
             foreach (var guardian in guardians)
             {
                 var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, guardian.GuardianId, cancellationToken);
-                var destination = !string.IsNullOrWhiteSpace(deviceToken) ? deviceToken : guardian.Mobile;
-                if (string.IsNullOrWhiteSpace(destination)) continue;
-
-                var channel = !string.IsNullOrWhiteSpace(deviceToken) ? DeliveryChannel.Push : DeliveryChannel.Sms;
                 var dedupeKey = $"marks:{command.ExamId}:{student.Id}:{guardian.GuardianId}";
+                var channel = string.IsNullOrWhiteSpace(deviceToken) ? DeliveryChannel.InApp : DeliveryChannel.Push;
+                var destination = string.IsNullOrWhiteSpace(deviceToken) ? guardian.GuardianId.ToString() : deviceToken!;
 
                 var delivery = Delivery.Create(
                     command.TenantId,
@@ -311,6 +297,7 @@ public class ProcessMarksPublishedCommandHandler : ICommandHandler<ProcessMarksP
                     destination,
                     "en",
                     dedupeKey);
+                if (channel == DeliveryChannel.InApp) delivery.MarkDelivered(DateTimeOffset.UtcNow);
 
                 notification.AddDelivery(delivery);
                 await _db.Deliveries.AddAsync(delivery, cancellationToken);
@@ -369,11 +356,9 @@ public class ProcessReportCardGeneratedCommandHandler : ICommandHandler<ProcessR
         foreach (var guardian in guardians)
         {
             var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, guardian.GuardianId, cancellationToken);
-            var destination = !string.IsNullOrWhiteSpace(deviceToken) ? deviceToken : guardian.Mobile;
-            if (string.IsNullOrWhiteSpace(destination)) continue;
-
-            var channel = !string.IsNullOrWhiteSpace(deviceToken) ? DeliveryChannel.Push : DeliveryChannel.Sms;
             var dedupeKey = $"rc:{command.ReportCardId}:{guardian.GuardianId}";
+            var channel = string.IsNullOrWhiteSpace(deviceToken) ? DeliveryChannel.InApp : DeliveryChannel.Push;
+            var destination = string.IsNullOrWhiteSpace(deviceToken) ? guardian.GuardianId.ToString() : deviceToken!;
 
             var delivery = Delivery.Create(
                 command.TenantId,
@@ -384,6 +369,7 @@ public class ProcessReportCardGeneratedCommandHandler : ICommandHandler<ProcessR
                 destination,
                 "en",
                 dedupeKey);
+            if (channel == DeliveryChannel.InApp) delivery.MarkDelivered(DateTimeOffset.UtcNow);
 
             notification.AddDelivery(delivery);
             await _db.Deliveries.AddAsync(delivery, cancellationToken);

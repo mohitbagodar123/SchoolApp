@@ -31,6 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-noto \
     fonts-noto-cjk \
     fonts-noto-extra \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/api ./api

@@ -66,8 +66,6 @@ public class TestTenantService : ITenantService
             "Active",
             null,
             1000,
-            5000,
-            120,
             "admin@dps.edu.in",
             "+919876543210",
             DateTimeOffset.UtcNow);
@@ -87,8 +85,6 @@ public class TestTenantService : ITenantService
             "Active",
             null,
             1000,
-            5000,
-            120,
             "admin@dps.edu.in",
             "+919876543210",
             DateTimeOffset.UtcNow);
@@ -96,7 +92,7 @@ public class TestTenantService : ITenantService
         return Task.FromResult(new List<SchoolDto> { school });
     }
 
-    public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, int? smsMonthlyCap, CancellationToken cancellationToken = default) =>
+    public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, CancellationToken cancellationToken = default) =>
         Task.FromResult(true);
 
     public Task<bool> SuspendSchoolAsync(Guid schoolId, string reason, CancellationToken cancellationToken = default) =>

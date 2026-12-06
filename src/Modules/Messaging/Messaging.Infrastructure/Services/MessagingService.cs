@@ -21,7 +21,6 @@ public class MessagingService : IMessagingService
     private readonly ICommandHandler<SubmitDeliveryActionCommand, bool> _actionHandler;
     private readonly IQueryHandler<GetInboxQuery, List<InboxItemDto>> _inboxHandler;
     private readonly IQueryHandler<GetNotificationStatsQuery, NotificationStatsDto> _statsHandler;
-    private readonly IQueryHandler<GetSmsUsageQuery, SmsUsageDto> _smsUsageHandler;
 
     public MessagingService(
         IMessagingDbContext db,
@@ -31,8 +30,7 @@ public class MessagingService : IMessagingService
         ICommandHandler<ReadNotificationCommand, bool> readHandler,
         ICommandHandler<SubmitDeliveryActionCommand, bool> actionHandler,
         IQueryHandler<GetInboxQuery, List<InboxItemDto>> inboxHandler,
-        IQueryHandler<GetNotificationStatsQuery, NotificationStatsDto> statsHandler,
-        IQueryHandler<GetSmsUsageQuery, SmsUsageDto> smsUsageHandler)
+        IQueryHandler<GetNotificationStatsQuery, NotificationStatsDto> statsHandler)
     {
         _db = db;
         _tenantContext = tenantContext;
@@ -42,7 +40,6 @@ public class MessagingService : IMessagingService
         _actionHandler = actionHandler;
         _inboxHandler = inboxHandler;
         _statsHandler = statsHandler;
-        _smsUsageHandler = smsUsageHandler;
     }
 
     public async Task<NotificationDto?> SendSectionNotificationAsync(
@@ -162,15 +159,6 @@ public class MessagingService : IMessagingService
     {
         var result = await _statsHandler.HandleAsync(new GetNotificationStatsQuery(notificationId), cancellationToken);
         return result.IsSuccess ? result.Value : null;
-    }
-
-    public async Task<SmsUsageDto> GetSmsUsageAsync(
-        Guid tenantId,
-        string? yearMonth = null,
-        CancellationToken cancellationToken = default)
-    {
-        var result = await _smsUsageHandler.HandleAsync(new GetSmsUsageQuery(yearMonth), cancellationToken);
-        return result.IsSuccess ? result.Value : new SmsUsageDto(tenantId, yearMonth ?? "", 5000, 0, 5000, 500, 0, false);
     }
 
     public async Task<DailyDeliveryStatsDto> GetDailyDeliveryStatsAsync(

@@ -7,7 +7,6 @@ public class SchoolSettings : TenantEntity
     public string AttendanceMode { get; set; } = "Daily"; // Daily, PeriodWise
     public TimeSpan CutOffTime { get; set; } = new(11, 0, 0); // 11:00 AM default
     public string GradingScheme { get; set; } = "Percentage"; // Percentage, GPA, LetterGrade
-    public bool SmsFallbackEnabled { get; set; } = true;
     public List<string> SupportedLanguages { get; set; } = ["en", "hi"];
 
     // Staff Geofence, Shift & Payroll Settings
@@ -26,7 +25,6 @@ public class SchoolSettings : TenantEntity
         string attendanceMode,
         TimeSpan cutOffTime,
         string gradingScheme,
-        bool smsFallbackEnabled,
         List<string> supportedLanguages)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(attendanceMode);
@@ -41,7 +39,6 @@ public class SchoolSettings : TenantEntity
         AttendanceMode = attendanceMode;
         CutOffTime = cutOffTime;
         GradingScheme = gradingScheme;
-        SmsFallbackEnabled = smsFallbackEnabled;
         SupportedLanguages = supportedLanguages;
         UpdatedAt = DateTimeOffset.UtcNow;
     }

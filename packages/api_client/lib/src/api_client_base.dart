@@ -22,20 +22,15 @@ class VidyalayaApiClient {
   }
 
   // Auth & Profile Endpoints
-  Future<Map<String, dynamic>> requestOtp(String mobile) async {
-    final response = await dio.post('/api/v1/auth/otp/request', data: {'mobile': mobile});
-    return response.data as Map<String, dynamic>;
-  }
-
-  Future<Map<String, dynamic>> verifyOtp({
+  Future<Map<String, dynamic>> parentLogin({
     required String mobile,
-    required String otp,
+    required String pin,
     required String deviceName,
     required String platform,
   }) async {
-    final response = await dio.post('/api/v1/auth/otp/verify', data: {
+    final response = await dio.post('/api/v1/auth/parent/login', data: {
       'mobile': mobile,
-      'otp': otp,
+      'pin': pin,
       'deviceName': deviceName,
       'platform': platform,
     });
@@ -82,6 +77,16 @@ class VidyalayaApiClient {
     });
   }
 
+  Future<void> changePin({
+    required String currentPin,
+    required String newPin,
+  }) async {
+    await dio.post('/api/v1/auth/change-pin', data: {
+      'currentPin': currentPin,
+      'newPin': newPin,
+    });
+  }
+
   // Platform SuperAdmin
   Future<Map<String, dynamic>> getPlatformOverview() async {
     final response = await dio.get('/api/v1/platform/overview');
@@ -110,7 +115,6 @@ class VidyalayaApiClient {
     required String board,
     required String timeZone,
     required int maxStudents,
-    required int smsMonthlyCap,
     required String contactEmail,
     required String contactMobile,
     String? principalName,
@@ -124,7 +128,6 @@ class VidyalayaApiClient {
       'board': board,
       'timeZone': timeZone,
       'maxStudents': maxStudents,
-      'smsMonthlyCap': smsMonthlyCap,
       'contactEmail': contactEmail,
       'contactMobile': contactMobile,
       if (principalName != null && principalName.isNotEmpty) 'principalName': principalName,
@@ -147,11 +150,9 @@ class VidyalayaApiClient {
   Future<void> updatePlatformSchoolLimits(
     String schoolId, {
     int? maxStudents,
-    int? smsMonthlyCap,
   }) async {
     await dio.put('/api/v1/platform/schools/$schoolId/limits', data: {
       if (maxStudents != null) 'maxStudents': maxStudents,
-      if (smsMonthlyCap != null) 'smsMonthlyCap': smsMonthlyCap,
     });
   }
 
@@ -912,6 +913,106 @@ class VidyalayaApiClient {
       options: Options(responseType: ResponseType.bytes),
     );
     return response.data ?? <int>[];
+  }
+
+  Future<List<dynamic>> getSectionReportCardData({
+    required String examId,
+    required String sectionId,
+    String? studentId,
+  }) async {
+    final response = await dio.get('/api/v1/academics/report-cards/data', queryParameters: {
+      'examId': examId,
+      'sectionId': sectionId,
+      if (studentId != null) 'studentId': studentId,
+    });
+    return response.data as List<dynamic>;
+  }
+
+  Future<List<int>> downloadSectionReportCardPdf({
+    required String examId,
+    required String sectionId,
+    String? studentId,
+    String lang = 'en',
+  }) async {
+    final response = await dio.get<List<int>>(
+      '/api/v1/academics/report-cards/download-pdf',
+      queryParameters: {
+        'examId': examId,
+        'sectionId': sectionId,
+        'lang': lang,
+        if (studentId != null) 'studentId': studentId,
+      },
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return response.data ?? <int>[];
+  }
+
+  Future<List<dynamic>> generateAndPublishReportCards({
+    required String examId,
+    required String sectionId,
+    String lang = 'en',
+  }) async {
+    final response = await dio.post(
+      '/api/v1/academics/report-cards/generate',
+      data: {
+        'examId': examId,
+        'sectionId': sectionId,
+        'language': lang,
+      },
+    );
+    return response.data as List<dynamic>;
+  }
+
+  // Principal Financial Growth & School Expenses
+  Future<Map<String, dynamic>> getFinancialGrowth({String period = '6m'}) async {
+    final response = await dio.get('/api/v1/dashboard/financial-growth', queryParameters: {
+      'period': period,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getSchoolExpenses({
+    String? fromDate,
+    String? toDate,
+    String? category,
+    bool includeVoided = false,
+  }) async {
+    final response = await dio.get('/api/v1/dashboard/expenses', queryParameters: {
+      if (fromDate != null) 'fromDate': fromDate,
+      if (toDate != null) 'toDate': toDate,
+      if (category != null) 'category': category,
+      if (includeVoided) 'includeVoided': true,
+    });
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> recordSchoolExpense({
+    required String title,
+    required String category,
+    required double amount,
+    required String expenseDate,
+    required String paymentMode,
+    String? vendorName,
+    String? referenceNumber,
+    String? notes,
+  }) async {
+    final response = await dio.post('/api/v1/dashboard/expenses', data: {
+      'title': title,
+      'category': category,
+      'amount': amount,
+      'expenseDate': expenseDate,
+      'paymentMode': paymentMode,
+      if (vendorName != null && vendorName.isNotEmpty) 'vendorName': vendorName,
+      if (referenceNumber != null && referenceNumber.isNotEmpty) 'referenceNumber': referenceNumber,
+      if (notes != null && notes.isNotEmpty) 'notes': notes,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<void> voidSchoolExpense(String expenseId, {String? reason}) async {
+    await dio.post('/api/v1/dashboard/expenses/$expenseId/void', data: {
+      if (reason != null && reason.isNotEmpty) 'reason': reason,
+    });
   }
 
   // Staff Geofenced Attendance & Leave

@@ -1,11 +1,20 @@
 # ==============================================================================
-# Caddy Configuration for Vidyalaya Local Server
+# Caddy Configuration for Vidyalaya Production Server (vidyalayaa.com)
 # ==============================================================================
 
-# Replace :80 with your HTTPS domain (e.g. school.yourdomain.com) in production so Caddy provisions TLS automatically.
-# When serving over HTTPS, enable Strict-Transport-Security inside that TLS site block.
-:80 {
-    # Reverse proxy all API and web requests to the ASP.NET Core API container
+{$WEB_DOMAIN}, www.{$WEB_DOMAIN} {
+    reverse_proxy website:80
+
+    encode gzip zstd
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+}
+
+{$API_DOMAIN} {
     reverse_proxy api:8080
 
     # Compression
@@ -13,6 +22,7 @@
 
     # Security Headers
     header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
         X-Content-Type-Options "nosniff"
         X-Frame-Options "DENY"
         Referrer-Policy "strict-origin-when-cross-origin"

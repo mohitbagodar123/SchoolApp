@@ -79,23 +79,6 @@ public record InboxItemDto(
 
 public record UnreadCountDto(int UnreadCount);
 
-public record SmsUsageDto(
-    Guid TenantId,
-    string YearMonth,
-    int CreditsCap,
-    int CreditsUsed,
-    int CreditsRemaining,
-    int ReservedAllowance,
-    double UsagePercentage,
-    bool IsAtOrAbove80Percent);
-
-public record DlrWebhookPayloadDto(
-    string ProviderMessageId,
-    string Destination,
-    string Status,
-    string? ErrorCode,
-    DateTimeOffset? DeliveredAt);
-
 public record AcknowledgeDeliveryRequestDto(
     DateTimeOffset? Timestamp);
 

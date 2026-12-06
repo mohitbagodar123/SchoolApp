@@ -16,8 +16,32 @@ public class QuestPdfReportCardGenerator : IReportCardPdfGenerator
     public byte[] GeneratePdf(ReportCardDetailDto model, string language = "en")
     {
         ArgumentNullException.ThrowIfNull(model);
+        return GenerateBulkPdf([model], language);
+    }
+
+    public byte[] GenerateBulkPdf(List<ReportCardDetailDto> models, string language = "en")
+    {
+        ArgumentNullException.ThrowIfNull(models);
+        if (models.Count == 0)
+        {
+            return [];
+        }
 
         bool isHindi = string.Equals(language, "hi", StringComparison.OrdinalIgnoreCase);
+
+        var document = Document.Create(container =>
+        {
+            foreach (var model in models)
+            {
+                ComposeReportCardPage(container, model, isHindi);
+            }
+        });
+
+        return document.GeneratePdf();
+    }
+
+    private static void ComposeReportCardPage(IDocumentContainer container, ReportCardDetailDto model, bool isHindi)
+    {
 
         // Multilingual labels for English and Hindi (Devanagari per ACA-007)
         string title = isHindi ? "प्रगति विवरण (रिपोर्ट कार्ड)" : "STUDENT REPORT CARD";
@@ -42,10 +66,8 @@ public class QuestPdfReportCardGenerator : IReportCardPdfGenerator
         string signatureTeacher = isHindi ? "कक्षा शिक्षक के हस्ताक्षर" : "Class Teacher Signature";
         string signaturePrincipal = isHindi ? "प्रधानाचार्य के हस्ताक्षर" : "Principal Signature";
 
-        var document = Document.Create(container =>
+        container.Page(page =>
         {
-            container.Page(page =>
-            {
                 page.Size(PageSizes.A4);
                 page.Margin(2, Unit.Centimetre);
                 page.PageColor(Colors.White);
@@ -61,7 +83,10 @@ public class QuestPdfReportCardGenerator : IReportCardPdfGenerator
                     {
                         col.Item().AlignCenter().Text($"Affiliated to {model.SchoolBoard}").FontSize(9).FontColor(Colors.Grey.Medium);
                     }
-                    col.Item().AlignCenter().Text($"{title} - {model.ExamName}").FontSize(12).SemiBold().FontColor(Colors.Grey.Darken3);
+                    var provisionalTag = model.IsProvisional
+                        ? (isHindi ? " [अनंतिम]" : " [PROVISIONAL]")
+                        : string.Empty;
+                    col.Item().AlignCenter().Text($"{title} - {model.ExamName}{provisionalTag}").FontSize(12).SemiBold().FontColor(model.IsProvisional ? Colors.Orange.Darken3 : Colors.Grey.Darken3);
                     col.Item().AlignCenter().Text($"{academicYearLabel}: {model.AcademicYearName}").FontSize(9).Italic();
                     col.Item().PaddingVertical(5).LineHorizontal(1).LineColor(Colors.Grey.Lighten1);
                 });
@@ -116,14 +141,20 @@ public class QuestPdfReportCardGenerator : IReportCardPdfGenerator
 
                         foreach (var sub in model.Subjects)
                         {
-                            string marksText = sub.IsAbsent ? "AB" : sub.IsExempt ? "EX" : sub.MarksObtained?.ToString("F1") ?? "-";
+                            string marksText = sub.IsPending
+                                ? "-"
+                                : sub.IsAbsent ? "AB" : sub.IsExempt ? "EX" : sub.MarksObtained?.ToString("F1") ?? "-";
+                            string subjectDisplay = sub.IsProvisional ? $"{sub.SubjectName} *" : sub.SubjectName;
+                            string remarksDisplay = sub.IsPending
+                                ? (isHindi ? "लंबित" : "Pending")
+                                : (sub.Remarks ?? "-");
 
-                            table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(sub.SubjectName);
+                            table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(subjectDisplay);
                             table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignCenter().Text(sub.MaxMarks.ToString("F0"));
                             table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignCenter().Text(sub.PassingMarks.ToString("F0"));
                             table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignCenter().Text(marksText).Bold();
-                            table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignCenter().Text(sub.GradeLabel);
-                            table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).PaddingLeft(4).Text(sub.Remarks ?? "-").FontSize(8);
+                            table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignCenter().Text(sub.IsPending ? "-" : sub.GradeLabel);
+                            table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).PaddingLeft(4).Text(remarksDisplay).FontSize(8);
                         }
                     });
 
@@ -193,9 +224,6 @@ public class QuestPdfReportCardGenerator : IReportCardPdfGenerator
                     x.Span(" of ");
                     x.TotalPages();
                 });
-            });
         });
-
-        return document.GeneratePdf();
     }
 }

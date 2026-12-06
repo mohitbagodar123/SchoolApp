@@ -7,6 +7,7 @@ public interface IDashboardDbContext
 {
     DbSet<TeacherAssignment> TeacherAssignments { get; }
     DbSet<SubstituteGrant> SubstituteGrants { get; }
+    DbSet<SchoolExpense> SchoolExpenses { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -40,15 +40,18 @@ public class LinkGuardianCommandHandler : ICommandHandler<LinkGuardianCommand, G
     private readonly IRecordsDbContext _db;
     private readonly ITenantContext _tenantContext;
     private readonly ILogger<LinkGuardianCommandHandler> _logger;
+    private readonly IUserProvisioningService? _userProvisioningService;
 
     public LinkGuardianCommandHandler(
         IRecordsDbContext db,
         ITenantContext tenantContext,
-        ILogger<LinkGuardianCommandHandler> logger)
+        ILogger<LinkGuardianCommandHandler> logger,
+        IUserProvisioningService? userProvisioningService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _logger = logger;
+        _userProvisioningService = userProvisioningService;
     }
 
     public async Task<Result<GuardianLinkDto>> HandleAsync(LinkGuardianCommand command, CancellationToken cancellationToken = default)
@@ -117,6 +120,30 @@ public class LinkGuardianCommandHandler : ICommandHandler<LinkGuardianCommand, G
             await _db.SaveChangesAsync(cancellationToken);
         }
 
+        string? onboardingPin = null;
+        if (_userProvisioningService is not null)
+        {
+            var provResult = await _userProvisioningService.ProvisionOrResetParentAsync(
+                new ProvisionParentAccountRequest(
+                    TenantId: currentTenantId,
+                    GuardianId: guardian.Id,
+                    Mobile: guardian.Mobile,
+                    Email: guardian.Email,
+                    MustChangePassword: true,
+                    OverwriteExistingPin: false),
+                cancellationToken).ConfigureAwait(false);
+
+            if (provResult.IsSuccess)
+            {
+                onboardingPin = provResult.Value.TemporaryPin;
+            }
+            else
+            {
+                _logger.LogWarning("Could not provision parent login PIN for guardian {GuardianId}: {Error}",
+                    guardian.Id, provResult.Error.Code);
+            }
+        }
+
         _logger.LogInformation("Linked guardian {GuardianId} to student {StudentId} ({Relationship})",
             guardian.Id, student.Id, existingLink.Relationship);
 
@@ -126,7 +153,8 @@ public class LinkGuardianCommandHandler : ICommandHandler<LinkGuardianCommand, G
             guardian.Mobile,
             existingLink.Relationship,
             existingLink.IsPrimaryContact,
-            existingLink.CanPickUp));
+            existingLink.CanPickUp,
+            onboardingPin));
     }
 }
 
@@ -287,5 +315,70 @@ public class WithdrawConsentCommandHandler : ICommandHandler<WithdrawConsentComm
 
         _logger.LogInformation("Withdrawn consent {ConsentId} for student {StudentId}", consent.Id, consent.StudentId);
         return Result<bool>.Success(true);
+    }
+}
+
+public record ResetGuardianPinCommand(Guid GuardianId, string? TemporaryPin = null) : ICommand<ParentCredentialsDto>;
+
+/// <summary>
+/// Issues or resets a parent/guardian's login PIN for parent app access.
+/// </summary>
+public class ResetGuardianPinCommandHandler : ICommandHandler<ResetGuardianPinCommand, ParentCredentialsDto>
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly IUserProvisioningService _userProvisioningService;
+
+    public ResetGuardianPinCommandHandler(
+        IRecordsDbContext db,
+        ITenantContext tenantContext,
+        IUserProvisioningService userProvisioningService)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _userProvisioningService = userProvisioningService;
+    }
+
+    public async Task<Result<ParentCredentialsDto>> HandleAsync(ResetGuardianPinCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<ParentCredentialsDto>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context is required."));
+        }
+
+        var guardian = await _db.Guardians
+            .AsNoTracking()
+            .FirstOrDefaultAsync(g => g.Id == command.GuardianId && g.DeletedAt == null, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (guardian is null)
+        {
+            return Result<ParentCredentialsDto>.Failure(Error.NotFound("GUARDIAN_NOT_FOUND", "Guardian not found."));
+        }
+
+        var prov = await _userProvisioningService.ProvisionOrResetParentAsync(
+            new ProvisionParentAccountRequest(
+                TenantId: tenantId.Value,
+                GuardianId: guardian.Id,
+                Mobile: guardian.Mobile,
+                Email: guardian.Email,
+                TemporaryPin: command.TemporaryPin,
+                MustChangePassword: true,
+                OverwriteExistingPin: true),
+            cancellationToken).ConfigureAwait(false);
+
+        if (prov.IsFailure)
+        {
+            return Result<ParentCredentialsDto>.Failure(prov.Error);
+        }
+
+        return Result<ParentCredentialsDto>.Success(new ParentCredentialsDto(
+            prov.Value.Mobile,
+            prov.Value.TemporaryPin,
+            prov.Value.MustChangePassword,
+            prov.Value.ExistingAccountLinked));
     }
 }

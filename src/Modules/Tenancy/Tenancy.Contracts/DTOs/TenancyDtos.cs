@@ -10,8 +10,6 @@ public record SchoolDto(
     string Status,
     string? SuspensionReason,
     int MaxStudents,
-    int SmsMonthlyCap,
-    int SmsUsedThisMonth,
     string ContactEmail,
     string ContactMobile,
     DateTimeOffset CreatedAt);
@@ -27,7 +25,6 @@ public record SchoolSettingsDto(
     string AttendanceMode,
     TimeSpan CutOffTime,
     string GradingScheme,
-    bool SmsFallbackEnabled,
     List<string> SupportedLanguages);
 
 public record AcademicTermDto(

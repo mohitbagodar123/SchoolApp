@@ -5,6 +5,22 @@ enum SyncStatus {
   pendingSync,
   synced,
   failed,
+  rejected,
+  conflict,
+}
+
+class SyncOperationResult {
+  final String opId;
+  final String status;
+  final String? errorCode;
+  final String? errorMessage;
+
+  const SyncOperationResult({
+    required this.opId,
+    required this.status,
+    this.errorCode,
+    this.errorMessage,
+  });
 }
 
 class SyncOperation {

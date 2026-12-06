@@ -192,14 +192,12 @@ public class GetPlatformOverviewQueryHandler : IQueryHandler<GetPlatformOverview
         var activeSchools = schools.Count(s => string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase));
         var suspendedSchools = schools.Count(s => string.Equals(s.Status, "Suspended", StringComparison.OrdinalIgnoreCase));
         var totalStudents = schools.Sum(s => s.MaxStudents);
-        var totalSms = schools.Sum(s => s.SmsUsedThisMonth);
 
         var dto = new PlatformOverviewDto(
             totalSchools,
             activeSchools,
             suspendedSchools,
-            totalStudents,
-            totalSms);
+            totalStudents);
 
         return Result<PlatformOverviewDto>.Success(dto);
     }
@@ -234,8 +232,6 @@ public class GetPlatformSchoolsQueryHandler : IQueryHandler<GetPlatformSchoolsQu
                 s.Status,
                 s.MaxStudents,
                 0,
-                s.SmsUsedThisMonth,
-                s.SmsMonthlyCap,
                 s.CreatedAt))
             .ToList();
 

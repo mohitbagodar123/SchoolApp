@@ -148,11 +148,6 @@ public class SendNotificationCommandHandler : ICommandHandler<SendNotificationCo
                 channel = DeliveryChannel.Push;
                 destination = recipient.DeviceToken!;
             }
-            else if (priority == NotificationPriority.Critical && !string.IsNullOrWhiteSpace(recipient.MobileNumber))
-            {
-                channel = DeliveryChannel.Sms;
-                destination = recipient.MobileNumber!;
-            }
             else
             {
                 channel = DeliveryChannel.InApp;
@@ -362,59 +357,6 @@ public class SubmitDeliveryActionCommandHandler : ICommandHandler<SubmitDelivery
         delivery.RecordAction(command.Response, DateTimeOffset.UtcNow);
         await _db.SaveChangesAsync(cancellationToken);
 
-        return Result<bool>.Success(true);
-    }
-}
-
-public record ProcessSmsDlrCommand(
-    string ProviderMessageId,
-    string Status,
-    string? ErrorCode = null,
-    DateTimeOffset? DeliveredAt = null) : ICommand<bool>;
-
-public class ProcessSmsDlrCommandHandler : ICommandHandler<ProcessSmsDlrCommand, bool>
-{
-    private readonly IMessagingDbContext _db;
-    private readonly ISystemScope _systemScope;
-
-    public ProcessSmsDlrCommandHandler(IMessagingDbContext db, ISystemScope systemScope)
-    {
-        _db = db;
-        _systemScope = systemScope;
-    }
-
-    public async Task<Result<bool>> HandleAsync(ProcessSmsDlrCommand command, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-
-        if (string.IsNullOrWhiteSpace(command.ProviderMessageId))
-        {
-            return Result<bool>.Failure(Error.Validation("PROVIDER_MSG_ID_REQUIRED", "ProviderMessageId is required."));
-        }
-
-        using var scope = _systemScope.Begin("SMS DLR webhook callback");
-
-        var delivery = await _db.Deliveries
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(d => d.ProviderMessageId == command.ProviderMessageId.Trim(), cancellationToken);
-
-        if (delivery is null)
-        {
-            return Result<bool>.Failure(Error.NotFound("DELIVERY_NOT_FOUND", "Delivery record not found for provider message ID."));
-        }
-
-        var now = command.DeliveredAt ?? DateTimeOffset.UtcNow;
-        if (string.Equals(command.Status, "Delivered", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(command.Status, "DELIVRD", StringComparison.OrdinalIgnoreCase))
-        {
-            delivery.MarkDelivered(now);
-        }
-        else
-        {
-            delivery.RecordFailure(command.ErrorCode ?? "DLR_FAILED", $"Provider reported status: {command.Status}", now);
-        }
-
-        await _db.SaveChangesAsync(cancellationToken);
         return Result<bool>.Success(true);
     }
 }

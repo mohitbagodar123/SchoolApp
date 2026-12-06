@@ -25,9 +25,31 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   }
 
   Future<void> _submit() async {
-    final current = _currentCtrl.text;
-    final next = _newCtrl.text;
-    final confirm = _confirmCtrl.text;
+    final isParent = ref.read(authProvider).role == 'Parent';
+    final current = _currentCtrl.text.trim();
+    final next = _newCtrl.text.trim();
+    final confirm = _confirmCtrl.text.trim();
+
+    if (isParent) {
+      final sixDigits = RegExp(r'^\d{6}$');
+      if (!sixDigits.hasMatch(current) || !sixDigits.hasMatch(next)) {
+        _showMsg('Both current and new PIN must be 6 digits.', isError: true);
+        return;
+      }
+      if (next != confirm) {
+        _showMsg('New PINs do not match.', isError: true);
+        return;
+      }
+      final ok = await ref.read(authProvider.notifier).changePin(current, next);
+      if (!mounted) return;
+      if (ok) {
+        _showMsg('PIN updated successfully!', isError: false);
+      } else {
+        final err = ref.read(authProvider).errorMessage ?? 'Unable to update PIN.';
+        _showMsg(err, isError: true);
+      }
+      return;
+    }
 
     if (current.isEmpty || next.length < 8) {
       _showMsg('New password must be at least 8 characters.', isError: true);
@@ -60,6 +82,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final isLoading = ref.watch(authProvider.select((s) => s.isLoading));
+    final isParent = ref.watch(authProvider.select((s) => s.role == 'Parent'));
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -77,14 +100,16 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                   children: [
                     const Icon(Icons.lock_reset, color: AppColors.primary, size: 40),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Set Your New Password',
+                    Text(
+                      isParent ? 'Set Your New 6-Digit PIN' : 'Set Your New Password',
                       style: AppTypography.displayLarge,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'For security, please replace your temporary onboarding password before continuing.',
+                      isParent
+                          ? 'Please replace the temporary onboarding PIN provided by your school before continuing.'
+                          : 'For security, please replace your temporary onboarding password before continuing.',
                       style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
                       textAlign: TextAlign.center,
                     ),
@@ -92,17 +117,21 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                     TextField(
                       controller: _currentCtrl,
                       obscureText: _obscure,
-                      decoration: const InputDecoration(
-                        labelText: 'Temporary / Current Password',
-                        prefixIcon: Icon(Icons.lock_outline),
+                      keyboardType: isParent ? TextInputType.number : TextInputType.text,
+                      maxLength: isParent ? 6 : null,
+                      decoration: InputDecoration(
+                        labelText: isParent ? 'Current / Onboarding 6-digit PIN' : 'Temporary / Current Password',
+                        prefixIcon: const Icon(Icons.lock_outline),
                       ),
                     ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _newCtrl,
                       obscureText: _obscure,
+                      keyboardType: isParent ? TextInputType.number : TextInputType.text,
+                      maxLength: isParent ? 6 : null,
                       decoration: InputDecoration(
-                        labelText: 'New Password (min 8 chars)',
+                        labelText: isParent ? 'New 6-digit PIN' : 'New Password (min 8 chars)',
                         prefixIcon: const Icon(Icons.key_outlined),
                         suffixIcon: IconButton(
                           icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
@@ -114,10 +143,12 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                     TextField(
                       controller: _confirmCtrl,
                       obscureText: _obscure,
+                      keyboardType: isParent ? TextInputType.number : TextInputType.text,
+                      maxLength: isParent ? 6 : null,
                       onSubmitted: (_) => isLoading ? null : _submit(),
-                      decoration: const InputDecoration(
-                        labelText: 'Confirm New Password',
-                        prefixIcon: Icon(Icons.check_circle_outline),
+                      decoration: InputDecoration(
+                        labelText: isParent ? 'Confirm New 6-digit PIN' : 'Confirm New Password',
+                        prefixIcon: const Icon(Icons.check_circle_outline),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -125,7 +156,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       onPressed: isLoading ? null : _submit,
                       child: isLoading
                           ? const AppLoader.inline(color: Colors.white, size: 20)
-                          : const Text('Update Password & Continue'),
+                          : Text(isParent ? 'Update PIN & Continue' : 'Update Password & Continue'),
                     ),
                     const SizedBox(height: 8),
                     TextButton(

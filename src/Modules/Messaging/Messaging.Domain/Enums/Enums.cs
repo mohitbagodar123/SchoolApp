@@ -8,7 +8,7 @@ public enum NotificationType
     ReportCardAvailable = 4,
     Announcement = 5,
     Reminder = 6,
-    Otp = 7,
+    // Value 7 was OTP; retained as a gap for persisted enum compatibility.
     Emergency = 8,
     LeaveUpdate = 9,
     FeeReminder = 10,
@@ -45,8 +45,7 @@ public enum AudienceType
 public enum DeliveryChannel
 {
     Push = 1,
-    Sms = 2,
-    WhatsApp = 3,
+    // Values 2 and 3 were SMS and WhatsApp; retained as gaps for persisted enum compatibility.
     InApp = 4
 }
 

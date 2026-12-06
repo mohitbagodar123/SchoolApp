@@ -85,7 +85,7 @@ class ApiSyncTransport implements SyncTransport {
   ApiSyncTransport(this.apiClient);
 
   @override
-  Future<List<String>> pushOperations(List<SyncOperation> operations) async {
+  Future<List<SyncOperationResult>> pushOperations(List<SyncOperation> operations) async {
     final payloadOps = operations.map((op) {
       return {
         'opId': op.opId,
@@ -102,16 +102,20 @@ class ApiSyncTransport implements SyncTransport {
     );
 
     final results = (response['results'] as List<dynamic>?) ?? [];
-    final confirmedIds = <String>[];
+    final syncResults = <SyncOperationResult>[];
     for (final item in results) {
       final map = item as Map<String, dynamic>;
       final status = (map['status'] as String? ?? '').toLowerCase();
-      if (status == 'applied' || status == 'duplicate') {
-        final opId = map['opId'] as String?;
-        if (opId != null) confirmedIds.add(opId);
-      }
+      final opId = map['opId'] as String?;
+      if (opId == null) continue;
+      syncResults.add(SyncOperationResult(
+        opId: opId,
+        status: status,
+        errorCode: map['errorCode'] as String?,
+        errorMessage: map['errorMessage'] as String?,
+      ));
     }
-    return confirmedIds;
+    return syncResults;
   }
 
   @override
@@ -134,6 +138,8 @@ class AuthState {
   final String? mfaChallengeToken;
   final String? pendingMfaEmail;
   final bool mustChangePassword;
+  final List<Map<String, dynamic>> memberships;
+  final bool needsSchoolSelection;
 
   const AuthState({
     this.isAuthenticated = false,
@@ -148,6 +154,8 @@ class AuthState {
     this.mfaChallengeToken,
     this.pendingMfaEmail,
     this.mustChangePassword = false,
+    this.memberships = const [],
+    this.needsSchoolSelection = false,
   });
 
   bool get isParent => role?.toLowerCase() == 'parent';
@@ -174,6 +182,8 @@ class AuthState {
     bool clearMfaChallenge = false,
     String? pendingMfaEmail,
     bool? mustChangePassword,
+    List<Map<String, dynamic>>? memberships,
+    bool? needsSchoolSelection,
   }) {
     return AuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
@@ -188,6 +198,8 @@ class AuthState {
       mfaChallengeToken: clearMfaChallenge ? null : (mfaChallengeToken ?? this.mfaChallengeToken),
       pendingMfaEmail: clearMfaChallenge ? null : (pendingMfaEmail ?? this.pendingMfaEmail),
       mustChangePassword: mustChangePassword ?? this.mustChangePassword,
+      memberships: memberships ?? this.memberships,
+      needsSchoolSelection: needsSchoolSelection ?? this.needsSchoolSelection,
     );
   }
 }
@@ -209,6 +221,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     try {
       final me = await _apiClient.getMe();
+      final memberships = await _fetchMembershipsSafe();
       state = AuthState(
         isAuthenticated: true,
         role: me['role'] as String?,
@@ -217,37 +230,29 @@ class AuthNotifier extends StateNotifier<AuthState> {
         mobile: me['mobile'] as String?,
         identifier: (me['email'] as String?) ?? (me['mobile'] as String?),
         mustChangePassword: me['mustChangePassword'] == true,
+        memberships: memberships,
       );
     } catch (_) {
       await _tokenStorage.clearTokens();
     }
   }
 
-  Future<bool> requestOtp(String mobile) async {
+  Future<bool> parentLogin(String mobile, String pin) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
-      await _apiClient.requestOtp(mobile.trim());
-      state = state.copyWith(isLoading: false);
-      return true;
-    } catch (e) {
-      state = state.copyWith(isLoading: false, errorMessage: ApiErrorMapper.toUserMessage(e, fallback: 'Unable to send OTP. Please try again.'));
-      return false;
-    }
-  }
-
-  Future<bool> verifyOtp(String mobile, String otp) async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
-    try {
-      final res = await _apiClient.verifyOtp(
+      final res = await _apiClient.parentLogin(
         mobile: mobile.trim(),
-        otp: otp.trim(),
+        pin: pin.trim(),
         deviceName: '$_platformName Device',
         platform: _platformName,
       );
       await _saveTokenResponse(res, identifier: mobile.trim());
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, errorMessage: ApiErrorMapper.toUserMessage(e, fallback: 'Invalid or expired OTP. Please try again.'));
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: ApiErrorMapper.toUserMessage(e, fallback: 'Invalid mobile number or PIN.'),
+      );
       return false;
     }
   }
@@ -327,7 +332,62 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> _saveTokenResponse(Map<String, dynamic> res, {required String identifier}) async {
+  Future<bool> changePin(String currentPin, String newPin) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      await _apiClient.changePin(
+        currentPin: currentPin.trim(),
+        newPin: newPin.trim(),
+      );
+      state = state.copyWith(isLoading: false, mustChangePassword: false);
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: ApiErrorMapper.toUserMessage(e, fallback: 'Unable to update PIN.'),
+      );
+      return false;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchMembershipsSafe() async {
+    try {
+      final raw = await _apiClient.getMemberships();
+      return raw.whereType<Map<String, dynamic>>().toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<bool> switchSchool(String targetTenantId) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final res = await _apiClient.switchSchool(targetTenantId);
+      await _saveTokenResponse(
+        res,
+        identifier: state.identifier ?? '',
+        promptSchoolSelection: false,
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        needsSchoolSelection: false,
+        errorMessage: ApiErrorMapper.toUserMessage(e, fallback: 'Unable to switch school.'),
+      );
+      return false;
+    }
+  }
+
+  void dismissSchoolSelection() {
+    state = state.copyWith(needsSchoolSelection: false);
+  }
+
+  Future<void> _saveTokenResponse(
+    Map<String, dynamic> res, {
+    required String identifier,
+    bool promptSchoolSelection = true,
+  }) async {
     final accessToken = res['accessToken'] as String;
     final refreshToken = res['refreshToken'] as String;
     await _tokenStorage.saveTokens(accessToken: accessToken, refreshToken: refreshToken);
@@ -351,6 +411,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       mobile = claims['mobile']?.toString();
     }
 
+    final memberships = await _fetchMembershipsSafe();
+
     state = AuthState(
       isAuthenticated: true,
       isDemoMode: false,
@@ -361,6 +423,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       mobile: mobile,
       identifier: identifier,
       mustChangePassword: res['mustChangePassword'] == true,
+      memberships: memberships,
+      needsSchoolSelection: promptSchoolSelection && memberships.length > 1,
     );
   }
 

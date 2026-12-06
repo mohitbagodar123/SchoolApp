@@ -153,7 +153,6 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
     if (id.isEmpty) return;
 
     final maxStudentsCtrl = TextEditingController(text: (school['maxStudents'] ?? 1500).toString());
-    final smsCapCtrl = TextEditingController(text: (school['smsCap'] ?? school['smsMonthlyCap'] ?? 5000).toString());
 
     final saved = await showDialog<bool>(
       context: context,
@@ -171,16 +170,6 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                 prefixIcon: Icon(Icons.groups_outlined),
               ),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: smsCapCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Monthly SMS Cap',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.sms_outlined),
-              ),
-            ),
           ],
         ),
         actions: [
@@ -194,17 +183,14 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
     );
 
     final maxStudents = int.tryParse(maxStudentsCtrl.text.trim());
-    final smsCap = int.tryParse(smsCapCtrl.text.trim());
     maxStudentsCtrl.dispose();
-    smsCapCtrl.dispose();
 
-    if (saved != true || (maxStudents == null && smsCap == null)) return;
+    if (saved != true || maxStudents == null) return;
 
     try {
       await ref.read(apiClientProvider).updatePlatformSchoolLimits(
             id,
             maxStudents: maxStudents,
-            smsMonthlyCap: smsCap,
           );
       await _loadData();
       _showSnack('Updated limits for $name.', isError: false);
@@ -399,12 +385,6 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                         icon: Icons.groups,
                         color: AppColors.primary,
                       ),
-                      _OverviewStatCard(
-                        label: 'SMS Used (Month)',
-                        value: '${_overview!['totalSmsUsed'] ?? 0}',
-                        icon: Icons.sms_outlined,
-                        color: AppColors.textSecondary,
-                      ),
                     ],
                   ),
                   const SizedBox(height: 20),
@@ -496,8 +476,6 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                                     final board = (s['board'] ?? 'CBSE').toString();
                                     final studentCount = s['studentCount'] ?? 0;
                                     final activeUsers = s['activeUserCount'] ?? 0;
-                                    final smsUsed = s['smsUsedThisMonth'] ?? 0;
-                                    final smsCap = s['smsCap'] ?? s['smsMonthlyCap'] ?? 0;
 
                                     return Card(
                                       elevation: 0,
@@ -543,7 +521,7 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                                                   ),
                                                   const SizedBox(height: 4),
                                                   Text(
-                                                    '$board  •  $studentCount students  •  $activeUsers active users  •  SMS: $smsUsed / $smsCap',
+                                                    '$board  •  $studentCount students  •  $activeUsers active users',
                                                     style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
                                                   ),
                                                 ],

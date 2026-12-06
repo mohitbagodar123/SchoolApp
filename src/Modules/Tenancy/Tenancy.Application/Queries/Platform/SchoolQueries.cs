@@ -45,8 +45,6 @@ public class GetSchoolsListQueryHandler : IQueryHandler<GetSchoolsListQuery, Lis
                 s.Status,
                 s.SuspensionReason,
                 s.MaxStudents,
-                s.SmsMonthlyCap,
-                s.SmsUsedThisMonth,
                 s.ContactEmail,
                 s.ContactMobile,
                 s.CreatedAt))
@@ -94,8 +92,6 @@ public class GetSchoolByIdQueryHandler : IQueryHandler<GetSchoolByIdQuery, Schoo
             school.Status,
             school.SuspensionReason,
             school.MaxStudents,
-            school.SmsMonthlyCap,
-            school.SmsUsedThisMonth,
             school.ContactEmail,
             school.ContactMobile,
             school.CreatedAt));

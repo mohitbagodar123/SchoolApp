@@ -43,7 +43,6 @@ public class GetSchoolSettingsQueryHandler : IQueryHandler<GetSchoolSettingsQuer
                 "Daily",
                 new TimeSpan(11, 0, 0),
                 "Percentage",
-                true,
                 ["en", "hi"]));
         }
 
@@ -52,7 +51,6 @@ public class GetSchoolSettingsQueryHandler : IQueryHandler<GetSchoolSettingsQuer
             settings.AttendanceMode,
             settings.CutOffTime,
             settings.GradingScheme,
-            settings.SmsFallbackEnabled,
             settings.SupportedLanguages));
     }
 }

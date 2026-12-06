@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -19,13 +18,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   late AnimationController _floatController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
-  Timer? _cooldownTimer;
 
-  // Parent OTP state
+  // Parent Mobile + PIN state
   final _mobileController = TextEditingController();
-  final _otpController = TextEditingController();
-  bool _otpSent = false;
-  int _cooldownSeconds = 0;
+  final _pinController = TextEditingController();
+  bool _obscurePin = true;
 
   // Staff Password state
   final _emailController = TextEditingController();
@@ -57,60 +54,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
 
   @override
   void dispose() {
-    _cooldownTimer?.cancel();
     _entranceController.dispose();
     _floatController.dispose();
     _tabController.dispose();
     _mobileController.dispose();
-    _otpController.dispose();
+    _pinController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _masterPinController.dispose();
     super.dispose();
   }
 
-  void _startCooldown() {
-    _cooldownTimer?.cancel();
-    setState(() => _cooldownSeconds = 60);
-    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_cooldownSeconds <= 1) {
-        timer.cancel();
-        setState(() => _cooldownSeconds = 0);
-      } else {
-        setState(() => _cooldownSeconds--);
-      }
-    });
-  }
-
-  Future<void> _requestOtp() async {
+  Future<void> _parentLogin() async {
     final mobile = _mobileController.text.trim();
-    if (mobile.isEmpty) return;
-
-    final ok = await ref.read(authProvider.notifier).requestOtp(mobile);
-    if (!mounted) return;
-
-    if (ok) {
-      setState(() => _otpSent = true);
-      _startCooldown();
-    } else {
-      final err = ref.read(authProvider).errorMessage ?? 'Unable to send OTP';
-      _showError(err);
+    final pin = _pinController.text.trim();
+    if (mobile.isEmpty || pin.length != 6) {
+      _showError('Enter your registered mobile number and 6-digit PIN.');
+      return;
     }
-  }
 
-  Future<void> _verifyOtp() async {
-    final mobile = _mobileController.text.trim();
-    final otp = _otpController.text.trim();
-    if (mobile.isEmpty || otp.isEmpty) return;
-
-    final ok = await ref.read(authProvider.notifier).verifyOtp(mobile, otp);
+    final ok = await ref.read(authProvider.notifier).parentLogin(mobile, pin);
     if (!mounted || ok) return;
 
-    final err = ref.read(authProvider).errorMessage ?? 'Invalid OTP';
+    final err = ref.read(authProvider).errorMessage ?? 'Invalid mobile number or PIN.';
     _showError(err);
   }
 
@@ -221,66 +187,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         TextField(
           controller: _mobileController,
           keyboardType: TextInputType.phone,
-          enabled: !_otpSent,
           decoration: InputDecoration(
             labelText: l10n.mobileNumberLabel,
             prefixText: '+91 ',
             prefixIcon: const Icon(Icons.phone_android),
           ),
         ),
-        if (_otpSent) ...[
-          const SizedBox(height: AppSpacing.lg),
-          TextField(
-            controller: _otpController,
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            decoration: const InputDecoration(
-              labelText: '6-digit OTP',
-              prefixIcon: Icon(Icons.lock_outline),
+        const SizedBox(height: AppSpacing.lg),
+        TextField(
+          controller: _pinController,
+          keyboardType: TextInputType.number,
+          obscureText: _obscurePin,
+          maxLength: 6,
+          onSubmitted: (_) => isLoading ? null : _parentLogin(),
+          decoration: InputDecoration(
+            labelText: isHindi ? '6-अंकीय पिन (PIN)' : '6-digit PIN',
+            helperText: isHindi
+                ? 'स्कूल से प्राप्त 6-अंकीय पिन दर्ज करें'
+                : 'Use the 6-digit PIN provided by your school',
+            prefixIcon: const Icon(Icons.pin_outlined),
+            suffixIcon: IconButton(
+              icon: Icon(_obscurePin ? Icons.visibility_off : Icons.visibility),
+              onPressed: () => setState(() => _obscurePin = !_obscurePin),
             ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              TextButton(
-                onPressed: isLoading
-                    ? null
-                    : () {
-                        _cooldownTimer?.cancel();
-                        _otpController.clear();
-                        setState(() {
-                          _otpSent = false;
-                          _cooldownSeconds = 0;
-                        });
-                      },
-                child: Text(isHindi ? 'नंबर बदलें' : 'Change number'),
-              ),
-              TextButton(
-                onPressed: (isLoading || _cooldownSeconds > 0) ? null : _requestOtp,
-                child: Text(
-                  _cooldownSeconds > 0
-                      ? 'Resend in ${_cooldownSeconds}s'
-                      : (isHindi ? 'OTP पुनः भेजें' : 'Resend OTP'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          ElevatedButton(
-            onPressed: isLoading ? null : _verifyOtp,
-            child: isLoading
-                ? const AppLoader.inline(color: Colors.white, size: 20)
-                : Text(l10n.verifyOtpButton),
-          ),
-        ] else ...[
-          const SizedBox(height: AppSpacing.xl),
-          ElevatedButton(
-            onPressed: isLoading ? null : _requestOtp,
-            child: isLoading
-                ? const AppLoader.inline(color: Colors.white, size: 20)
-                : Text(l10n.requestOtpButton),
-          ),
-        ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        ElevatedButton(
+          onPressed: isLoading ? null : _parentLogin,
+          child: isLoading
+              ? const AppLoader.inline(color: Colors.white, size: 20)
+              : Text(isHindi ? 'साइन इन करें' : 'Sign In'),
+        ),
       ],
     );
   }

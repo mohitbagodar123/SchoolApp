@@ -116,7 +116,9 @@ public record ReportCardSubjectScoreDto(
     bool IsExempt,
     string GradeLabel,
     decimal? GradePoint,
-    string? Remarks);
+    string? Remarks,
+    bool IsProvisional = false,
+    bool IsPending = false);
 
 public record ReportCardSummaryDto(
     Guid Id,
@@ -159,7 +161,8 @@ public record ReportCardDetailDto(
     string? TeacherRemarks,
     string? PrincipalRemarks,
     DateTimeOffset? PublishedAt,
-    DateTimeOffset? FirstReadAt);
+    DateTimeOffset? FirstReadAt,
+    bool IsProvisional = false);
 
 public record PendingMarkSheetsDto(
     int DraftCount,

@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using School.Academics.Application.Common;
 using School.Academics.Contracts;
+using School.Academics.Domain.Entities;
+using School.Academics.Domain.Enums;
 using School.Attendance.Contracts;
 using School.Records.Contracts;
 using School.SharedKernel.MultiTenancy;
@@ -47,15 +49,31 @@ public class SessionAcademicsService : ISessionAcademicsService
             .Select(e => e.Id)
             .ToListAsync(cancellationToken);
 
+        var classRoomId = students[0].ClassRoomId;
         var examSubjects = await _db.ExamSubjects
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(es => es.TenantId == tenantId && examIds.Contains(es.ExamId))
+            .Where(es => es.TenantId == tenantId &&
+                         examIds.Contains(es.ExamId) &&
+                         es.ClassRoomId == classRoomId)
             .Select(es => new { es.Id, es.MaxMarks })
             .ToListAsync(cancellationToken);
 
         var examSubjectIds = examSubjects.Select(es => es.Id).ToList();
         var maxMarksByExamSubject = examSubjects.ToDictionary(es => es.Id, es => es.MaxMarks);
+
+        var publishedExamSubjectIds = await _db.MarkSheets
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(ms => ms.TenantId == tenantId &&
+                         ms.SectionId == sectionId &&
+                         examSubjectIds.Contains(ms.ExamSubjectId) &&
+                         ms.Status == MarkSheetStatus.Published)
+            .Select(ms => ms.ExamSubjectId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var allExamSubjectsPublished = examSubjectIds.Count > 0 &&
+                                       publishedExamSubjectIds.Count == examSubjectIds.Count;
 
         var studentIds = students.Select(s => s.Id).ToHashSet();
         var entries = await _db.MarkEntries
@@ -65,6 +83,8 @@ public class SessionAcademicsService : ISessionAcademicsService
             .Where(me => me.TenantId == tenantId &&
                          studentIds.Contains(me.StudentId) &&
                          me.MarkSheet != null &&
+                         me.MarkSheet.Status == MarkSheetStatus.Published &&
+                         me.MarkSheet.SectionId == sectionId &&
                          examSubjectIds.Contains(me.MarkSheet.ExamSubjectId))
             .ToListAsync(cancellationToken);
 
@@ -92,11 +112,14 @@ public class SessionAcademicsService : ISessionAcademicsService
                 }
             }
 
-            var pct = maxTotal > 0 ? Math.Round((obtained / maxTotal) * 100m, 2) : 100m;
+            var pct = maxTotal > 0 ? Math.Round((obtained / maxTotal) * 100m, 2) : 0m;
             var attSummary = await _attendanceService.GetStudentAttendanceSummaryAsync(tenantId, s.Id, cancellationToken);
             var attPct = (decimal)(attSummary?.AttendancePercentage ?? 100.0);
 
-            var outcome = (pct >= 33m && attPct >= 75m) ? "Promote" : "Detain";
+            var hasEveryPublishedMark = HasEntriesForAllExamSubjects(entriesByStudent, s.Id, examSubjectIds);
+            var outcome = !allExamSubjectsPublished || !hasEveryPublishedMark
+                ? "Incomplete"
+                : (pct >= 33m && attPct >= 75m) ? "Promote" : "Detain";
             rawList.Add((s.Id, s.FullName, s.AdmissionNumber, obtained, maxTotal, pct, attPct, outcome));
         }
 
@@ -117,5 +140,22 @@ public class SessionAcademicsService : ISessionAcademicsService
             .ToList();
 
         return ranked;
+    }
+
+    private static bool HasEntriesForAllExamSubjects(
+        IReadOnlyDictionary<Guid, List<MarkEntry>> entriesByStudent,
+        Guid studentId,
+        IReadOnlyCollection<Guid> examSubjectIds)
+    {
+        if (!entriesByStudent.TryGetValue(studentId, out var entries))
+        {
+            return false;
+        }
+
+        var studentExamSubjectIds = entries
+            .Where(entry => entry.MarkSheet is not null)
+            .Select(entry => entry.MarkSheet!.ExamSubjectId)
+            .ToHashSet();
+        return examSubjectIds.All(studentExamSubjectIds.Contains);
     }
 }

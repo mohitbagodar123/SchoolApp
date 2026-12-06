@@ -36,6 +36,7 @@ public static class DependencyInjection
 
         services.AddScoped<IFeesDbContext>(sp => sp.GetRequiredService<FeesDbContext>());
         services.AddScoped<IFeeDuesService, FeeDuesService>();
+        services.AddScoped<IFeeCollectionAnalyticsService, FeeCollectionAnalyticsService>();
         services.AddSingleton<IFeeReceiptPdfGenerator, QuestPdfFeeReceiptGenerator>();
 
         // Validators

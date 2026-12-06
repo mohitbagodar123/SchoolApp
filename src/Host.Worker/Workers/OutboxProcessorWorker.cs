@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using School.Messaging.Application.Commands;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Outbox;
@@ -25,7 +24,6 @@ public class OutboxProcessorWorker : BackgroundService
     {
         _logger.LogInformation("Vidyalaya Background Worker & Outbox Poller started.");
 
-        var fallbackTimer = 0;
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -38,7 +36,7 @@ public class OutboxProcessorWorker : BackgroundService
 
                 if (outboxProcessor != null)
                 {
-                    // Prioritize critical queue (OTP, absence alerts) per COM-005
+                    // Prioritize critical queue (absence alerts) per COM-005
                     await outboxProcessor.ProcessBatchAsync("critical", 100, stoppingToken);
 
                     // Then process default & bulk queues
@@ -48,19 +46,6 @@ public class OutboxProcessorWorker : BackgroundService
                     _loggedMissingOutboxTable = false;
                 }
 
-                // Every 60 seconds (30 iterations of 2s), run SMS fallback check for unacknowledged push deliveries
-                fallbackTimer++;
-                if (fallbackTimer >= 30)
-                {
-                    fallbackTimer = 0;
-                    var fallbackHandler = scope.ServiceProvider.GetService<ICommandHandler<ProcessSmsFallbackCommand, int>>();
-                    if (fallbackHandler != null)
-                    {
-                        var systemScope = scope.ServiceProvider.GetRequiredService<ISystemScope>();
-                        using var sysScope = systemScope.Begin("SMS 3-minute fallback worker");
-                        await fallbackHandler.HandleAsync(new ProcessSmsFallbackCommand(), stoppingToken);
-                    }
-                }
             }
             catch (PostgresException pgEx) when (pgEx.SqlState == PostgresErrorCodes.UndefinedTable)
             {

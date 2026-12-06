@@ -6,12 +6,14 @@ class _FakeTransport implements SyncTransport {
   final List<List<SyncOperation>> pushedBatches = [];
 
   @override
-  Future<List<String>> pushOperations(List<SyncOperation> operations) async {
+  Future<List<SyncOperationResult>> pushOperations(List<SyncOperation> operations) async {
     if (shouldFail) {
       throw Exception('Network offline');
     }
     pushedBatches.add(operations);
-    return operations.map((o) => o.opId).toList();
+    return operations
+        .map((o) => SyncOperationResult(opId: o.opId, status: 'applied'))
+        .toList();
   }
 
   @override

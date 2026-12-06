@@ -59,11 +59,6 @@ public interface IMessagingService
         Guid notificationId,
         CancellationToken cancellationToken = default);
 
-    Task<SmsUsageDto> GetSmsUsageAsync(
-        Guid tenantId,
-        string? yearMonth = null,
-        CancellationToken cancellationToken = default);
-
     Task<DailyDeliveryStatsDto> GetDailyDeliveryStatsAsync(
         Guid tenantId,
         DateOnly date,

@@ -190,11 +190,11 @@ BEGIN
     -- ========================================================================
     INSERT INTO tenancy.schools (
         "Id", "Name", "Code", "Board", "TimeZone", "Languages", "Status",
-        "MaxStudents", "SmsMonthlyCap", "SmsUsedThisMonth", "ContactEmail", "ContactMobile",
+        "MaxStudents", "ContactEmail", "ContactMobile",
         "CreatedAt", "UpdatedAt"
     ) VALUES (
         v_tenant_id, 'Delhi Public School, Sector 4', 'DPS001', 'CBSE', 'Asia/Kolkata',
-        ARRAY['en','hi'], 'Active', 5000, 10000, 0, 'principal@dpsbokaro.com', '+919876540001',
+        ARRAY['en','hi'], 'Active', 5000, 'principal@dpsbokaro.com', '+919876540001',
         v_now, v_now
     ) ON CONFLICT ("Id") DO NOTHING;
 
@@ -215,10 +215,10 @@ BEGIN
     ON CONFLICT ("Id") DO NOTHING;
 
     INSERT INTO tenancy.school_settings (
-        "Id", "AttendanceMode", "CutOffTime", "GradingScheme", "SmsFallbackEnabled", "SupportedLanguages",
+        "Id", "AttendanceMode", "CutOffTime", "GradingScheme", "SupportedLanguages",
         "CreatedAt", "UpdatedAt", "RowVersion", "TenantId"
     ) VALUES (
-        '01918342-1234-7000-8000-000000000083', 'Daily', INTERVAL '09:30:00', 'CBSE-9Point', true,
+        '01918342-1234-7000-8000-000000000083', 'Daily', INTERVAL '09:30:00', 'CBSE-9Point',
         ARRAY['en','hi'], v_now, v_now, 0, v_tenant_id
     ) ON CONFLICT ("TenantId") DO NOTHING;
 
@@ -448,6 +448,24 @@ BEGIN
             );
         END IF;
     END LOOP;
+
+    -- Link a second child (ADM-2026-015) to demo parent 9876543210 so multi-child parent portal works out of the box
+    SELECT "Id" INTO v_sid FROM records.students WHERE "TenantId" = v_tenant_id AND "AdmissionNumber" = 'ADM-2026-015';
+    IF v_sid IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM records.guardian_student_links
+        WHERE "TenantId" = v_tenant_id
+          AND "GuardianId" = '01918342-1234-7000-8000-000000000050'::uuid
+          AND "StudentId" = v_sid
+    ) THEN
+        INSERT INTO records.guardian_student_links (
+            "Id", "GuardianId", "StudentId", "Relationship", "IsPrimaryContact", "CanPickUp",
+            "CreatedAt", "UpdatedAt", "RowVersion", "TenantId"
+        ) VALUES (
+            '01918342-1234-7000-9650-000000000999'::uuid,
+            '01918342-1234-7000-8000-000000000050'::uuid,
+            v_sid, 'Guardian', true, true, v_now, v_now, 0, v_tenant_id
+        );
+    END IF;
 
     -- ========================================================================
     -- 5. TIMETABLE SLOTS (10 Sections x 6 Days x 6 Periods = 360 Slots)

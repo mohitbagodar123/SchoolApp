@@ -111,54 +111,6 @@ public class GetNotificationStatsQueryHandler : IQueryHandler<GetNotificationSta
     }
 }
 
-public record GetSmsUsageQuery(string? YearMonth = null) : IQuery<SmsUsageDto>;
-
-public class GetSmsUsageQueryHandler : IQueryHandler<GetSmsUsageQuery, SmsUsageDto>
-{
-    private readonly IMessagingDbContext _db;
-    private readonly ITenantContext _tenantContext;
-
-    public GetSmsUsageQueryHandler(IMessagingDbContext db, ITenantContext tenantContext)
-    {
-        _db = db;
-        _tenantContext = tenantContext;
-    }
-
-    public async Task<Result<SmsUsageDto>> HandleAsync(GetSmsUsageQuery query, CancellationToken cancellationToken = default)
-    {
-        var tenantId = _tenantContext.TenantId;
-        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-        {
-            return Result<SmsUsageDto>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
-        }
-
-        var ym = !string.IsNullOrWhiteSpace(query.YearMonth)
-            ? query.YearMonth.Trim()
-            : DateTimeOffset.UtcNow.ToString("yyyy-MM");
-
-        var ledger = await _db.SmsLedgers
-            .AsNoTracking()
-            .FirstOrDefaultAsync(l => l.TenantId == tenantId.Value && l.YearMonth == ym, cancellationToken);
-
-        if (ledger == null)
-        {
-            return Result<SmsUsageDto>.Success(new SmsUsageDto(tenantId.Value, ym, 5000, 0, 5000, 500, 0.0, false));
-        }
-
-        var dto = new SmsUsageDto(
-            ledger.TenantId,
-            ledger.YearMonth,
-            ledger.CreditsCap,
-            ledger.CreditsUsed,
-            ledger.CreditsRemaining,
-            ledger.ReservedAllowance,
-            ledger.UsagePercentage,
-            ledger.IsAtOrAbove80Percent);
-
-        return Result<SmsUsageDto>.Success(dto);
-    }
-}
-
 public record GetUnreadCountQuery : IQuery<UnreadCountDto>;
 
 public class GetUnreadCountQueryHandler : IQueryHandler<GetUnreadCountQuery, UnreadCountDto>

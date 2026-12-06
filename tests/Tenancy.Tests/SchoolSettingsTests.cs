@@ -42,7 +42,6 @@ public class SchoolSettingsTests
         result.IsSuccess.Should().BeTrue();
         result.Value.AttendanceMode.Should().Be("Daily");
         result.Value.CutOffTime.Should().Be(new TimeSpan(11, 0, 0));
-        result.Value.SmsFallbackEnabled.Should().BeTrue();
         result.Value.SupportedLanguages.Should().Contain("en").And.Contain("hi");
     }
 
@@ -61,7 +60,6 @@ public class SchoolSettingsTests
             AttendanceMode: "PeriodWise",
             CutOffTime: new TimeSpan(10, 30, 0),
             GradingScheme: "GPA",
-            SmsFallbackEnabled: false,
             SupportedLanguages: ["en", "hi", "mr"]));
 
         // Assert
@@ -69,7 +67,6 @@ public class SchoolSettingsTests
         updateResult.Value.AttendanceMode.Should().Be("PeriodWise");
         updateResult.Value.CutOffTime.Should().Be(new TimeSpan(10, 30, 0));
         updateResult.Value.GradingScheme.Should().Be("GPA");
-        updateResult.Value.SmsFallbackEnabled.Should().BeFalse();
         updateResult.Value.SupportedLanguages.Should().HaveCount(3);
 
         // Verify in DB

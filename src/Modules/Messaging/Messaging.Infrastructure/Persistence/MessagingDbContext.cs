@@ -19,7 +19,6 @@ public class MessagingDbContext : DbContext, IMessagingDbContext
 
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Delivery> Deliveries => Set<Delivery>();
-    public DbSet<SmsLedger> SmsLedgers => Set<SmsLedger>();
     public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -83,27 +82,12 @@ public class MessagingDbContext : DbContext, IMessagingDbContext
             b.HasQueryFilter(d => d.TenantId == _tenantContext.TenantId);
         });
 
-        // SmsLedger
-        modelBuilder.Entity<SmsLedger>(b =>
-        {
-            b.ToTable("sms_ledgers");
-            b.HasKey(l => l.Id);
-            b.Property(l => l.YearMonth).HasMaxLength(7).IsRequired();
-
-            b.HasIndex(l => new { l.TenantId, l.YearMonth }).IsUnique();
-
-            b.HasQueryFilter(l => l.TenantId == _tenantContext.TenantId);
-        });
-
         // MessageTemplate
         modelBuilder.Entity<MessageTemplate>(b =>
         {
             b.ToTable("message_templates");
             b.HasKey(t => t.Id);
             b.Property(t => t.TemplateKey).HasMaxLength(64).IsRequired();
-            b.Property(t => t.DltTemplateId).HasMaxLength(32).IsRequired();
-            b.Property(t => t.DltPrincipalEntityId).HasMaxLength(32).IsRequired();
-            b.Property(t => t.DltHeaderId).HasMaxLength(10).IsRequired();
             b.Property(t => t.Language).HasMaxLength(10).IsRequired();
             b.Property(t => t.ContentPattern).HasMaxLength(500).IsRequired();
 

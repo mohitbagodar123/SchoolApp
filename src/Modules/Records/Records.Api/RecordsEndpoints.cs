@@ -97,6 +97,14 @@ public static class RecordsEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).WithName("GetLinkedChildren");
 
+        guardians.MapPost("/{guardianId:guid}/reset-pin", async (Guid guardianId, ResetGuardianPinRequest? req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new ResetGuardianPinCommand(guardianId, req?.TemporaryPin), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:students.write").WithName("ResetGuardianPin");
+
         // STU-009, STU-010, DPDP-001: Consents
         var consents = endpoints.MapGroup("/api/v1/consents")
             .WithTags("Records - Consents")
@@ -315,11 +323,21 @@ public static class RecordsEndpoints
             return Results.Ok(new { url, fileName = Path.GetFileName(file.FileName), size = file.Length });
         })
         .DisableAntiforgery()
-        .RequireAuthorization("perm:students.read")
+        .RequireAuthorization("perm:students.write")
         .WithName("UploadProfilePhoto");
 
-        photos.MapGet("/{bucket}/{fileName}", (string bucket, string fileName, Microsoft.Extensions.Configuration.IConfiguration configuration) =>
+        photos.MapGet("/{bucket}/{fileName}", (
+            string bucket,
+            string fileName,
+            School.SharedKernel.MultiTenancy.ITenantContext tenantContext,
+            Microsoft.Extensions.Configuration.IConfiguration configuration) =>
         {
+            if (!tenantContext.TenantId.HasValue ||
+                !string.Equals(bucket, tenantContext.TenantId.Value.ToString("N"), StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.NotFound();
+            }
+
             var safeBucket = Path.GetFileName(bucket);
             var safeFile = Path.GetFileName(fileName);
             if (string.IsNullOrWhiteSpace(safeBucket) || string.IsNullOrWhiteSpace(safeFile))
@@ -343,7 +361,7 @@ public static class RecordsEndpoints
             };
 
             return Results.File(fullPath, contentType);
-        }).AllowAnonymous().WithName("GetProfilePhoto");
+        }).RequireAuthorization("perm:students.read").WithName("GetProfilePhoto");
 
         return endpoints;
     }
@@ -391,3 +409,4 @@ public record AssignTeacherRequest(
 public record UpdatePhotoRequest(string PhotoUrl);
 
 public record IssueStaffCredentialsRequest(string? TemporaryPassword = null);
+public record ResetGuardianPinRequest(string? TemporaryPin = null);

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using School.Identity.Application.Commands;
 using School.Identity.Application.Queries;
 using School.Identity.Contracts;
+using School.Identity.Contracts.DTOs;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
@@ -18,35 +19,20 @@ public static class IdentityEndpoints
 
         var authGroup = endpoints.MapGroup("/api/v1/auth").WithTags("Authentication");
 
-        // 1. Request OTP
-        authGroup.MapPost("/otp/request", async (RequestOtpRequest req, ICommandDispatcher dispatcher, HttpContext context, CancellationToken ct) =>
+        // Parent Login (Mobile + PIN)
+        authGroup.MapPost("/parent/login", async (ParentLoginRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
-            var ip = context.Connection.RemoteIpAddress?.ToString();
-            var command = new RequestOtpCommand(req.Mobile, ip);
+            var command = new ParentLoginCommand(req.Mobile, req.Pin, req.DeviceName, req.Platform);
             var result = await dispatcher.SendAsync(command, ct).ConfigureAwait(false);
 
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : MapErrorToProblem(result.Error);
         })
-        .WithName("RequestOtp")
-        .Produces<RequestOtpResult>(StatusCodes.Status200OK)
+        .WithName("ParentLogin")
+        .Produces<TokenResponse>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest)
-        .ProducesProblem(StatusCodes.Status429TooManyRequests);
-
-        // 2. Verify OTP
-        authGroup.MapPost("/otp/verify", async (VerifyOtpRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
-        {
-            var command = new VerifyOtpCommand(req.Mobile, req.Otp, req.DeviceName, req.Platform);
-            var result = await dispatcher.SendAsync(command, ct).ConfigureAwait(false);
-
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : MapErrorToProblem(result.Error);
-        })
-        .WithName("VerifyOtp")
-        .Produces(StatusCodes.Status200OK)
-        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
         // 3. Staff Login
@@ -91,6 +77,22 @@ public static class IdentityEndpoints
         })
         .RequireAuthorization()
         .WithName("ChangePassword")
+        .Produces(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        // 3d. Change PIN (for parent first-login rotation or self-service)
+        authGroup.MapPost("/change-pin", async (ChangePinRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var command = new ChangePinCommand(req.CurrentPin, req.NewPin);
+            var result = await dispatcher.SendAsync(command, ct).ConfigureAwait(false);
+
+            return result.IsSuccess
+                ? Results.Ok(new { changed = true })
+                : MapErrorToProblem(result.Error);
+        })
+        .RequireAuthorization()
+        .WithName("ChangePin")
         .Produces(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -225,11 +227,11 @@ public static class IdentityEndpoints
     }
 }
 
-public record RequestOtpRequest(string Mobile);
-public record VerifyOtpRequest(string Mobile, string Otp, string DeviceName, string Platform);
+public record ParentLoginRequest(string Mobile, string Pin, string DeviceName, string Platform);
 public record StaffLoginRequest(string Email, string Password, string DeviceName, string Platform);
 public record VerifyMfaRequest(string MfaChallengeToken, string MasterPin, string? DeviceName = null, string? Platform = null);
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+public record ChangePinRequest(string CurrentPin, string NewPin);
 public record RefreshTokenRequest(string RefreshToken);
 public record SwitchSchoolRequest(Guid TargetTenantId);
 public record RegisterDeviceTokenRequest(string Token, string Platform, string? DeviceName = null);

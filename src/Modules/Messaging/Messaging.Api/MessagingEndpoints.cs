@@ -1,9 +1,6 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Configuration;
 using School.Messaging.Application.Commands;
 using School.Messaging.Application.Queries;
 using School.Messaging.Contracts.DTOs;
@@ -137,62 +134,6 @@ public static class MessagingEndpoints
                 : Results.NotFound(new { error = result.Error.Code, message = result.Error.Description });
         })
         .WithName("SubmitDeliveryAction");
-
-        // SMS Usage
-        group.MapGet("/sms/usage", async (
-            string? yearMonth,
-            IQueryHandler<GetSmsUsageQuery, SmsUsageDto> handler,
-            CancellationToken ct) =>
-        {
-            var result = await handler.HandleAsync(new GetSmsUsageQuery(yearMonth), ct);
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : Results.BadRequest(new { error = result.Error.Code, message = result.Error.Description });
-        })
-        .RequireAuthorization("perm:messages.stats")
-        .WithName("GetSmsUsage");
-
-        // SMS DLR Webhook (authenticated via HMAC-SHA256 provider signature)
-        group.MapPost("/webhooks/sms/dlr", async (
-            DlrWebhookPayloadDto payload,
-            HttpRequest httpRequest,
-            IConfiguration configuration,
-            ICommandHandler<ProcessSmsDlrCommand, bool> dlrHandler,
-            CancellationToken ct) =>
-        {
-            var secret = configuration["Messaging:DlrWebhookSecret"];
-            if (string.IsNullOrWhiteSpace(secret))
-            {
-                return Results.Problem("SMS DLR webhook secret is not configured.", statusCode: StatusCodes.Status500InternalServerError);
-            }
-
-            var providedSig = httpRequest.Headers["X-Sms-Signature"].FirstOrDefault();
-            if (string.IsNullOrWhiteSpace(providedSig))
-            {
-                return Results.Unauthorized();
-            }
-
-            var canonical = $"{payload.ProviderMessageId}|{payload.Status}|{payload.ErrorCode}";
-            var expectedHex = Convert.ToHexString(HMACSHA256.HashData(
-                Encoding.UTF8.GetBytes(secret),
-                Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
-            if (!CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(expectedHex),
-                Encoding.UTF8.GetBytes(providedSig.Trim().ToLowerInvariant())))
-            {
-                return Results.Unauthorized();
-            }
-
-            var result = await dlrHandler.HandleAsync(
-                new ProcessSmsDlrCommand(payload.ProviderMessageId, payload.Status, payload.ErrorCode, payload.DeliveredAt),
-                ct);
-
-            return result.IsSuccess
-                ? Results.Ok(new { received = true, updated = true })
-                : Results.NotFound(new { error = result.Error.Code, message = result.Error.Description });
-        })
-        .AllowAnonymous()
-        .WithName("SmsDlrWebhook");
 
         return endpoints;
     }

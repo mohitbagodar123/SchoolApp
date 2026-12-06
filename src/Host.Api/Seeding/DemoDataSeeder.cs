@@ -43,7 +43,6 @@ public static class DemoDataSeeder
                 Board = "CBSE",
                 TimeZone = "Asia/Kolkata",
                 MaxStudents = 5000,
-                SmsMonthlyCap = 10000,
                 ContactEmail = "principal@dpsbokaro.com",
                 ContactMobile = "+919876540001",
                 Status = "Active",
@@ -233,7 +232,7 @@ public static class DemoDataSeeder
             {
                 Id = Guid.Parse("01918342-1234-7000-8000-000000000020"),
                 Email = teacherEmail,
-                Mobile = "9876540002",
+                Mobile = "+919876540002",
                 PasswordHash = passwordHasher.HashPassword("Teacher@2026"),
                 IsSuperAdmin = false,
                 CreatedAt = DateTimeOffset.UtcNow,
@@ -254,8 +253,8 @@ public static class DemoDataSeeder
         }
 
         // 5. Parent User
-        var parentMobile = "9876543210";
-        var parentUser = await identityDb.Users.FirstOrDefaultAsync(u => u.Mobile == parentMobile);
+        var parentMobile = "+919876543210";
+        var parentUser = await identityDb.Users.FirstOrDefaultAsync(u => u.Mobile == parentMobile || u.Mobile == "9876543210");
         if (parentUser == null)
         {
             parentUser = new User
@@ -263,8 +262,9 @@ public static class DemoDataSeeder
                 Id = Guid.Parse("01918342-1234-7000-8000-000000000030"),
                 Mobile = parentMobile,
                 Email = "vikram.sharma@example.com",
-                PasswordHash = null,
+                PasswordHash = passwordHasher.HashPassword("123456"),
                 IsSuperAdmin = false,
+                MustChangePassword = false,
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow
             };
@@ -279,6 +279,12 @@ public static class DemoDataSeeder
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow
             });
+            await identityDb.SaveChangesAsync();
+        }
+        else if (string.IsNullOrEmpty(parentUser.PasswordHash))
+        {
+            parentUser.PasswordHash = passwordHasher.HashPassword("123456");
+            parentUser.UpdatedAt = DateTimeOffset.UtcNow;
             await identityDb.SaveChangesAsync();
         }
 
@@ -383,7 +389,7 @@ public static class DemoDataSeeder
         }
 
         var student4Id = Guid.Parse("01918342-1234-7000-8000-000000000043");
-        var student4 = await recordsDb.Students.FirstOrDefaultAsync(s => s.Id == student4Id);
+        var student4 = await recordsDb.Students.FirstOrDefaultAsync(s => s.Id == student4Id || s.AdmissionNumber == "ADM-2026-015");
         if (student4 == null)
         {
             student4 = new Student
@@ -409,7 +415,7 @@ public static class DemoDataSeeder
 
         var demoGuardianId = Guid.Parse("01918342-1234-7000-8000-000000000050");
         var hasSecondChildLink = await recordsDb.GuardianStudentLinks
-            .AnyAsync(l => l.GuardianId == demoGuardianId && l.StudentId == student4Id);
+            .AnyAsync(l => l.GuardianId == demoGuardianId && l.StudentId == student4.Id);
         if (!hasSecondChildLink)
         {
             var demoGuardianExists = await recordsDb.Guardians.AnyAsync(g => g.Id == demoGuardianId);
@@ -420,7 +426,7 @@ public static class DemoDataSeeder
                     Id = Guid.CreateVersion7(),
                     TenantId = tenantId,
                     GuardianId = demoGuardianId,
-                    StudentId = student4Id,
+                    StudentId = student4.Id,
                     Relationship = "Guardian",
                     IsPrimaryContact = true,
                     CanPickUp = true,
@@ -1001,7 +1007,7 @@ public static class DemoDataSeeder
             {
                 new { role = "SchoolAdmin", loginType = "Email + Password", identifier = adminEmail, password = "Vidyalaya@2026" },
                 new { role = "Teacher", loginType = "Email + Password", identifier = teacherEmail, password = "Teacher@2026", assignedClass = "Class 10-A" },
-                new { role = "Parent", loginType = "Mobile + SMS OTP", identifier = parentMobile, child = "Aarav Sharma (Class 10-A, Roll 01)" }
+                new { role = "Parent", loginType = "Mobile + PIN", identifier = parentMobile, child = "Aarav Sharma (Class 10-A, Roll 01)" }
             }
         };
     }

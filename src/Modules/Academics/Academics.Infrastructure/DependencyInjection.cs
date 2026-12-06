@@ -7,6 +7,7 @@ using School.Academics.Application.Commands.Timetable;
 using School.Academics.Application.Common;
 using School.Academics.Application.Queries;
 using School.Academics.Application.Queries.AdmitCards;
+using School.Academics.Application.Queries.ReportCards;
 using School.Academics.Application.Queries.Timetable;
 using School.Academics.Contracts;
 using School.Academics.Contracts.DTOs;
@@ -80,6 +81,8 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetStudentResultsQuery, List<StudentSubjectResultDto>>, GetStudentResultsQueryHandler>();
         services.AddScoped<IQueryHandler<GetReportCardsQuery, List<ReportCardSummaryDto>>, GetReportCardsQueryHandler>();
         services.AddScoped<IQueryHandler<GetReportCardDownloadQuery, (byte[] FileBytes, string FileName)>, GetReportCardDownloadQueryHandler>();
+        services.AddScoped<IQueryHandler<GetSectionReportCardsDataQuery, List<ReportCardDetailDto>>, GetSectionReportCardsDataQueryHandler>();
+        services.AddScoped<IQueryHandler<DownloadSectionReportCardsPdfQuery, (byte[] FileBytes, string FileName)>, DownloadSectionReportCardsPdfQueryHandler>();
         services.AddScoped<IQueryHandler<GetHomeworkQuery, List<HomeworkAssignmentDto>>, GetHomeworkQueryHandler>();
         services.AddScoped<IQueryHandler<GetSectionTimetableQuery, List<TimetableSlotDto>>, GetSectionTimetableQueryHandler>();
         services.AddScoped<IQueryHandler<GetTeacherScheduleQuery, List<TimetableSlotDto>>, GetTeacherScheduleQueryHandler>();

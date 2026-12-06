@@ -414,8 +414,8 @@ class _CircularComposerScreenState extends ConsumerState<CircularComposerScreen>
               child: Column(
                 children: [
                   SwitchListTile(
-                    title: const Text('Critical Priority (SMS Fallback)', style: TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: const Text('Bypasses bulk queue; triggers SMS if push is unacknowledged for 3 mins.'),
+                    title: const Text('Critical Priority', style: TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: const Text('Prioritizes delivery of this app notification.'),
                     value: _isCritical,
                     activeThumbColor: AppColors.error,
                     onChanged: (val) => setState(() => _isCritical = val),

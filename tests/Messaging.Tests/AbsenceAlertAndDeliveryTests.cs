@@ -21,7 +21,6 @@ public class AbsenceAlertAndDeliveryTests
         var tenantService = new TestTenantService();
         var templateRenderer = new TemplateRenderer();
         var pushGateway = new TestPushGateway();
-        var smsGateway = new TestSmsGateway();
 
         var studentId = Guid.CreateVersion7();
         var guardianId = Guid.CreateVersion7();
@@ -64,11 +63,7 @@ public class AbsenceAlertAndDeliveryTests
         var dispatchHandler = new DispatchDeliveriesCommandHandler(
             db,
             pushGateway,
-            smsGateway,
-            tokenRegistry,
-            studentDirectory,
-            guardianLinks,
-            NullLogger<DispatchDeliveriesCommandHandler>.Instance);
+            tokenRegistry);
 
         var dispatchResult = await dispatchHandler.HandleAsync(new DispatchDeliveriesCommand(), CancellationToken.None);
 
@@ -86,7 +81,7 @@ public class AbsenceAlertAndDeliveryTests
     }
 
     [Fact]
-    public async Task AbsenceAlert_WithoutDeviceToken_FallsBackToSmsImmediately()
+    public async Task AbsenceAlert_WithoutDeviceToken_CreatesInAppNotification()
     {
         var (db, tenantId, _) = TestContextFactory.CreateInMemory();
         var studentDirectory = new TestStudentDirectory();
@@ -95,7 +90,6 @@ public class AbsenceAlertAndDeliveryTests
         var tenantService = new TestTenantService();
         var templateRenderer = new TemplateRenderer();
         var pushGateway = new TestPushGateway();
-        var smsGateway = new TestSmsGateway();
 
         var studentId = Guid.CreateVersion7();
         var guardianId = Guid.CreateVersion7();
@@ -104,7 +98,7 @@ public class AbsenceAlertAndDeliveryTests
             studentId, "DPS-002", "Pooja", "Verma", "Pooja Verma",
             Guid.NewGuid(), Guid.NewGuid(), "2", null, true));
 
-        // Guardian has mobile but NO app token
+        // Guardian has no active app token.
         guardianLinks.StudentGuardians[studentId] = [
             new GuardianLinkDto(guardianId, "Suresh Verma", "+919811122233", "Father", true, true)
         ];
@@ -128,31 +122,9 @@ public class AbsenceAlertAndDeliveryTests
 
         var queuedDelivery = await db.Deliveries.FirstOrDefaultAsync(d => d.RecipientId == guardianId);
         queuedDelivery.Should().NotBeNull();
-        // ATT-012: Goes directly to SMS
-        queuedDelivery!.Channel.Should().Be(DeliveryChannel.Sms);
-        queuedDelivery.Destination.Should().Be("+919811122233");
-
-        // Run Dispatcher
-        var dispatchHandler = new DispatchDeliveriesCommandHandler(
-            db,
-            pushGateway,
-            smsGateway,
-            tokenRegistry,
-            studentDirectory,
-            guardianLinks,
-            NullLogger<DispatchDeliveriesCommandHandler>.Instance);
-
-        var dispatchResult = await dispatchHandler.HandleAsync(new DispatchDeliveriesCommand(), CancellationToken.None);
-
-        dispatchResult.IsSuccess.Should().BeTrue();
-        dispatchResult.Value.Should().Be(1);
-
-        smsGateway.SentSms.Should().HaveCount(1);
-        smsGateway.SentSms[0].Dest.Should().Be("+919811122233");
-
-        var dispatchedDelivery = await db.Deliveries.FirstAsync(d => d.RecipientId == guardianId);
-        dispatchedDelivery.Status.Should().Be(DeliveryStatus.Dispatched);
-        dispatchedDelivery.ProviderMessageId.Should().StartWith("SMS-");
+        queuedDelivery!.Channel.Should().Be(DeliveryChannel.InApp);
+        queuedDelivery.Destination.Should().Be(guardianId.ToString());
+        queuedDelivery.Status.Should().Be(DeliveryStatus.Delivered);
     }
 
     [Fact]

@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<CreateStudentCommand, StudentSummaryDto>, CreateStudentCommandHandler>();
         services.AddScoped<ICommandHandler<SoftDeleteStudentCommand, bool>, SoftDeleteStudentCommandHandler>();
         services.AddScoped<ICommandHandler<LinkGuardianCommand, GuardianLinkDto>, LinkGuardianCommandHandler>();
+        services.AddScoped<ICommandHandler<ResetGuardianPinCommand, ParentCredentialsDto>, ResetGuardianPinCommandHandler>();
         services.AddScoped<ICommandHandler<RecordConsentCommand, ConsentRecordDto>, RecordConsentCommandHandler>();
         services.AddScoped<ICommandHandler<WithdrawConsentCommand, bool>, WithdrawConsentCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateStudentSensitiveInfoCommand, bool>, UpdateStudentSensitiveInfoCommandHandler>();

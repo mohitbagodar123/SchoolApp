@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantService, TenantService>();
         services.AddScoped<ISchoolSettingsService, SchoolSettingsService>();
         services.AddScoped<ISubjectDirectory, SubjectDirectoryService>();
+        services.AddScoped<ISchoolStructureDirectory, SchoolStructureDirectory>();
 
         // Validators
         services.AddScoped<IValidator<CreateSchoolCommand>, CreateSchoolCommandValidator>();

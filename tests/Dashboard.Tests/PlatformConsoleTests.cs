@@ -9,16 +9,16 @@ namespace School.Dashboard.Tests;
 public class PlatformConsoleTests
 {
     [Fact]
-    public async Task GetPlatformOverview_ShouldAggregateSchoolsAndSms_PLT001()
+    public async Task GetPlatformOverview_ShouldAggregateSchoolCounts_PLT001()
     {
         // Arrange
         var mockTenant = new MockTenantService
         {
             Schools =
             [
-                new SchoolDto(Guid.NewGuid(), "DPS Delhi", "DPS01", "CBSE", "Asia/Kolkata", ["en"], "Active", null, 1200, 5000, 450, "info@dps.edu", "9876543210", DateTimeOffset.UtcNow),
-                new SchoolDto(Guid.NewGuid(), "KV Bangalore", "KV01", "CBSE", "Asia/Kolkata", ["en", "hi"], "Active", null, 800, 3000, 200, "info@kv.edu", "9876543211", DateTimeOffset.UtcNow),
-                new SchoolDto(Guid.NewGuid(), "St. Xavier's", "STX01", "ICSE", "Asia/Kolkata", ["en"], "Suspended", "Payment overdue", 500, 2000, 100, "info@stx.edu", "9876543212", DateTimeOffset.UtcNow)
+                new SchoolDto(Guid.NewGuid(), "DPS Delhi", "DPS01", "CBSE", "Asia/Kolkata", ["en"], "Active", null, 1200, "info@dps.edu", "9876543210", DateTimeOffset.UtcNow),
+                new SchoolDto(Guid.NewGuid(), "KV Bangalore", "KV01", "CBSE", "Asia/Kolkata", ["en", "hi"], "Active", null, 800, "info@kv.edu", "9876543211", DateTimeOffset.UtcNow),
+                new SchoolDto(Guid.NewGuid(), "St. Xavier's", "STX01", "ICSE", "Asia/Kolkata", ["en"], "Suspended", "Payment overdue", 500, "info@stx.edu", "9876543212", DateTimeOffset.UtcNow)
             ]
         };
 
@@ -34,7 +34,6 @@ public class PlatformConsoleTests
         overview.ActiveSchools.Should().Be(2);
         overview.SuspendedSchools.Should().Be(1);
         overview.TotalStudents.Should().Be(2500); // 1200 + 800 + 500
-        overview.TotalSmsUsed.Should().Be(750); // 450 + 200 + 100
     }
 
     [Fact]
@@ -46,7 +45,7 @@ public class PlatformConsoleTests
         {
             Schools =
             [
-                new SchoolDto(schoolId, "St. Mary School", "SMS01", "State", "Asia/Kolkata", ["en"], "Active", null, 600, 4000, 150, "admin@stmary.edu", "9876543213", DateTimeOffset.UtcNow)
+                new SchoolDto(schoolId, "St. Mary School", "SMS01", "State", "Asia/Kolkata", ["en"], "Active", null, 600, "admin@stmary.edu", "9876543213", DateTimeOffset.UtcNow)
             ]
         };
 
@@ -62,8 +61,6 @@ public class PlatformConsoleTests
         school.SchoolId.Should().Be(schoolId);
         school.SchoolName.Should().Be("St. Mary School");
         school.StudentCount.Should().Be(600);
-        school.SmsUsedThisMonth.Should().Be(150);
-        school.SmsCap.Should().Be(4000);
     }
 
     [Fact]
@@ -75,7 +72,7 @@ public class PlatformConsoleTests
         {
             Schools =
             [
-                new SchoolDto(schoolId, "Modern School", "MOD01", "CBSE", "Asia/Kolkata", ["en"], "Active", null, 1000, 5000, 0, "admin@modern.edu", "9876543214", DateTimeOffset.UtcNow)
+                new SchoolDto(schoolId, "Modern School", "MOD01", "CBSE", "Asia/Kolkata", ["en"], "Active", null, 1000, "admin@modern.edu", "9876543214", DateTimeOffset.UtcNow)
             ]
         };
 
@@ -106,7 +103,7 @@ public class PlatformConsoleTests
         {
             Schools =
             [
-                new SchoolDto(schoolId, "Modern School", "MOD01", "CBSE", "Asia/Kolkata", ["en"], "Suspended", "Fees pending", 1000, 5000, 0, "admin@modern.edu", "9876543214", DateTimeOffset.UtcNow)
+                new SchoolDto(schoolId, "Modern School", "MOD01", "CBSE", "Asia/Kolkata", ["en"], "Suspended", "Fees pending", 1000, "admin@modern.edu", "9876543214", DateTimeOffset.UtcNow)
             ]
         };
 
@@ -136,7 +133,7 @@ public class PlatformConsoleTests
         {
             Schools =
             [
-                new SchoolDto(schoolId, "City School", "CIT01", "CBSE", "Asia/Kolkata", ["en"], "Active", null, 500, 2000, 100, "info@city.edu", "9876543215", DateTimeOffset.UtcNow)
+                new SchoolDto(schoolId, "City School", "CIT01", "CBSE", "Asia/Kolkata", ["en"], "Active", null, 500, "info@city.edu", "9876543215", DateTimeOffset.UtcNow)
             ]
         };
 
@@ -144,13 +141,12 @@ public class PlatformConsoleTests
         var auditWriter = new MockAuditWriter();
         var handler = new UpdateSchoolLimitsCommandHandler(mockTenant, currentUser, auditWriter);
 
-        // Act - Upgrade to 1,500 students and 10,000 SMS
-        var result = await handler.HandleAsync(new UpdateSchoolLimitsCommand(schoolId, MaxStudents: 1500, SmsMonthlyCap: 10000));
+        // Act - Upgrade to 1,500 students
+        var result = await handler.HandleAsync(new UpdateSchoolLimitsCommand(schoolId, MaxStudents: 1500));
 
         // Assert
         result.IsSuccess.Should().BeTrue();
         mockTenant.Schools[0].MaxStudents.Should().Be(1500);
-        mockTenant.Schools[0].SmsMonthlyCap.Should().Be(10000);
 
         // Audit check
         auditWriter.RecordedEntries.Should().HaveCount(1);

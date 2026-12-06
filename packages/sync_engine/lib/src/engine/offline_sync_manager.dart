@@ -2,7 +2,7 @@ import 'dart:async';
 import '../models/sync_operation.dart';
 
 abstract class SyncTransport {
-  Future<List<String>> pushOperations(List<SyncOperation> operations);
+  Future<List<SyncOperationResult>> pushOperations(List<SyncOperation> operations);
   Future<void> pullUpdates(String cursor);
 }
 
@@ -21,7 +21,8 @@ class OfflineSyncManager {
   OfflineSyncManager(this._transport, {SyncQueueStore? store}) : _store = store;
 
   Stream<int> get pendingCountStream => _pendingCountController.stream;
-  int get pendingCount => _queue.where((op) => op.status == SyncStatus.pendingSync).length;
+  int get pendingCount => _queue.where((op) => op.status != SyncStatus.synced).length;
+  int get needsAttentionCount => _queue.where((op) => op.status == SyncStatus.rejected || op.status == SyncStatus.conflict).length;
   List<SyncOperation> get queuedOperations => List.unmodifiable(_queue);
   bool get isSyncing => _isSyncing;
 
@@ -52,13 +53,24 @@ class OfflineSyncManager {
     int syncedCount = 0;
 
     try {
-      final confirmedOpIds = await _transport.pushOperations(pending);
+      final results = await _transport.pushOperations(pending);
 
-      for (var opId in confirmedOpIds) {
-        final index = _queue.indexWhere((o) => o.opId == opId);
+      for (final result in results) {
+        final index = _queue.indexWhere((o) => o.opId == result.opId);
         if (index != -1) {
-          _queue[index] = _queue[index].copyWith(status: SyncStatus.synced);
-          syncedCount++;
+          final status = result.status.toLowerCase();
+          if (status == 'applied' || status == 'duplicate') {
+            _queue[index] = _queue[index].copyWith(status: SyncStatus.synced);
+            syncedCount++;
+          } else if (status == 'rejected' || status == 'conflict') {
+            final error = [result.errorCode, result.errorMessage]
+                .where((part) => part != null && part.isNotEmpty)
+                .join(': ');
+            _queue[index] = _queue[index].copyWith(
+              status: status == 'conflict' ? SyncStatus.conflict : SyncStatus.rejected,
+              lastError: error.isEmpty ? status : error,
+            );
+          }
         }
       }
 

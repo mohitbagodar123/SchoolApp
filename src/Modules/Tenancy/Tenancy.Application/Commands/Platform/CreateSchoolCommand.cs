@@ -22,7 +22,6 @@ public record CreateSchoolCommand(
     string Board,
     string TimeZone,
     int MaxStudents,
-    int SmsMonthlyCap,
     string ContactEmail,
     string ContactMobile,
     string? PrincipalName = null,
@@ -39,7 +38,6 @@ public class CreateSchoolCommandValidator : AbstractValidator<CreateSchoolComman
         RuleFor(x => x.Board).NotEmpty().MaximumLength(50);
         RuleFor(x => x.TimeZone).NotEmpty().MaximumLength(100);
         RuleFor(x => x.MaxStudents).GreaterThan(0);
-        RuleFor(x => x.SmsMonthlyCap).GreaterThanOrEqualTo(0);
         RuleFor(x => x.ContactEmail).NotEmpty().EmailAddress();
         RuleFor(x => x.ContactMobile).NotEmpty().Matches(@"^\+?[0-9]{10,13}$");
         When(x => !string.IsNullOrWhiteSpace(x.PrincipalEmail), () =>
@@ -109,7 +107,6 @@ public class CreateSchoolCommandHandler : ICommandHandler<CreateSchoolCommand, O
             Board = command.Board.Trim(),
             TimeZone = command.TimeZone.Trim(),
             MaxStudents = command.MaxStudents,
-            SmsMonthlyCap = command.SmsMonthlyCap,
             ContactEmail = command.ContactEmail.Trim().ToLowerInvariant(),
             ContactMobile = command.ContactMobile.Trim(),
             Status = "Active"
@@ -143,7 +140,6 @@ public class CreateSchoolCommandHandler : ICommandHandler<CreateSchoolCommand, O
             AttendanceMode = "Daily",
             CutOffTime = new TimeSpan(11, 0, 0),
             GradingScheme = "Percentage",
-            SmsFallbackEnabled = true,
             SupportedLanguages = ["en", "hi"]
         };
         _db.SchoolSettings.Add(settings);
@@ -181,8 +177,6 @@ public class CreateSchoolCommandHandler : ICommandHandler<CreateSchoolCommand, O
             school.Status,
             school.SuspensionReason,
             school.MaxStudents,
-            school.SmsMonthlyCap,
-            school.SmsUsedThisMonth,
             school.ContactEmail,
             school.ContactMobile,
             school.CreatedAt);

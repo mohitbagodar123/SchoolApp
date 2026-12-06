@@ -35,7 +35,14 @@ public record GuardianLinkDto(
     string Mobile,
     string Relationship,
     bool IsPrimaryContact,
-    bool CanPickUp);
+    bool CanPickUp,
+    string? OnboardingPin = null);
+
+public record ParentCredentialsDto(
+    string Mobile,
+    string? TemporaryPin,
+    bool MustChangePin,
+    bool ExistingAccountLinked);
 
 public record LinkedStudentDto(
     Guid StudentId,

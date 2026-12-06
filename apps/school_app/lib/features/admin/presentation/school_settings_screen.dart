@@ -15,7 +15,6 @@ class SchoolSettingsScreen extends ConsumerStatefulWidget {
 
 class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
   TimeOfDay _cutOffTime = const TimeOfDay(hour: 11, minute: 0);
-  bool _smsFallbackEnabled = true;
   bool _isSaving = false;
   bool _isFetchingLocation = false;
   bool _requireStaffCheckOut = false;
@@ -25,10 +24,6 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
   final _radiusCtrl = TextEditingController(text: '200');
   Map<String, dynamic>? _staffSettings;
 
-  final int _smsUsed = 1420;
-  final int _smsCap = 5000;
-
-  double get _smsPercentage => (_smsUsed / _smsCap) * 100.0;
 
   @override
   void initState() {
@@ -164,7 +159,6 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
           'attendanceMode': 'Daily',
           'cutOffTime': cutOffStr,
           'gradingScheme': 'CBSE',
-          'smsFallbackEnabled': _smsFallbackEnabled,
           'supportedLanguages': ['en', 'hi'],
         });
         if (auth.isAdmin) {
@@ -259,54 +253,6 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
             ),
             const SizedBox(height: 16),
 
-            // SMS Consumption & Monthly Budget Gauge (Admin only)
-            if (isAdmin) ...[
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: AppColors.border),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Monthly SMS Quota & Budget', style: AppTypography.titleSmall),
-                          Text(
-                            '$_smsUsed / $_smsCap (${_smsPercentage.toStringAsFixed(1)}%)',
-                            style: AppTypography.bodySmall.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: _smsPercentage >= 80 ? AppColors.warning : AppColors.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      LinearProgressIndicator(
-                        value: _smsUsed / _smsCap,
-                        backgroundColor: AppColors.border,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          _smsPercentage >= 80 ? AppColors.warning : AppColors.primary,
-                        ),
-                        borderRadius: BorderRadius.circular(6),
-                        minHeight: 10,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Indian DLT-compliant gateway active. SMS fallback fires 3 minutes after FCM push if unread.',
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted, fontSize: 11),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-
             // Operational Parameters & Language
             Card(
               elevation: 0,
@@ -327,13 +273,6 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
-                    ),
-                    const Divider(height: 1, color: AppColors.divider),
-                    SwitchListTile(
-                      value: _smsFallbackEnabled,
-                      title: const Text('Enable Automated SMS Fallback'),
-                      subtitle: const Text('Sends SMS if FCM absence alert is unread after 3 minutes.'),
-                      onChanged: (val) => setState(() => _smsFallbackEnabled = val),
                     ),
                     const Divider(height: 1, color: AppColors.divider),
                   ],

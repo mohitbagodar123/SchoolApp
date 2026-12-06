@@ -66,20 +66,16 @@ public record PlatformSchoolSummaryDto(
     string Status,
     int StudentCount,
     int ActiveUserCount,
-    int SmsUsedThisMonth,
-    int SmsCap,
     DateTimeOffset? LastActivityAt);
 
 public record PlatformOverviewDto(
     int TotalSchools,
     int ActiveSchools,
     int SuspendedSchools,
-    int TotalStudents,
-    int TotalSmsUsed);
+    int TotalStudents);
 
 public record UpdateSchoolLimitsRequestDto(
-    int? MaxStudents = null,
-    int? SmsMonthlyCap = null);
+    int? MaxStudents = null);
 
 public record ResetPrincipalPasswordRequestDto(
     string? TemporaryPassword = null);
@@ -89,3 +85,56 @@ public record ResetPrincipalPasswordResultDto(
     string PrincipalEmail,
     string PrincipalMobile,
     string TemporaryPassword);
+
+public record SchoolExpenseDto(
+    Guid Id,
+    string Title,
+    string Category,
+    decimal Amount,
+    DateOnly ExpenseDate,
+    string PaymentMode,
+    string? VendorName,
+    string? ReferenceNumber,
+    string? Notes,
+    bool IsVoided,
+    DateTimeOffset? VoidedAt,
+    string? VoidReason,
+    DateTimeOffset CreatedAt);
+
+public record RecordSchoolExpenseRequestDto(
+    string Title,
+    string Category,
+    decimal Amount,
+    DateOnly ExpenseDate,
+    string PaymentMode,
+    string? VendorName = null,
+    string? ReferenceNumber = null,
+    string? Notes = null);
+
+public record VoidSchoolExpenseRequestDto(string? Reason = null);
+
+public record MonthlyCashflowPointDto(
+    int Year,
+    int Month,
+    string Label,
+    decimal FeeCollected,
+    decimal SalariesPaid,
+    decimal OtherExpenses,
+    decimal NetProfit);
+
+public record ExpenseCategoryTotalDto(
+    string Category,
+    decimal TotalAmount,
+    int Count);
+
+public record PrincipalFinancialGrowthDto(
+    string Period,
+    DateOnly FromMonth,
+    DateOnly ToMonth,
+    decimal TotalFeeCollected,
+    decimal TotalSalariesPaid,
+    decimal TotalOtherExpenses,
+    decimal NetProfit,
+    decimal ProfitMarginPercent,
+    List<MonthlyCashflowPointDto> MonthlySeries,
+    List<ExpenseCategoryTotalDto> CategoryBreakdown);

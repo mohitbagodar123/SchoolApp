@@ -356,6 +356,8 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
     private readonly IReportCardPdfGenerator _pdfGenerator;
     private readonly IStudentDirectory _studentDirectory;
     private readonly ITenantService _tenantService;
+    private readonly ISchoolStructureDirectory _schoolStructureDirectory;
+    private readonly ISubjectDirectory _subjectDirectory;
     private readonly IUserDirectory? _userDirectory;
     private readonly IGuardianLinks? _guardianLinks;
 
@@ -366,6 +368,8 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
         IReportCardPdfGenerator pdfGenerator,
         IStudentDirectory studentDirectory,
         ITenantService tenantService,
+        ISchoolStructureDirectory schoolStructureDirectory,
+        ISubjectDirectory subjectDirectory,
         IUserDirectory? userDirectory = null,
         IGuardianLinks? guardianLinks = null)
     {
@@ -375,6 +379,8 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
         _pdfGenerator = pdfGenerator;
         _studentDirectory = studentDirectory;
         _tenantService = tenantService;
+        _schoolStructureDirectory = schoolStructureDirectory;
+        _subjectDirectory = subjectDirectory;
         _userDirectory = userDirectory;
         _guardianLinks = guardianLinks;
     }
@@ -396,6 +402,15 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
             return Result<(byte[] FileBytes, string FileName)>.Failure(Error.NotFound("REPORT_CARD_NOT_FOUND", "Report card not found."));
         }
 
+        var isRestrictedCaller = !string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) &&
+                                 !string.Equals(_currentUser.Role, "SuperAdmin", StringComparison.OrdinalIgnoreCase) &&
+                                 !string.Equals(_currentUser.Role, "Teacher", StringComparison.OrdinalIgnoreCase);
+        if (isRestrictedCaller && card.Status != ReportCardStatus.Published)
+        {
+            return Result<(byte[] FileBytes, string FileName)>.Failure(
+                Error.NotFound("REPORT_CARD_NOT_FOUND", "Report card not found."));
+        }
+
         if (!await AcademicsAccessHelper.CanAccessStudentAsync(tenantId.Value, card.StudentId, _currentUser, _userDirectory, _guardianLinks, cancellationToken))
         {
             return Result<(byte[] FileBytes, string FileName)>.Failure(Error.Forbidden("ACCESS_DENIED", "You do not have access to this report card."));
@@ -407,23 +422,99 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
         await _db.SaveChangesAsync(cancellationToken);
 
         var student = await _studentDirectory.GetStudentByIdAsync(tenantId.Value, card.StudentId, cancellationToken);
+        if (student is null)
+        {
+            return Result<(byte[] FileBytes, string FileName)>.Failure(
+                Error.NotFound("STUDENT_NOT_FOUND", "Student record for this report card was not found."));
+        }
+
         var school = await _tenantService.GetSchoolByIdAsync(tenantId.Value, cancellationToken);
-        var exam = card.ExamId.HasValue ? await _db.Exams.FirstOrDefaultAsync(e => e.Id == card.ExamId.Value, cancellationToken) : null;
+        var exam = card.ExamId.HasValue
+            ? await _db.Exams
+                .Include(e => e.Subjects)
+                .FirstOrDefaultAsync(e => e.TenantId == tenantId.Value && e.Id == card.ExamId.Value, cancellationToken)
+            : null;
+        var subjectIds = exam?.Subjects.Select(subject => subject.Id).ToList() ?? [];
+        var markSheets = subjectIds.Count == 0
+            ? new List<MarkSheet>()
+            : await _db.MarkSheets
+                .AsNoTracking()
+                .Include(sheet => sheet.Entries)
+                .Where(sheet => sheet.TenantId == tenantId.Value &&
+                                sheet.SectionId == student.SectionId &&
+                                subjectIds.Contains(sheet.ExamSubjectId) &&
+                                sheet.Status == MarkSheetStatus.Published)
+                .ToListAsync(cancellationToken);
+        var sheetsBySubject = markSheets.ToDictionary(sheet => sheet.ExamSubjectId);
+        var subjectCatalog = await _subjectDirectory.GetSubjectsAsync(tenantId.Value, cancellationToken);
+        var subjectsById = subjectCatalog.ToDictionary(subject => subject.Id);
+        var gradeScale = await _db.GradeScales
+            .AsNoTracking()
+            .FirstOrDefaultAsync(scale => scale.TenantId == tenantId.Value && scale.IsDefault, cancellationToken)
+            ?? GradeScale.Create(tenantId.Value, "CBSE", GradeScaleType.Letter, true);
+        var scores = new List<ReportCardSubjectScoreDto>();
+        var orderedExamSubjects = exam is null
+            ? Enumerable.Empty<ExamSubject>()
+            : exam.Subjects.OrderBy(subject => subject.DisplayOrder);
+        foreach (var examSubject in orderedExamSubjects)
+        {
+            sheetsBySubject.TryGetValue(examSubject.Id, out var sheet);
+            var entry = sheet?.Entries.FirstOrDefault(mark => mark.StudentId == student.Id);
+            subjectsById.TryGetValue(examSubject.SubjectId, out var subject);
+            var subjectName = subject?.Name ?? $"Subject-{examSubject.SubjectId.ToString()[..6]}";
+            var subjectCode = subject?.Code ?? "SUB";
+
+            if (entry is null)
+            {
+                scores.Add(new ReportCardSubjectScoreDto(
+                    subjectName, subjectCode, examSubject.MaxMarks, examSubject.PassingMarks,
+                    null, false, false, "-", null, null, IsPending: true));
+                continue;
+            }
+
+            var percentage = entry.MarksObtained.HasValue && examSubject.MaxMarks > 0
+                ? entry.MarksObtained.Value / examSubject.MaxMarks * 100m
+                : 0m;
+            string gradeLabel;
+            decimal? gradePoint;
+            if (entry.IsAbsent)
+            {
+                gradeLabel = "AB";
+                gradePoint = 0m;
+            }
+            else if (entry.IsExempt)
+            {
+                gradeLabel = "EX";
+                gradePoint = null;
+            }
+            else
+            {
+                var grade = gradeScale.GetGrade(percentage);
+                gradeLabel = grade.GradeLabel;
+                gradePoint = grade.GradePoint;
+            }
+            scores.Add(new ReportCardSubjectScoreDto(
+                subjectName, subjectCode, examSubject.MaxMarks, examSubject.PassingMarks,
+                entry.MarksObtained, entry.IsAbsent, entry.IsExempt, gradeLabel, gradePoint, entry.Remarks));
+        }
+
+        var structure = await _schoolStructureDirectory.GetLabelsAsync(
+            tenantId.Value, student.ClassRoomId, student.SectionId, card.AcademicYearId, cancellationToken);
 
         var detail = new ReportCardDetailDto(
             card.Id,
             card.StudentId,
-            student?.FullName ?? "Student",
-            student?.AdmissionNumber ?? "ADM",
-            student?.RollNumber ?? "N/A",
-            "Class",
-            "Section",
+            student.FullName,
+            student.AdmissionNumber,
+            student.RollNumber ?? "N/A",
+            structure?.ClassName ?? "—",
+            structure?.SectionName ?? "—",
             school?.Name ?? "Vidyalaya School",
             school?.Board ?? "CBSE",
-            "2026-2027",
+            structure?.AcademicYearName ?? "—",
             exam?.Name ?? "Examination",
             card.Version,
-            [],
+            scores,
             card.TotalMarksObtained,
             card.MaxPossibleMarks,
             card.Percentage,
@@ -433,12 +524,12 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
             card.AttendanceDaysPresent,
             card.AttendancePercentage,
             card.TeacherRemarks,
-            "Congratulations on your performance.",
+            null,
             card.PublishedAt,
             card.FirstReadAt);
 
         var bytes = _pdfGenerator.GeneratePdf(detail, query.Language);
-        var fileName = $"ReportCard_{student?.AdmissionNumber ?? "ADM"}_{exam?.Code ?? "EXAM"}.pdf";
+        var fileName = $"ReportCard_{student.AdmissionNumber}_{exam?.Code ?? "EXAM"}.pdf";
 
         return Result<(byte[] FileBytes, string FileName)>.Success((bytes, fileName));
     }

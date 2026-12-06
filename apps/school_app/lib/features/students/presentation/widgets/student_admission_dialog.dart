@@ -169,8 +169,9 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
       }
 
       // 2. Link Guardian if mobile provided
+      String? onboardingPin;
       if (studentId != null && _guardianMobileController.text.trim().isNotEmpty) {
-        await client.linkGuardian(studentId, {
+        final guardianRes = await client.linkGuardian(studentId, {
           'mobile': _guardianMobileController.text.trim(),
           'firstName': _guardianFirstNameController.text.trim().isNotEmpty
               ? _guardianFirstNameController.text.trim()
@@ -184,10 +185,33 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
           'isPrimaryContact': true,
           'canPickUp': true,
         }).catchError((_) => <String, dynamic>{}); // non-blocking
+        onboardingPin = guardianRes['onboardingPin']?.toString();
       }
 
       if (mounted) {
-        Navigator.of(context).pop(true);
+        if (onboardingPin != null && onboardingPin.isNotEmpty) {
+          await showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Parent Login PIN Generated'),
+              content: SelectableText(
+                'Share these credentials with the parent:\n\n'
+                'Mobile: ${_guardianMobileController.text.trim()}\n'
+                'Temporary 6-Digit PIN: $onboardingPin\n\n'
+                'They will be prompted to set a new PIN on first sign-in.',
+              ),
+              actions: [
+                ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+          );
+        }
+        if (mounted) {
+          Navigator.of(context).pop(true);
+        }
       }
     } catch (e) {
       if (mounted) {

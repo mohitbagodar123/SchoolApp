@@ -93,12 +93,19 @@ public class SyncPushCommandHandler : ICommandHandler<SyncPushCommand, SyncPushR
 
             if (existingOp != null)
             {
+                var existingStatus = existingOp.Status switch
+                {
+                    SyncOpStatus.Applied => "duplicate",
+                    SyncOpStatus.Duplicate => "duplicate",
+                    SyncOpStatus.Conflict => "conflict",
+                    _ => "rejected"
+                };
                 results.Add(new SyncPushItemResultDto(
                     op.OpId,
-                    "duplicate",
+                    existingStatus,
                     existingOp.ServerSyncSeq,
-                    null,
-                    null,
+                    existingStatus == "duplicate" ? null : $"PREVIOUS_{existingStatus.ToUpperInvariant()}",
+                    existingStatus == "duplicate" ? null : existingOp.ResultJson,
                     null));
                 continue;
             }

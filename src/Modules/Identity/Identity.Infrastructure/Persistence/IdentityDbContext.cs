@@ -22,7 +22,6 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<DeviceSession> DeviceSessions => Set<DeviceSession>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
-    public DbSet<OtpChallenge> OtpChallenges => Set<OtpChallenge>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -80,20 +79,6 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
             b.Property(x => x.DeviceName).HasMaxLength(128).IsRequired();
             b.HasIndex(x => new { x.TenantId, x.UserId, x.IsActive });
             b.HasIndex(x => new { x.TenantId, x.UserId, x.Token }).IsUnique();
-        });
-
-        // OtpChallenge Configuration
-        modelBuilder.Entity<OtpChallenge>(b =>
-        {
-            b.ToTable("otp_challenges", "identity");
-            b.HasKey(x => x.Id);
-            b.Property(x => x.Id).ValueGeneratedNever();
-            b.Property(x => x.Mobile).HasMaxLength(32).IsRequired();
-            b.Property(x => x.OtpHash).HasMaxLength(128).IsRequired();
-            b.Property(x => x.Salt).HasMaxLength(64).IsRequired();
-            b.Property(x => x.IpAddress).HasMaxLength(64);
-            b.Property(x => x.RowVersion).IsRowVersion();
-            b.HasIndex(x => new { x.Mobile, x.ExpiresAt });
         });
 
         // Identity lookup spans pre-login, token refresh, and school-switching across tenants,

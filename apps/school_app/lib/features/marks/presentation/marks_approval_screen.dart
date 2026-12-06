@@ -331,7 +331,7 @@ class _MarksApprovalScreenState extends ConsumerState<MarksApprovalScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${item.subjectName} mark sheet published. Parents notified via SMS/Push.'),
+          content: Text('${item.subjectName} mark sheet published. Parents notified in the app.'),
           backgroundColor: AppColors.success,
         ),
       );

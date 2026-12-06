@@ -259,6 +259,13 @@ public sealed class UserProvisioningService : IUserProvisioningService
 
             if (string.IsNullOrWhiteSpace(user.PasswordHash) || request.OverwriteExistingPassword)
             {
+                if (request.OverwriteExistingPassword && !string.IsNullOrWhiteSpace(user.PasswordHash) &&
+                    await HasOtherActiveSchoolMembershipAsync(user.Id, request.TenantId, cancellationToken).ConfigureAwait(false))
+                {
+                    return Result<ProvisionStaffAccountResult>.Failure(
+                        Error.Conflict("CROSS_TENANT_PASSWORD_RESET_FORBIDDEN", "This user belongs to another school. Ask the user to reset their password themselves."));
+                }
+
                 user.PasswordHash = _passwordHasher.HashPassword(rawPassword);
                 user.MustChangePassword = request.MustChangePassword;
                 user.ResetFailedLogins();
@@ -319,6 +326,143 @@ public sealed class UserProvisioningService : IUserProvisioningService
             existingLinked));
     }
 
+    public async Task<Result<ProvisionParentAccountResult>> ProvisionOrResetParentAsync(
+        ProvisionParentAccountRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.TenantId == Guid.Empty)
+        {
+            return Result<ProvisionParentAccountResult>.Failure(Error.Validation("INVALID_TENANT", "Tenant ID is required."));
+        }
+
+        if (request.GuardianId == Guid.Empty)
+        {
+            return Result<ProvisionParentAccountResult>.Failure(Error.Validation("INVALID_GUARDIAN", "Guardian ID is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Mobile))
+        {
+            return Result<ProvisionParentAccountResult>.Failure(Error.Validation("INVALID_MOBILE", "Parent mobile number is required."));
+        }
+
+        var standardizedMobile = MobileNumberNormalizer.Standardize(request.Mobile);
+        var mobileCandidates = MobileNumberNormalizer.GetMatchCandidates(request.Mobile);
+        var normalizedEmail = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim().ToLowerInvariant();
+
+        var hasCustomPin = !string.IsNullOrWhiteSpace(request.TemporaryPin);
+        var rawPin = hasCustomPin ? request.TemporaryPin!.Trim() : GenerateSixDigitPin();
+        if (rawPin.Length != 6 || !rawPin.All(char.IsDigit))
+        {
+            return Result<ProvisionParentAccountResult>.Failure(Error.Validation("INVALID_PIN", "Parent PIN must be exactly 6 digits."));
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var existingUser = await _dbContext.Users
+            .FirstOrDefaultAsync(u => mobileCandidates.Contains(u.Mobile), cancellationToken)
+            .ConfigureAwait(false);
+
+        if (existingUser is not null && existingUser.IsSuperAdmin)
+        {
+            return Result<ProvisionParentAccountResult>.Failure(
+                Error.Conflict("SUPERADMIN_CONFLICT", "Cannot assign SuperAdmin account as a school parent."));
+        }
+
+        User user;
+        string? returnedPin;
+        bool existingLinked;
+
+        if (existingUser is null)
+        {
+            user = new User
+            {
+                Id = Guid.CreateVersion7(),
+                Mobile = standardizedMobile,
+                Email = normalizedEmail,
+                PasswordHash = _passwordHasher.HashPassword(rawPin),
+                IsSuperAdmin = false,
+                MustChangePassword = request.MustChangePassword,
+                PermissionVersion = 1,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            _dbContext.Users.Add(user);
+            returnedPin = rawPin;
+            existingLinked = false;
+        }
+        else
+        {
+            user = existingUser;
+            if (string.IsNullOrWhiteSpace(user.Email) && normalizedEmail is not null)
+            {
+                user.Email = normalizedEmail;
+            }
+
+            if (string.IsNullOrWhiteSpace(user.PasswordHash) || request.OverwriteExistingPin)
+            {
+                if (request.OverwriteExistingPin && !string.IsNullOrWhiteSpace(user.PasswordHash) &&
+                    await HasOtherActiveSchoolMembershipAsync(user.Id, request.TenantId, cancellationToken).ConfigureAwait(false))
+                {
+                    return Result<ProvisionParentAccountResult>.Failure(
+                        Error.Conflict("CROSS_TENANT_PIN_RESET_FORBIDDEN", "This parent belongs to another school. Contact the school administrator to reset the PIN."));
+                }
+
+                user.PasswordHash = _passwordHasher.HashPassword(rawPin);
+                user.MustChangePassword = request.MustChangePassword;
+                user.ResetFailedLogins();
+                returnedPin = rawPin;
+                existingLinked = false;
+            }
+            else
+            {
+                returnedPin = null;
+                existingLinked = true;
+            }
+
+            user.UpdatedAt = now;
+        }
+
+        var membership = await _dbContext.Memberships
+            .FirstOrDefaultAsync(m => m.UserId == user.Id && m.TenantId == request.TenantId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (membership is null)
+        {
+            membership = new Membership
+            {
+                Id = Guid.CreateVersion7(),
+                UserId = user.Id,
+                TenantId = request.TenantId,
+                GuardianId = request.GuardianId,
+                Role = MembershipRoles.Parent,
+                Status = MembershipStatus.Active,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            _dbContext.Memberships.Add(membership);
+        }
+        else
+        {
+            membership.GuardianId ??= request.GuardianId;
+            if (membership.Role == MembershipRoles.Parent)
+            {
+                membership.Status = MembershipStatus.Active;
+            }
+            membership.UpdatedAt = now;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return Result<ProvisionParentAccountResult>.Success(new ProvisionParentAccountResult(
+            user.Id,
+            membership.Id,
+            user.Mobile,
+            returnedPin,
+            user.MustChangePassword,
+            existingLinked));
+    }
+
     public async Task SuspendStaffMembershipAsync(
         Guid tenantId,
         Guid staffId,
@@ -343,6 +487,11 @@ public sealed class UserProvisioningService : IUserProvisioningService
         await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private Task<bool> HasOtherActiveSchoolMembershipAsync(Guid userId, Guid currentTenantId, CancellationToken cancellationToken)
+        => _dbContext.Memberships.AnyAsync(
+            m => m.UserId == userId && m.TenantId != currentTenantId && m.Status == MembershipStatus.Active,
+            cancellationToken);
+
     private static string GenerateTemporaryPassword()
     {
         const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -365,4 +514,7 @@ public sealed class UserProvisioningService : IUserProvisioningService
         RandomNumberGenerator.Shuffle(chars);
         return new string(chars);
     }
+
+    private static string GenerateSixDigitPin() =>
+        RandomNumberGenerator.GetInt32(100000, 1000000).ToString("D6");
 }

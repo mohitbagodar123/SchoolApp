@@ -288,7 +288,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           _CommandItem(Icons.verified_outlined, 'Approve Mark Sheets', 'Review & publish exam results', () => context.push('/marks/approval')),
                           _CommandItem(Icons.menu_book_outlined, 'Homework Diary', 'Track class assignments', () => context.push('/homework')),
                           _CommandItem(Icons.table_chart_outlined, 'Timetable & Proxy', 'Schedules & teacher substitutions', () => context.push('/timetable')),
-                          _CommandItem(Icons.badge_outlined, 'Admit & ID Cards', 'Hall tickets & student IDs', () => context.push('/admit-cards')),
+                          _CommandItem(Icons.badge_outlined, 'Cards & Report Cards', 'Hall tickets, IDs & report cards', () => context.push('/admit-cards')),
                         ],
                       ),
                       _CommandGroupCard(
@@ -299,9 +299,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         accentColor: AppColors.success,
                         items: [
                           _CommandItem(Icons.currency_rupee, 'Fee Ledger & UPI', 'Invoices, receipts & reminders', () => context.push('/fees')),
+                          _CommandItem(Icons.trending_up, 'Growth, Profit & Expenses', 'Fee vs salary & expense graph', () => context.push('/finance/growth')),
                           _CommandItem(Icons.hub_outlined, 'Master Data Hub', 'Staff, classes, subjects & exams', () => context.push('/master-data')),
                           _CommandItem(Icons.cloud_upload_outlined, 'CSV Import & Feed', 'Bulk upload students & staff', () => context.push('/admin/import')),
-                          _CommandItem(Icons.settings_outlined, 'School Settings', 'Cut-off time, SMS & language', () => context.push('/settings')),
+                          _CommandItem(Icons.settings_outlined, 'School Settings', 'Cut-off time and language', () => context.push('/settings')),
                         ],
                       ),
                     ],

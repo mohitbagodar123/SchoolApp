@@ -117,6 +117,15 @@ public class PreviewSectionPromotionCommandHandler : ICommandHandler<PreviewSect
                 tenantId, command.SourceAcademicYearId, command.SourceSectionId, cancellationToken))
             .ToDictionary(x => x.StudentId);
 
+        if (students.Any(student =>
+                !annualSummaries.TryGetValue(student.Id, out var summary) ||
+                string.Equals(summary.SuggestedOutcome, "Incomplete", StringComparison.OrdinalIgnoreCase)))
+        {
+            return Result<PromotionBatchDto>.Failure(Error.Conflict(
+                "ACADEMIC_RESULTS_INCOMPLETE",
+                "Promotion recommendations require published marks for every student and exam subject in the selected section."));
+        }
+
         var feeDues = await _feeDuesService.GetPendingDuesByStudentIdsAsync(
             tenantId, students.Select(s => s.Id), cancellationToken);
 
@@ -140,12 +149,12 @@ public class PreviewSectionPromotionCommandHandler : ICommandHandler<PreviewSect
 
         var enriched = students.Select(s =>
         {
-            annualSummaries.TryGetValue(s.Id, out var sum);
+            var sum = annualSummaries[s.Id];
             feeDues.TryGetValue(s.Id, out var dues);
-            var pct = sum?.AnnualPercentage ?? 100m;
-            var att = sum?.AttendancePercentage ?? 100m;
-            var rank = sum?.Rank ?? 999;
-            var suggested = (sum?.SuggestedOutcome == "Detain") ? PromotionOutcome.Detain : PromotionOutcome.Promote;
+            var pct = sum.AnnualPercentage;
+            var att = sum.AttendancePercentage;
+            var rank = sum.Rank;
+            var suggested = sum.SuggestedOutcome == "Detain" ? PromotionOutcome.Detain : PromotionOutcome.Promote;
             if (suggested == PromotionOutcome.Promote && (!command.DefaultTargetClassRoomId.HasValue || !command.DefaultTargetSectionId.HasValue))
             {
                 // If no next class is passed, default to Graduate (outgoing class)

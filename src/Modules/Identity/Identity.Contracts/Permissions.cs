@@ -64,7 +64,6 @@ public static class Permissions
 
     // Platform SuperAdmin
     public const string PlatformSchoolsManage = "platform.schools.manage";
-    public const string PlatformSmsManage = "platform.sms.manage";
 
     private static readonly Dictionary<string, HashSet<string>> RolePermissions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -106,7 +105,7 @@ public static class Permissions
         ],
         ["SuperAdmin"] =
         [
-            PlatformSchoolsManage, PlatformSmsManage, AuditRead, DashboardRead
+            PlatformSchoolsManage, AuditRead, DashboardRead
         ]
     };
 

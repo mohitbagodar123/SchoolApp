@@ -27,6 +27,23 @@ public record ProvisionStaffAccountResult(
     bool MustChangePassword,
     bool ExistingAccountLinked);
 
+public record ProvisionParentAccountRequest(
+    Guid TenantId,
+    Guid GuardianId,
+    string Mobile,
+    string? Email = null,
+    string? TemporaryPin = null,
+    bool MustChangePassword = true,
+    bool OverwriteExistingPin = false);
+
+public record ProvisionParentAccountResult(
+    Guid UserId,
+    Guid MembershipId,
+    string Mobile,
+    string? TemporaryPin,
+    bool MustChangePassword,
+    bool ExistingAccountLinked);
+
 public interface IUserProvisioningService
 {
     Task<Result<ProvisionedPrincipalDto>> ProvisionSchoolPrincipalAsync(
@@ -43,6 +60,10 @@ public interface IUserProvisioningService
 
     Task<Result<ProvisionStaffAccountResult>> ProvisionOrResetStaffAsync(
         ProvisionStaffAccountRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<ProvisionParentAccountResult>> ProvisionOrResetParentAsync(
+        ProvisionParentAccountRequest request,
         CancellationToken cancellationToken = default);
 
     Task SuspendStaffMembershipAsync(
