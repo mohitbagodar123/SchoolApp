@@ -3,6 +3,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using School.Academics.Application.Common;
 using School.Academics.Contracts.DTOs;
+using School.SharedKernel.Primitives;
 
 namespace School.Academics.Infrastructure.Services;
 
@@ -13,13 +14,13 @@ public class QuestPdfReportCardGenerator : IReportCardPdfGenerator
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    public byte[] GeneratePdf(ReportCardDetailDto model, string language = "en")
+    public byte[] GeneratePdf(ReportCardDetailDto model, string language = "en", PdfSignatureAssets? signatures = null)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return GenerateBulkPdf([model], language);
+        return GenerateBulkPdf([model], language, signatures);
     }
 
-    public byte[] GenerateBulkPdf(List<ReportCardDetailDto> models, string language = "en")
+    public byte[] GenerateBulkPdf(List<ReportCardDetailDto> models, string language = "en", PdfSignatureAssets? signatures = null)
     {
         ArgumentNullException.ThrowIfNull(models);
         if (models.Count == 0)
@@ -33,14 +34,14 @@ public class QuestPdfReportCardGenerator : IReportCardPdfGenerator
         {
             foreach (var model in models)
             {
-                ComposeReportCardPage(container, model, isHindi);
+                ComposeReportCardPage(container, model, isHindi, signatures);
             }
         });
 
         return document.GeneratePdf();
     }
 
-    private static void ComposeReportCardPage(IDocumentContainer container, ReportCardDetailDto model, bool isHindi)
+    private static void ComposeReportCardPage(IDocumentContainer container, ReportCardDetailDto model, bool isHindi, PdfSignatureAssets? signatures)
     {
 
         // Multilingual labels for English and Hindi (Devanagari per ACA-007)
@@ -198,20 +199,58 @@ public class QuestPdfReportCardGenerator : IReportCardPdfGenerator
                     });
 
                     // Signatures
-                    col.Item().PaddingTop(30).Row(row =>
+                    col.Item().PaddingTop(24).Row(row =>
                     {
                         row.RelativeItem().Column(c =>
                         {
+                            if (signatures?.ClassTeacherSignature is { Length: > 0 })
+                            {
+                                c.Item().Height(26).AlignCenter().Image(signatures.ClassTeacherSignature).FitArea();
+                            }
+                            else
+                            {
+                                c.Item().Height(26);
+                            }
                             c.Item().LineHorizontal(1).LineColor(Colors.Grey.Medium);
                             c.Item().PaddingTop(4).AlignCenter().Text(signatureTeacher).FontSize(9);
+                            if (signatures?.ClassTeacherSignature is { Length: > 0 })
+                            {
+                                var caption = string.IsNullOrWhiteSpace(signatures.ClassTeacherName)
+                                    ? "Digitally Signed"
+                                    : $"Digitally Signed • {signatures.ClassTeacherName}";
+                                c.Item().AlignCenter().Text(caption).FontSize(7).FontColor(Colors.Grey.Darken1);
+                            }
                         });
 
-                        row.ConstantItem(60);
+                        row.ConstantItem(50);
 
-                        row.RelativeItem().Column(c =>
+                        row.RelativeItem().Row(pRow =>
                         {
-                            c.Item().LineHorizontal(1).LineColor(Colors.Grey.Medium);
-                            c.Item().PaddingTop(4).AlignCenter().Text(signaturePrincipal).FontSize(9);
+                            pRow.RelativeItem().Column(c =>
+                            {
+                                if (signatures?.PrincipalSignature is { Length: > 0 })
+                                {
+                                    c.Item().Height(26).AlignCenter().Image(signatures.PrincipalSignature).FitArea();
+                                }
+                                else
+                                {
+                                    c.Item().Height(26);
+                                }
+                                c.Item().LineHorizontal(1).LineColor(Colors.Grey.Medium);
+                                c.Item().PaddingTop(4).AlignCenter().Text(signaturePrincipal).FontSize(9);
+                                if (signatures?.PrincipalSignature is { Length: > 0 })
+                                {
+                                    var caption = string.IsNullOrWhiteSpace(signatures.PrincipalName)
+                                        ? "Digitally Signed"
+                                        : $"Digitally Signed • {signatures.PrincipalName}";
+                                    c.Item().AlignCenter().Text(caption).FontSize(7).FontColor(Colors.Grey.Darken1);
+                                }
+                            });
+                            if (signatures?.SchoolSeal is { Length: > 0 })
+                            {
+                                pRow.ConstantItem(8);
+                                pRow.ConstantItem(42).Height(42).AlignMiddle().Image(signatures.SchoolSeal).FitArea();
+                            }
                         });
                     });
                 });

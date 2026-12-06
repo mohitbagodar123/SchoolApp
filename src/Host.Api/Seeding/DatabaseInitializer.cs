@@ -348,6 +348,14 @@ public static class DatabaseInitializer
                 ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "LatesPerHalfDayDeduction" integer NOT NULL DEFAULT 3;
                 ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "PayrollDayBasis" character varying(20) NOT NULL DEFAULT 'CalendarDays';
                 ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "WeeklyOffDays" integer[] NOT NULL DEFAULT ARRAY[0];
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "PrincipalSignaturePath" text;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "PrincipalSignatoryName" text;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "SchoolSealPath" text;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "ExamControllerSignaturePath" text;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "ExamControllerName" text;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "AuthorizedSignatoryPath" text;
+                ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "AuthorizedSignatoryName" text;
+                ALTER TABLE records.staff ADD COLUMN IF NOT EXISTS "SignaturePath" text;
 
                 CREATE TABLE IF NOT EXISTS attendance.staff_attendance_records (
                     "Id" uuid NOT NULL,

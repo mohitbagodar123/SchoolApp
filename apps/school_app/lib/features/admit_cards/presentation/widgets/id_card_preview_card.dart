@@ -5,11 +5,13 @@ import '../../models/admit_card_item.dart';
 class IdCardPreviewCard extends StatelessWidget {
   final StudentIdCardItem card;
   final VoidCallback onDownloadPdf;
+  final VoidCallback? onPreviewPdf;
 
   const IdCardPreviewCard({
     super.key,
     required this.card,
     required this.onDownloadPdf,
+    this.onPreviewPdf,
   });
 
   @override
@@ -68,6 +70,12 @@ class IdCardPreviewCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onPreviewPdf != null)
+                  IconButton(
+                    icon: const Icon(Icons.visibility_outlined, color: Colors.white, size: 20),
+                    tooltip: 'Preview ID Card PDF',
+                    onPressed: onPreviewPdf,
+                  ),
                 IconButton(
                   icon: const Icon(Icons.picture_as_pdf, color: Colors.white, size: 20),
                   tooltip: 'Download ID Card PDF',

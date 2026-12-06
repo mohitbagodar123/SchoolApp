@@ -6,11 +6,13 @@ import '../../models/report_card_item.dart';
 class ReportCardPreviewCard extends StatelessWidget {
   final StudentReportCardItem card;
   final VoidCallback onDownloadPdf;
+  final VoidCallback? onPreviewPdf;
 
   const ReportCardPreviewCard({
     super.key,
     required this.card,
     required this.onDownloadPdf,
+    this.onPreviewPdf,
   });
 
   @override
@@ -76,6 +78,14 @@ class ReportCardPreviewCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (onPreviewPdf != null) ...[
+                  OutlinedButton.icon(
+                    onPressed: onPreviewPdf,
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
+                    label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 FilledButton.tonalIcon(
                   onPressed: onDownloadPdf,
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),

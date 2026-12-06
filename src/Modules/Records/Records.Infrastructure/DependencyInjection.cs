@@ -44,18 +44,21 @@ public static class DependencyInjection
         services.AddSingleton<ISensitiveDataEncryptor, AesSensitiveDataEncryptor>();
         services.AddScoped<IStudentDirectory, StudentDirectoryService>();
         services.AddScoped<IStaffDirectory, StaffDirectoryService>();
+        services.AddScoped<IStaffSignatureService, StaffSignatureService>();
         services.AddScoped<IGuardianLinks, GuardianLinksService>();
         services.AddScoped<IRecordsImportService, RecordsImportService>();
         services.AddSingleton<ITransferCertificatePdfGenerator, TransferCertificatePdfGenerator>();
 
         // Validators
         services.AddScoped<IValidator<CreateStudentCommand>, CreateStudentCommandValidator>();
+        services.AddScoped<IValidator<IssueCertificateCommand>, IssueCertificateCommandValidator>();
         services.AddScoped<IValidator<LinkGuardianCommand>, LinkGuardianCommandValidator>();
         services.AddScoped<IValidator<CreateStaffCommand>, CreateStaffCommandValidator>();
         services.AddScoped<IValidator<AssignTeacherCommand>, AssignTeacherCommandValidator>();
 
         // Command Handlers
         services.AddScoped<ICommandHandler<CreateStudentCommand, StudentSummaryDto>, CreateStudentCommandHandler>();
+        services.AddScoped<ICommandHandler<IssueCertificateCommand, IssuedCertificateDto>, IssueCertificateCommandHandler>();
         services.AddScoped<ICommandHandler<SoftDeleteStudentCommand, bool>, SoftDeleteStudentCommandHandler>();
         services.AddScoped<ICommandHandler<LinkGuardianCommand, GuardianLinkDto>, LinkGuardianCommandHandler>();
         services.AddScoped<ICommandHandler<ResetGuardianPinCommand, ParentCredentialsDto>, ResetGuardianPinCommandHandler>();
@@ -82,6 +85,9 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetStaffByIdQuery, StaffDetailDto>, GetStaffByIdQueryHandler>();
         services.AddScoped<IQueryHandler<GetTeachingAssignmentsQuery, List<TeachingAssignmentDto>>, GetTeachingAssignmentsQueryHandler>();
         services.AddScoped<IQueryHandler<GenerateTransferCertificateQuery, byte[]>, GenerateTransferCertificateQueryHandler>();
+        services.AddScoped<IQueryHandler<GenerateBonafideCertificateQuery, byte[]>, GenerateBonafideCertificateQueryHandler>();
+        services.AddScoped<IQueryHandler<GetCertificateIssuancesQuery, List<IssuedCertificateDto>>, GetCertificateIssuancesQueryHandler>();
+        services.AddScoped<IQueryHandler<GetIssuedCertificateDocumentQuery, IssuedCertificateDocumentDto>, GetIssuedCertificateDocumentQueryHandler>();
 
         return services;
     }

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/state/app_providers.dart';
 import '../../../../core/utils/file_download_helper.dart';
+import '../../../../core/widgets/pdf_preview_dialog.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import '../../../master_data/models/class_item.dart';
 import '../../models/student_item.dart';
@@ -306,6 +307,24 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Preview Bonafide Certificate',
+            icon: const Icon(Icons.visibility_outlined, color: AppColors.primary),
+            onPressed: () {
+              final s = _student;
+              if (s == null || ref.read(authProvider).isDemoMode) return;
+              final classLabel = _resolveClassSectionLabel(s.classRoomId, s.sectionId);
+              showPdfPreviewDialog(
+                context,
+                title: 'Bonafide Certificate • ${s.fullName}',
+                fileName: 'bonafide-${s.admissionNumber}.pdf',
+                fetchPdfBytes: () => ref.read(apiClientProvider).downloadStudentBonafidePdf(
+                      widget.studentId,
+                      className: classLabel,
+                    ),
+              );
+            },
           ),
           IconButton(
             tooltip: 'Download Bonafide Certificate',

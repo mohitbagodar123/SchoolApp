@@ -1,3 +1,5 @@
+using School.SharedKernel.Primitives;
+
 namespace School.Records.Application.Common;
 
 public interface ITransferCertificatePdfGenerator
@@ -10,7 +12,9 @@ public interface ITransferCertificatePdfGenerator
         string lastClassName,
         string statusReason,
         DateOnly issueDate,
-        string language = "en");
+        string language = "en",
+        PdfSignatureAssets? signatures = null,
+        string? certificateNumber = null);
 
     byte[] GenerateBonafideCertificatePdf(
         string schoolName,
@@ -22,5 +26,7 @@ public interface ITransferCertificatePdfGenerator
         string academicYear,
         string purpose,
         DateOnly issueDate,
-        string language = "en");
+        string language = "en",
+        PdfSignatureAssets? signatures = null,
+        string? certificateNumber = null);
 }

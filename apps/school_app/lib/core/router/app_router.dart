@@ -30,6 +30,7 @@ import '../../features/shell/presentation/shell_screen.dart';
 import '../../features/staff_attendance/presentation/principal_staff_board_screen.dart';
 import '../../features/staff_attendance/presentation/staff_check_in_screen.dart';
 import '../../features/students/presentation/students_directory_screen.dart';
+import '../../features/students/presentation/certificate_management_screen.dart';
 import '../../features/timetable/presentation/timetable_screen.dart';
 import '../state/app_providers.dart';
 
@@ -91,7 +92,7 @@ class AppRouter {
           }
         }
         if (isAuthenticated && isTeacher) {
-          const adminOnly = {'/dashboard', '/master-data', '/admin/import', '/admin/onboard', '/marks/approval', '/fees', '/finance/growth', '/staff-board', '/payroll'};
+          const adminOnly = {'/dashboard', '/master-data', '/admin/import', '/admin/onboard', '/marks/approval', '/fees', '/finance/growth', '/staff-board', '/payroll', '/certificates'};
           if (adminOnly.contains(loc)) {
             return '/teacher';
           }
@@ -182,6 +183,10 @@ class AppRouter {
             GoRoute(
               path: '/students',
               builder: (context, state) => const StudentsDirectoryScreen(),
+            ),
+            GoRoute(
+              path: '/certificates',
+              builder: (context, state) => const CertificateManagementScreen(),
             ),
             GoRoute(
               path: '/settings',

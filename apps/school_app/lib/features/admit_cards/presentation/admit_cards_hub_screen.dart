@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/utils/file_download_helper.dart';
+import '../../../core/widgets/pdf_preview_dialog.dart';
 import '../../master_data/models/class_item.dart';
 import '../../parent_portal/presentation/widgets/parent_child_selector.dart';
 import '../models/admit_card_item.dart';
@@ -714,22 +715,73 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
                   ),
                 ),
 
-                // Bulk Download Action Button
-                if (_tabController.index == 0)
+                // Bulk Preview & Download Action Buttons
+                if (_tabController.index == 0) ...[
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final examId = _selectedExamId;
+                      final sectionId = _selectedSectionId;
+                      if (examId == null || sectionId == null) return;
+                      final client = ref.read(apiClientProvider);
+                      final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+                      showPdfPreviewDialog(
+                        context,
+                        title: isHindi ? 'प्रवेश पत्र पूर्वावलोकन' : 'Admit Cards Preview',
+                        fileName: 'admit-cards-section.pdf',
+                        fetchPdfBytes: () => client.downloadAdmitCardPdf(examId: examId, sectionId: sectionId, lang: lang),
+                      );
+                    },
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
+                    label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
+                  ),
                   FilledButton.icon(
                     onPressed: _downloadBulkAdmitCards,
                     icon: const Icon(Icons.print, size: 18),
                     label: Text(isHindi ? 'सभी प्रवेश पत्र (PDF)' : 'Print All Admit Cards (PDF)'),
                     style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                  )
-                else if (_tabController.index == 1)
+                  ),
+                ] else if (_tabController.index == 1) ...[
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final sectionId = _selectedSectionId;
+                      if (sectionId == null) return;
+                      final client = ref.read(apiClientProvider);
+                      showPdfPreviewDialog(
+                        context,
+                        title: isHindi ? 'पहचान पत्र पूर्वावलोकन' : 'Section ID Cards Preview',
+                        fileName: 'id-cards-section.pdf',
+                        fetchPdfBytes: () => client.downloadStudentIdCardPdf(sectionId: sectionId),
+                      );
+                    },
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
+                    label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
+                  ),
                   FilledButton.icon(
                     onPressed: _downloadBulkIdCards,
                     icon: const Icon(Icons.badge, size: 18),
                     label: Text(isHindi ? 'सभी पहचान पत्र (PDF)' : 'Print Section ID Cards (PDF)'),
                     style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                  )
-                else ...[
+                  ),
+                ] else ...[
+                  OutlinedButton.icon(
+                    onPressed: filteredReportCards.isEmpty
+                        ? null
+                        : () {
+                            final examId = _selectedExamId;
+                            final sectionId = _selectedSectionId;
+                            if (examId == null || sectionId == null) return;
+                            final client = ref.read(apiClientProvider);
+                            final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+                            showPdfPreviewDialog(
+                              context,
+                              title: isHindi ? 'रिपोर्ट कार्ड पूर्वावलोकन' : 'Report Cards Preview',
+                              fileName: 'report-cards-section.pdf',
+                              fetchPdfBytes: () => client.downloadSectionReportCardPdf(examId: examId, sectionId: sectionId, lang: lang),
+                            );
+                          },
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
+                    label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
+                  ),
                   FilledButton.icon(
                     onPressed: filteredReportCards.isEmpty ? null : _downloadBulkReportCards,
                     icon: const Icon(Icons.print, size: 18),
@@ -777,6 +829,25 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
                                 final card = filteredAdmitCards[index];
                                 return AdmitCardPreviewCard(
                                   card: card,
+                                  onPreviewPdf: () {
+                                    final examId = _selectedExamId;
+                                    final sectionId = _selectedSectionId;
+                                    if (examId == null || sectionId == null) return;
+                                    final client = ref.read(apiClientProvider);
+                                    final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+                                    final safeAdm = card.admissionNumber.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+                                    showPdfPreviewDialog(
+                                      context,
+                                      title: '${card.fullName} • Admit Card',
+                                      fileName: 'admit-card-$safeAdm.pdf',
+                                      fetchPdfBytes: () => client.downloadAdmitCardPdf(
+                                        examId: examId,
+                                        sectionId: sectionId,
+                                        studentId: card.studentId,
+                                        lang: lang,
+                                      ),
+                                    );
+                                  },
                                   onDownloadPdf: () => _downloadSingleAdmitCard(card),
                                 );
                               },
@@ -807,6 +878,21 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
                                     final card = filteredIdCards[index];
                                     return IdCardPreviewCard(
                                       card: card,
+                                      onPreviewPdf: () {
+                                        final sectionId = _selectedSectionId;
+                                        if (sectionId == null) return;
+                                        final client = ref.read(apiClientProvider);
+                                        final safeAdm = card.admissionNumber.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+                                        showPdfPreviewDialog(
+                                          context,
+                                          title: '${card.fullName} • ID Card',
+                                          fileName: 'id-card-$safeAdm.pdf',
+                                          fetchPdfBytes: () => client.downloadStudentIdCardPdf(
+                                            sectionId: sectionId,
+                                            studentId: card.studentId,
+                                          ),
+                                        );
+                                      },
                                       onDownloadPdf: () => _downloadSingleIdCard(card),
                                     );
                                   },
@@ -835,6 +921,25 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
                                 final card = filteredReportCards[index];
                                 return ReportCardPreviewCard(
                                   card: card,
+                                  onPreviewPdf: () {
+                                    final examId = _selectedExamId;
+                                    final sectionId = _selectedSectionId;
+                                    if (examId == null || sectionId == null) return;
+                                    final client = ref.read(apiClientProvider);
+                                    final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+                                    final safeAdm = card.admissionNumber.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+                                    showPdfPreviewDialog(
+                                      context,
+                                      title: '${card.studentName} • Report Card',
+                                      fileName: 'report-card-$safeAdm.pdf',
+                                      fetchPdfBytes: () => client.downloadSectionReportCardPdf(
+                                        examId: examId,
+                                        sectionId: sectionId,
+                                        studentId: card.studentId,
+                                        lang: lang,
+                                      ),
+                                    );
+                                  },
                                   onDownloadPdf: () => _downloadSingleReportCard(card),
                                 );
                               },

@@ -7,6 +7,7 @@ import 'package:l10n/l10n.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/utils/file_download_helper.dart';
+import '../../../core/widgets/pdf_preview_dialog.dart';
 import '../../../core/widgets/profile_avatar.dart';
 
 class PayrollScreen extends ConsumerStatefulWidget {
@@ -576,7 +577,25 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                                             icon: const Icon(Icons.tune, size: 20),
                                             onPressed: () => _showAdjustmentDialog(runId, item),
                                           ),
-                                        if (runId.isNotEmpty)
+                                        if (runId.isNotEmpty) ...[
+                                          IconButton(
+                                            tooltip: 'Preview Payslip PDF',
+                                            icon: const Icon(Icons.visibility_outlined, size: 20),
+                                            onPressed: () {
+                                              final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+                                              final safeCode = empCode.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+                                              showPdfPreviewDialog(
+                                                context,
+                                                title: 'Payslip • ${item['staffName'] ?? empCode}',
+                                                fileName: 'payslip-$safeCode.pdf',
+                                                fetchPdfBytes: () => ref.read(apiClientProvider).downloadStaffPayslipPdfBytes(
+                                                      runId,
+                                                      item['staffId'].toString(),
+                                                      lang: lang,
+                                                    ),
+                                              );
+                                            },
+                                          ),
                                           IconButton(
                                             tooltip: 'Download Payslip PDF',
                                             icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
@@ -586,6 +605,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                                               empCode,
                                             ),
                                           ),
+                                        ],
                                       ],
                                     ),
                                   ),

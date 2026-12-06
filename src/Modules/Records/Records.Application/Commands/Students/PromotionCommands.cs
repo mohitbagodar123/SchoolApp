@@ -4,6 +4,7 @@ using School.Academics.Contracts;
 using School.Fees.Contracts;
 using School.Identity.Contracts;
 using School.Records.Application.Common;
+using School.Records.Contracts;
 using School.Records.Domain.Entities;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
@@ -437,7 +438,8 @@ public record GenerateTransferCertificateQuery(
     Guid StudentId,
     string? ClassName = null,
     string Reason = "Course Completed",
-    string Language = "en") : IQuery<byte[]>;
+    string Language = "en",
+    string? CertificateNumber = null) : IQuery<byte[]>;
 
 public class GenerateTransferCertificateQueryHandler : IQueryHandler<GenerateTransferCertificateQuery, byte[]>
 {
@@ -445,17 +447,23 @@ public class GenerateTransferCertificateQueryHandler : IQueryHandler<GenerateTra
     private readonly ITenantContext _tenantContext;
     private readonly ITenantService _tenantService;
     private readonly ITransferCertificatePdfGenerator _pdfGenerator;
+    private readonly ISchoolSignatureService? _signatureService;
+    private readonly IStaffSignatureService? _staffSignatureService;
 
     public GenerateTransferCertificateQueryHandler(
         IRecordsDbContext db,
         ITenantContext tenantContext,
         ITenantService tenantService,
-        ITransferCertificatePdfGenerator pdfGenerator)
+        ITransferCertificatePdfGenerator pdfGenerator,
+        ISchoolSignatureService? signatureService = null,
+        IStaffSignatureService? staffSignatureService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _tenantService = tenantService;
         _pdfGenerator = pdfGenerator;
+        _signatureService = signatureService;
+        _staffSignatureService = staffSignatureService;
     }
 
     public async Task<Result<byte[]>> HandleAsync(
@@ -481,6 +489,21 @@ public class GenerateTransferCertificateQueryHandler : IQueryHandler<GenerateTra
         var school = await _tenantService.GetSchoolByIdAsync(tenantId, cancellationToken);
         var className = string.IsNullOrWhiteSpace(query.ClassName) ? "Enrolled Class" : query.ClassName.Trim();
 
+        var schoolSigs = _signatureService is not null
+            ? await _signatureService.GetSignatureBytesAsync(tenantId, cancellationToken)
+            : null;
+        var teacherSig = (_staffSignatureService is not null && student.CurrentSectionId != Guid.Empty)
+            ? await _staffSignatureService.GetClassTeacherSignatureAsync(tenantId, student.CurrentSectionId, cancellationToken)
+            : null;
+        var pdfSigs = (schoolSigs is null && teacherSig is null)
+            ? null
+            : new PdfSignatureAssets(
+                ClassTeacherSignature: teacherSig?.SignatureBytes,
+                ClassTeacherName: teacherSig?.FullName,
+                PrincipalSignature: schoolSigs?.PrincipalSignature,
+                PrincipalName: schoolSigs?.PrincipalName,
+                SchoolSeal: schoolSigs?.SchoolSeal);
+
         var bytes = _pdfGenerator.GenerateTransferCertificatePdf(
             school?.Name ?? "Vidyalaya School",
             student.FullName,
@@ -489,7 +512,9 @@ public class GenerateTransferCertificateQueryHandler : IQueryHandler<GenerateTra
             className,
             query.Reason,
             DateOnly.FromDateTime(DateTime.UtcNow),
-            query.Language);
+            query.Language,
+            pdfSigs,
+            query.CertificateNumber);
 
         return Result<byte[]>.Success(bytes);
     }
@@ -500,7 +525,8 @@ public record GenerateBonafideCertificateQuery(
     string? ClassName = null,
     string AcademicYear = "2026-27",
     string Purpose = "General Verification",
-    string Language = "en") : IQuery<byte[]>;
+    string Language = "en",
+    string? CertificateNumber = null) : IQuery<byte[]>;
 
 public class GenerateBonafideCertificateQueryHandler : IQueryHandler<GenerateBonafideCertificateQuery, byte[]>
 {
@@ -508,17 +534,23 @@ public class GenerateBonafideCertificateQueryHandler : IQueryHandler<GenerateBon
     private readonly ITenantContext _tenantContext;
     private readonly ITenantService _tenantService;
     private readonly ITransferCertificatePdfGenerator _pdfGenerator;
+    private readonly ISchoolSignatureService? _signatureService;
+    private readonly IStaffSignatureService? _staffSignatureService;
 
     public GenerateBonafideCertificateQueryHandler(
         IRecordsDbContext db,
         ITenantContext tenantContext,
         ITenantService tenantService,
-        ITransferCertificatePdfGenerator pdfGenerator)
+        ITransferCertificatePdfGenerator pdfGenerator,
+        ISchoolSignatureService? signatureService = null,
+        IStaffSignatureService? staffSignatureService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _tenantService = tenantService;
         _pdfGenerator = pdfGenerator;
+        _signatureService = signatureService;
+        _staffSignatureService = staffSignatureService;
     }
 
     public async Task<Result<byte[]>> HandleAsync(
@@ -553,6 +585,21 @@ public class GenerateBonafideCertificateQueryHandler : IQueryHandler<GenerateBon
         var school = await _tenantService.GetSchoolByIdAsync(tenantId, cancellationToken);
         var className = string.IsNullOrWhiteSpace(query.ClassName) ? "Enrolled Class" : query.ClassName.Trim();
 
+        var schoolSigs = _signatureService is not null
+            ? await _signatureService.GetSignatureBytesAsync(tenantId, cancellationToken)
+            : null;
+        var teacherSig = (_staffSignatureService is not null && student.CurrentSectionId != Guid.Empty)
+            ? await _staffSignatureService.GetClassTeacherSignatureAsync(tenantId, student.CurrentSectionId, cancellationToken)
+            : null;
+        var pdfSigs = (schoolSigs is null && teacherSig is null)
+            ? null
+            : new PdfSignatureAssets(
+                ClassTeacherSignature: teacherSig?.SignatureBytes,
+                ClassTeacherName: teacherSig?.FullName,
+                PrincipalSignature: schoolSigs?.PrincipalSignature,
+                PrincipalName: schoolSigs?.PrincipalName,
+                SchoolSeal: schoolSigs?.SchoolSeal);
+
         var bytes = _pdfGenerator.GenerateBonafideCertificatePdf(
             school?.Name ?? "Vidyalaya School",
             student.FullName,
@@ -563,7 +610,9 @@ public class GenerateBonafideCertificateQueryHandler : IQueryHandler<GenerateBon
             string.IsNullOrWhiteSpace(query.AcademicYear) ? "2026-27" : query.AcademicYear.Trim(),
             string.IsNullOrWhiteSpace(query.Purpose) ? "General Verification" : query.Purpose.Trim(),
             DateOnly.FromDateTime(DateTime.UtcNow),
-            query.Language);
+            query.Language,
+            pdfSigs,
+            query.CertificateNumber);
 
         return Result<byte[]>.Success(bytes);
     }

@@ -1,4 +1,5 @@
 using School.Payroll.Contracts.DTOs;
+using School.SharedKernel.Primitives;
 
 namespace School.Payroll.Application.Common;
 
@@ -9,5 +10,6 @@ public interface IPayslipPdfGenerator
         int year,
         int month,
         string schoolName,
-        string language = "en");
+        string language = "en",
+        PdfSignatureAssets? signatures = null);
 }

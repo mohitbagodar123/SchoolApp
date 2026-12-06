@@ -2,7 +2,7 @@
 
 ## 1. How Multi-Tenancy Works (New Server vs. New School)
 
-- **New VPS Server (Once)**: You initialize the database roles, schemas, RLS helpers, and all 50 tables using `db/migrations/0000_roles_and_rls_helpers.sql` and `db/migrations/0002_baseline_schema.sql`.
+- **New VPS Server (Once)**: PostgreSQL initializes its roles and bootstrap RLS helpers, then the Compose migration service applies `db/migrations/0001_initial_schema.sql` to create the current schema.
 - **New School / Tenant (Per School)**: You do **not** create a new database or run migrations. All schools share the single PostgreSQL database (`vidyalaya_prod`), isolated by `TenantId` + `FORCE ROW LEVEL SECURITY`. A new school is onboarded at runtime by the `SuperAdmin` via `POST /api/v1/platform/schools` (or the **Platform Schools Console → School Onboarding Wizard**).
 
 ---
@@ -57,7 +57,7 @@ SuperAdmin__Mobile=+910000000000
 
 ## 4. Database Initialization (Fresh VPS)
 
-Start PostgreSQL first, then apply the baseline SQL migrations as `school_owner`:
+The production Compose stack initializes roles and applies the single initial schema migration automatically. For a manual fresh-database setup, start PostgreSQL, apply the roles/RLS helper bootstrap, then apply the schema as `school_owner`:
 
 ```bash
 cd /opt/vidyalaya
@@ -66,11 +66,11 @@ docker compose -f infra/server/docker-compose.server.yml up -d postgres
 # 1. Create database roles (school_owner, school_app, school_admin_bypass) & RLS helper functions
 docker exec -i vidyalaya-postgres psql -v ON_ERROR_STOP=1 -U postgres -d vidyalaya_prod < db/migrations/0000_roles_and_rls_helpers.sql
 
-# 2. Create all schemas, 50 tables, indexes, sequences, defaults & RLS policies
-docker exec -i vidyalaya-postgres psql -v ON_ERROR_STOP=1 -U school_owner -d vidyalaya_prod < db/migrations/0002_baseline_schema.sql
+# 2. Create the current schema (tables, indexes, sequences, defaults & RLS policies)
+docker exec -i vidyalaya-postgres psql -v ON_ERROR_STOP=1 -U school_owner -d vidyalaya_prod < db/migrations/0001_initial_schema.sql
 ```
 
-*(Note: For incremental schema changes later, add numbered `0003_*.sql`, `0004_*.sql` files in `db/migrations/` and apply them in order with `ON_ERROR_STOP=1`.)*
+After first deployment, keep this baseline unchanged and add a new numbered SQL migration for each schema change.
 
 ---
 

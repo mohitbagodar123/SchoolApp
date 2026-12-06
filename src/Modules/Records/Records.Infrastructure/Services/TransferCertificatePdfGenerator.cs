@@ -2,6 +2,7 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using School.Records.Application.Common;
+using School.SharedKernel.Primitives;
 
 namespace School.Records.Infrastructure.Services;
 
@@ -20,12 +21,14 @@ public class TransferCertificatePdfGenerator : ITransferCertificatePdfGenerator
         string lastClassName,
         string statusReason,
         DateOnly issueDate,
-        string language = "en")
+        string language = "en",
+        PdfSignatureAssets? signatures = null,
+        string? certificateNumber = null)
     {
         var isHindi = string.Equals(language, "hi", StringComparison.OrdinalIgnoreCase);
         var title = isHindi ? "स्थानांतरण प्रमाण पत्र (TRANSFER CERTIFICATE)" : "TRANSFER CERTIFICATE";
 
-        return BuildCertificatePdf(schoolName, title, issueDate, isHindi, col =>
+        return BuildCertificatePdf(schoolName, title, issueDate, isHindi, signatures, col =>
         {
             col.Item().Text($"{(isHindi ? "प्रवेश संख्या (Admission No.)" : "Admission Number")}: {admissionNumber}").SemiBold();
             col.Item().Text($"{(isHindi ? "विद्यार्थी का नाम (Student Name)" : "Student Name")}: {studentName}").Bold().FontSize(13);
@@ -33,7 +36,7 @@ public class TransferCertificatePdfGenerator : ITransferCertificatePdfGenerator
             col.Item().Text($"{(isHindi ? "अंतिम कक्षा (Last Class Attended)" : "Last Class Attended")}: {lastClassName}");
             col.Item().Text($"{(isHindi ? "कारण (Reason)" : "Reason for Leaving / Status")}: {statusReason}");
             col.Item().Text($"{(isHindi ? "जारी करने की तिथि (Issue Date)" : "Date of Issue")}: {issueDate:dd-MMM-yyyy}");
-        });
+        }, certificateNumber);
     }
 
     public byte[] GenerateBonafideCertificatePdf(
@@ -46,12 +49,14 @@ public class TransferCertificatePdfGenerator : ITransferCertificatePdfGenerator
         string academicYear,
         string purpose,
         DateOnly issueDate,
-        string language = "en")
+        string language = "en",
+        PdfSignatureAssets? signatures = null,
+        string? certificateNumber = null)
     {
         var isHindi = string.Equals(language, "hi", StringComparison.OrdinalIgnoreCase);
         var title = isHindi ? "अध्ययन / वास्तविक छात्र प्रमाण पत्र (BONAFIDE CERTIFICATE)" : "BONAFIDE & STUDY CERTIFICATE";
 
-        return BuildCertificatePdf(schoolName, title, issueDate, isHindi, col =>
+        return BuildCertificatePdf(schoolName, title, issueDate, isHindi, signatures, col =>
         {
             var bodyText = isHindi
                 ? $"प्रमाणित किया जाता है कि {studentName} (पुत्र/पुत्री {guardianName}), प्रवेश संख्या {admissionNumber}, जन्म तिथि {dateOfBirth:dd-MMM-yyyy}, इस विद्यालय के शैक्षणिक सत्र {academicYear} में कक्षा {className} के नियमित छात्र/छात्रा हैं।"
@@ -60,7 +65,7 @@ public class TransferCertificatePdfGenerator : ITransferCertificatePdfGenerator
             col.Item().Text(bodyText).LineHeight(1.5f);
             col.Item().PaddingTop(6).Text($"{(isHindi ? "प्रयोजन (Purpose)" : "Purpose")}: {purpose}").SemiBold();
             col.Item().Text($"{(isHindi ? "जारी करने की तिथि (Issue Date)" : "Date of Issue")}: {issueDate:dd-MMM-yyyy}");
-        });
+        }, certificateNumber);
     }
 
     private static byte[] BuildCertificatePdf(
@@ -68,7 +73,9 @@ public class TransferCertificatePdfGenerator : ITransferCertificatePdfGenerator
         string title,
         DateOnly issueDate,
         bool isHindi,
-        Action<ColumnDescriptor> renderBody)
+        PdfSignatureAssets? signatures,
+        Action<ColumnDescriptor> renderBody,
+        string? certificateNumber = null)
     {
         var fontFamily = isHindi ? "Noto Sans Devanagari" : "Noto Sans";
         var fallbackFamily = isHindi ? "Noto Sans" : "Noto Sans Devanagari";
@@ -93,10 +100,55 @@ public class TransferCertificatePdfGenerator : ITransferCertificatePdfGenerator
                 {
                     col.Spacing(10);
                     renderBody(col);
-                    col.Item().PaddingTop(28).Row(row =>
+                    if (!string.IsNullOrWhiteSpace(certificateNumber))
                     {
-                        row.RelativeItem().Text(isHindi ? "कक्षा अध्यापक के हस्ताक्षर" : "Class Teacher Signature");
-                        row.RelativeItem().AlignRight().Text(isHindi ? "प्रधानाचार्य के हस्ताक्षर एवं मुहर" : "Principal Signature & Seal").Bold();
+                        col.Item().Text($"Certificate No.: {certificateNumber}").SemiBold();
+                    }
+                    col.Item().PaddingTop(24).Row(row =>
+                    {
+                        row.RelativeItem().Column(c =>
+                        {
+                            if (signatures?.ClassTeacherSignature is { Length: > 0 })
+                            {
+                                c.Item().Height(26).Image(signatures.ClassTeacherSignature).FitArea();
+                            }
+                            else
+                            {
+                                c.Item().Height(26);
+                            }
+                            c.Item().Text(isHindi ? "कक्षा अध्यापक के हस्ताक्षर" : "Class Teacher Signature");
+                            if (signatures?.ClassTeacherSignature is { Length: > 0 })
+                            {
+                                var cap = string.IsNullOrWhiteSpace(signatures.ClassTeacherName) ? "Digitally Signed" : $"Digitally Signed • {signatures.ClassTeacherName}";
+                                c.Item().Text(cap).FontSize(7.5f).FontColor(Colors.Grey.Darken1);
+                            }
+                        });
+
+                        row.RelativeItem().AlignRight().Row(pRow =>
+                        {
+                            pRow.RelativeItem().Column(c =>
+                            {
+                                if (signatures?.PrincipalSignature is { Length: > 0 })
+                                {
+                                    c.Item().Height(26).AlignRight().Image(signatures.PrincipalSignature).FitArea();
+                                }
+                                else
+                                {
+                                    c.Item().Height(26);
+                                }
+                                c.Item().AlignRight().Text(isHindi ? "प्रधानाचार्य के हस्ताक्षर एवं मुहर" : "Principal Signature & Seal").Bold();
+                                if (signatures?.PrincipalSignature is { Length: > 0 })
+                                {
+                                    var cap = string.IsNullOrWhiteSpace(signatures.PrincipalName) ? "Digitally Signed" : $"Digitally Signed • {signatures.PrincipalName}";
+                                    c.Item().AlignRight().Text(cap).FontSize(7.5f).FontColor(Colors.Grey.Darken1);
+                                }
+                            });
+                            if (signatures?.SchoolSeal is { Length: > 0 })
+                            {
+                                pRow.ConstantItem(8);
+                                pRow.ConstantItem(42).Height(42).AlignMiddle().Image(signatures.SchoolSeal).FitArea();
+                            }
+                        });
                     });
                 });
 

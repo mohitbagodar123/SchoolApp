@@ -35,6 +35,7 @@ public class DispatchDeliveriesCommandHandler : ICommandHandler<DispatchDeliveri
             .Include(d => d.Notification)
             .Where(d => d.Status == DeliveryStatus.Queued ||
                        (d.Status == DeliveryStatus.Failed && d.NextAttemptAt <= now))
+            .Where(d => !d.Notification.ScheduledAt.HasValue || d.Notification.ScheduledAt <= now)
             .OrderBy(d => d.Notification.Priority)
             .ThenBy(d => d.CreatedAt)
             .Take(command.BatchSize)

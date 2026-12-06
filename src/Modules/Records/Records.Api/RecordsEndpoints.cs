@@ -6,7 +6,9 @@ using School.Records.Application.Commands.Staff;
 using School.Records.Application.Commands.Students;
 using School.Records.Application.Queries.Staff;
 using School.Records.Application.Queries.Students;
+using School.Records.Contracts;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 
 namespace School.Records.Api;
 
@@ -196,6 +198,90 @@ public static class RecordsEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).RequireAuthorization("perm:staff.manage").WithName("RemoveTeachingAssignment");
 
+        // Staff Digital Signatures (Self-Service & Admin)
+        staff.MapGet("/me/signature", async (ITenantContext tenantContext, IStaffSignatureService sigService, CancellationToken ct) =>
+        {
+            if (!tenantContext.TenantId.HasValue) return Results.Unauthorized();
+            var staffId = await sigService.ResolveCurrentStaffIdAsync(tenantContext.TenantId.Value, ct);
+            if (!staffId.HasValue) return Results.NotFound(new { message = "No staff profile linked to current user." });
+            var bytes = await sigService.GetStaffSignatureBytesAsync(tenantContext.TenantId.Value, staffId.Value, ct);
+            return Results.Ok(new
+            {
+                staffId = staffId.Value,
+                isConfigured = bytes is { Length: > 0 },
+                imageUrl = bytes is { Length: > 0 } ? $"/api/v1/staff/{staffId.Value}/signature/image" : null
+            });
+        }).WithName("GetMyStaffSignature");
+
+        staff.MapPost("/me/signature", async (HttpRequest request, ITenantContext tenantContext, IStaffSignatureService sigService, CancellationToken ct) =>
+        {
+            if (!tenantContext.TenantId.HasValue) return Results.Unauthorized();
+            var staffId = await sigService.ResolveCurrentStaffIdAsync(tenantContext.TenantId.Value, ct);
+            if (!staffId.HasValue) return Results.NotFound(new { message = "No staff profile linked to current user." });
+            if (!request.HasFormContentType) return Results.Problem("Multipart form data is required.", statusCode: StatusCodes.Status400BadRequest);
+            var form = await request.ReadFormAsync(ct);
+            var file = form.Files.GetFile("file") ?? (form.Files.Count > 0 ? form.Files[0] : null);
+            if (file is null || file.Length == 0) return Results.Problem("A PNG or JPG signature image file is required.", statusCode: StatusCodes.Status400BadRequest);
+            try
+            {
+                await using var stream = file.OpenReadStream();
+                var url = await sigService.SaveStaffSignatureAsync(tenantContext.TenantId.Value, staffId.Value, stream, file.FileName, ct);
+                return Results.Ok(new { staffId = staffId.Value, isConfigured = true, imageUrl = url });
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).DisableAntiforgery().WithName("UploadMyStaffSignature");
+
+        staff.MapDelete("/me/signature", async (ITenantContext tenantContext, IStaffSignatureService sigService, CancellationToken ct) =>
+        {
+            if (!tenantContext.TenantId.HasValue) return Results.Unauthorized();
+            var staffId = await sigService.ResolveCurrentStaffIdAsync(tenantContext.TenantId.Value, ct);
+            if (!staffId.HasValue) return Results.NotFound();
+            await sigService.DeleteStaffSignatureAsync(tenantContext.TenantId.Value, staffId.Value, ct);
+            return Results.NoContent();
+        }).WithName("DeleteMyStaffSignature");
+
+        staff.MapPost("/{id:guid}/signature", async (Guid id, HttpRequest request, ITenantContext tenantContext, IStaffSignatureService sigService, CancellationToken ct) =>
+        {
+            if (!tenantContext.TenantId.HasValue) return Results.Unauthorized();
+            if (!request.HasFormContentType) return Results.Problem("Multipart form data is required.", statusCode: StatusCodes.Status400BadRequest);
+            var form = await request.ReadFormAsync(ct);
+            var file = form.Files.GetFile("file") ?? (form.Files.Count > 0 ? form.Files[0] : null);
+            if (file is null || file.Length == 0) return Results.Problem("A PNG or JPG signature image file is required.", statusCode: StatusCodes.Status400BadRequest);
+            try
+            {
+                await using var stream = file.OpenReadStream();
+                var url = await sigService.SaveStaffSignatureAsync(tenantContext.TenantId.Value, id, stream, file.FileName, ct);
+                return Results.Ok(new { staffId = id, isConfigured = true, imageUrl = url });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return Results.NotFound(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).DisableAntiforgery().RequireAuthorization("perm:staff.manage").WithName("UploadStaffSignature");
+
+        staff.MapGet("/{id:guid}/signature/image", async (Guid id, ITenantContext tenantContext, IStaffSignatureService sigService, CancellationToken ct) =>
+        {
+            if (!tenantContext.TenantId.HasValue) return Results.Unauthorized();
+            var bytes = await sigService.GetStaffSignatureBytesAsync(tenantContext.TenantId.Value, id, ct);
+            if (bytes is null) return Results.NotFound();
+            var contentType = bytes.Length >= 4 && bytes[0] == 0x89 && bytes[1] == 0x50 ? "image/png" : "image/jpeg";
+            return Results.File(bytes, contentType);
+        }).WithName("GetStaffSignatureImage");
+
+        staff.MapDelete("/{id:guid}/signature", async (Guid id, ITenantContext tenantContext, IStaffSignatureService sigService, CancellationToken ct) =>
+        {
+            if (!tenantContext.TenantId.HasValue) return Results.Unauthorized();
+            await sigService.DeleteStaffSignatureAsync(tenantContext.TenantId.Value, id, ct);
+            return Results.NoContent();
+        }).RequireAuthorization("perm:staff.manage").WithName("DeleteStaffSignature");
+
         // Session-End Promotions & Transfer Certificate
         var promotions = endpoints.MapGroup("/api/v1/records/promotions")
             .WithTags("Records - Promotions")
@@ -253,6 +339,48 @@ public static class RecordsEndpoints
                 ? Results.File(result.Value.CsvBytes, "text/csv; charset=utf-8", result.Value.FileName)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).RequireAuthorization("perm:students.read").WithName("ExportUdiseStudentsCsv");
+
+        var certificates = endpoints.MapGroup("/api/v1/records/certificates")
+            .WithTags("Records - Certificates")
+            .RequireAuthorization("perm:records.certificates.issue");
+
+        certificates.MapGet("/", async (Guid? studentId, string? type, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetCertificateIssuancesQuery(studentId, type), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("GetCertificateIssuances");
+
+        certificates.MapPost("/students/{studentId:guid}/issue", async (
+            Guid studentId,
+            IssueCertificateRequest request,
+            ICommandDispatcher dispatcher,
+            CancellationToken ct) =>
+        {
+            var command = new IssueCertificateCommand(
+                studentId,
+                request.Type,
+                request.ClassName,
+                request.Details,
+                request.AcademicYear,
+            request.Language);
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/records/certificates/{result.Value.Id}/pdf", result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("IssueStudentCertificate");
+
+        certificates.MapGet("/{issuanceId:guid}/pdf", async (
+            Guid issuanceId,
+            IQueryDispatcher dispatcher,
+            CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetIssuedCertificateDocumentQuery(issuanceId), ct);
+            return result.IsSuccess
+                ? Results.File(result.Value.PdfBytes, "application/pdf", $"{result.Value.CertificateNumber}.pdf")
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("DownloadIssuedCertificatePdf");
 
         students.MapPut("/{id:guid}/photo", async (Guid id, UpdatePhotoRequest body, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -410,3 +538,9 @@ public record UpdatePhotoRequest(string PhotoUrl);
 
 public record IssueStaffCredentialsRequest(string? TemporaryPassword = null);
 public record ResetGuardianPinRequest(string? TemporaryPin = null);
+public record IssueCertificateRequest(
+    string Type,
+    string ClassName,
+    string Details,
+    string? AcademicYear = null,
+    string Language = "en");

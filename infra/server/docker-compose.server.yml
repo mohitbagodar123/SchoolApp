@@ -51,6 +51,10 @@ services:
       Fees__WebhookSecret: "${FEES_WEBHOOK_SECRET:?FEES_WEBHOOK_SECRET is required}"
       Security__EncryptionKey: "${DATA_ENCRYPTION_KEY:?DATA_ENCRYPTION_KEY is required}"
       Storage__LocalUploadsPath: /var/lib/vidyalaya/uploads
+      SuperAdmin__Email: "${SuperAdmin__Email:?SuperAdmin__Email is required}"
+      SuperAdmin__Password: "${SuperAdmin__Password:?SuperAdmin__Password is required}"
+      SuperAdmin__MasterPin: "${SuperAdmin__MasterPin:?SuperAdmin__MasterPin is required}"
+      SuperAdmin__Mobile: "${SuperAdmin__Mobile:-}"
     volumes:
       - uploads_data:/var/lib/vidyalaya/uploads
     secrets:

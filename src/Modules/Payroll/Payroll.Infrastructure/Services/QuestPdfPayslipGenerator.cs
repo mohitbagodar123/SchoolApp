@@ -4,6 +4,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using School.Payroll.Application.Common;
 using School.Payroll.Contracts.DTOs;
+using School.SharedKernel.Primitives;
 
 namespace School.Payroll.Infrastructure.Services;
 
@@ -19,7 +20,8 @@ public class QuestPdfPayslipGenerator : IPayslipPdfGenerator
         int year,
         int month,
         string schoolName,
-        string language = "en")
+        string language = "en",
+        PdfSignatureAssets? signatures = null)
     {
         ArgumentNullException.ThrowIfNull(item);
 
@@ -99,6 +101,39 @@ public class QuestPdfPayslipGenerator : IPayslipPdfGenerator
                     {
                         col.Item().Text($"{(isHindi ? "टिप्पणी" : "Adjustment Note")}: {item.AdjustmentReason}").FontSize(9).Italic();
                     }
+
+                    // Authorized Signatory & School Seal
+                    col.Item().PaddingTop(24).AlignRight().Row(sigRow =>
+                    {
+                        sigRow.ConstantItem(180).Column(sig =>
+                        {
+                            var authBytes = signatures?.AuthorizedSignatory ?? signatures?.PrincipalSignature;
+                            var authName = !string.IsNullOrWhiteSpace(signatures?.AuthorizedSignatoryName)
+                                ? signatures.AuthorizedSignatoryName
+                                : signatures?.PrincipalName;
+                            if (authBytes is { Length: > 0 })
+                            {
+                                sig.Item().Height(26).AlignCenter().Image(authBytes).FitArea();
+                            }
+                            else
+                            {
+                                sig.Item().Height(26);
+                            }
+                            sig.Item().BorderTop(1).BorderColor(Colors.Grey.Medium).PaddingTop(3).AlignCenter()
+                                .Text(isHindi ? "अधिकृत हस्ताक्षरकर्ता" : "Authorized Signatory")
+                                .FontSize(8.5f).FontColor(Colors.Grey.Darken2);
+                            if (authBytes is { Length: > 0 })
+                            {
+                                var cap = string.IsNullOrWhiteSpace(authName) ? "Digitally Signed" : $"Digitally Signed • {authName}";
+                                sig.Item().AlignCenter().Text(cap).FontSize(7).FontColor(Colors.Grey.Darken1);
+                            }
+                        });
+                        if (signatures?.SchoolSeal is { Length: > 0 })
+                        {
+                            sigRow.ConstantItem(8);
+                            sigRow.ConstantItem(40).Height(40).AlignMiddle().Image(signatures.SchoolSeal).FitArea();
+                        }
+                    });
                 });
 
                 page.Footer().AlignCenter().Text(isHindi ? "यह कंप्यूटर जनित वेतन पर्ची है।" : "This is a system-generated payslip from Vidyalaya.").FontSize(8).FontColor(Colors.Grey.Darken1);

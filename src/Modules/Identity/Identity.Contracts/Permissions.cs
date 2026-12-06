@@ -20,6 +20,7 @@ public static class Permissions
     public const string SensitiveRead = "records.sensitive.read";
     public const string PromotionDraft = "records.promotion.draft";
     public const string PromotionExecute = "records.promotion.execute";
+    public const string CertificatesIssue = "records.certificates.issue";
 
     // Attendance
     public const string AttendanceMark = "attendance.mark";
@@ -75,7 +76,7 @@ public static class Permissions
             MessagesSendSection, MessagesSendSchool, MessagesStats, InboxRead,
             AuditRead, DashboardRead, FeesManage, FeesRead, FeesPay,
             StaffAttendanceSelf, StaffAttendanceManage, PayrollView, PayrollManage, PayrollFinalize,
-            PromotionDraft, PromotionExecute
+            PromotionDraft, PromotionExecute, CertificatesIssue
         ],
         ["Teacher"] =
         [
@@ -88,7 +89,7 @@ public static class Permissions
         [
             SchoolManage, StaffRead, StaffManage, AttendanceRead, AttendanceReport,
             StaffAttendanceSelf, StaffAttendanceManage, PayrollView, PayrollManage, PayrollFinalize,
-            PromotionDraft, PromotionExecute, MarksApprove, MarksPublish,
+            PromotionDraft, PromotionExecute, CertificatesIssue, MarksApprove, MarksPublish,
             FeesRead, AuditRead, DashboardRead
         ],
         ["Accountant"] =

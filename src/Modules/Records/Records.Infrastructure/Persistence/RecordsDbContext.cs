@@ -27,6 +27,7 @@ public class RecordsDbContext : DbContext, IRecordsDbContext
     public DbSet<TeachingAssignment> TeachingAssignments => Set<TeachingAssignment>();
     public DbSet<PromotionBatch> PromotionBatches => Set<PromotionBatch>();
     public DbSet<PromotionDecision> PromotionDecisions => Set<PromotionDecision>();
+    public DbSet<CertificateIssuance> CertificateIssuances => Set<CertificateIssuance>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -176,6 +177,25 @@ public class RecordsDbContext : DbContext, IRecordsDbContext
             b.Property(d => d.NewRollNumber).HasMaxLength(20);
             b.Property(d => d.Remarks).HasMaxLength(300);
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<CertificateIssuance>(b =>
+        {
+            b.ToTable("certificate_issuances");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.StudentName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.AdmissionNumber).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(x => x.CertificateNumber).HasMaxLength(32).IsRequired();
+            b.Property(x => x.ClassName).HasMaxLength(120).IsRequired();
+            b.Property(x => x.Details).HasMaxLength(300).IsRequired();
+            b.Property(x => x.AcademicYear).HasMaxLength(20);
+            b.Property(x => x.Language).HasMaxLength(2).IsRequired();
+            b.Property(x => x.PdfBytes).HasColumnType("bytea").IsRequired();
+            b.HasIndex(x => new { x.TenantId, x.CertificateNumber }).IsUnique();
+            b.HasIndex(x => new { x.TenantId, x.StudentId, x.IssuedAt });
+            b.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => x.TenantId == _tenantContext.TenantId);
         });
 
         School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);

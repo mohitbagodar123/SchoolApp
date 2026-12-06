@@ -176,13 +176,22 @@ public class DownloadAdmitCardsPdfQueryHandler : IQueryHandler<DownloadAdmitCard
 {
     private readonly IQueryDispatcher _queryDispatcher;
     private readonly IAdmitCardPdfGenerator _pdfGenerator;
+    private readonly ITenantContext _tenantContext;
+    private readonly ISchoolSignatureService? _signatureService;
+    private readonly IStaffSignatureService? _staffSignatureService;
 
     public DownloadAdmitCardsPdfQueryHandler(
         IQueryDispatcher queryDispatcher,
-        IAdmitCardPdfGenerator pdfGenerator)
+        IAdmitCardPdfGenerator pdfGenerator,
+        ITenantContext tenantContext,
+        ISchoolSignatureService? signatureService = null,
+        IStaffSignatureService? staffSignatureService = null)
     {
         _queryDispatcher = queryDispatcher;
         _pdfGenerator = pdfGenerator;
+        _tenantContext = tenantContext;
+        _signatureService = signatureService;
+        _staffSignatureService = staffSignatureService;
     }
 
     public async Task<Result<(byte[] FileBytes, string FileName)>> HandleAsync(DownloadAdmitCardsPdfQuery query, CancellationToken cancellationToken = default)
@@ -197,7 +206,30 @@ public class DownloadAdmitCardsPdfQueryHandler : IQueryHandler<DownloadAdmitCard
             return Result<(byte[] FileBytes, string FileName)>.Failure(dataResult.Error);
         }
 
-        var bytes = _pdfGenerator.GenerateAdmitCardPdf(dataResult.Value, query.Language);
+        PdfSignatureAssets? pdfSigs = null;
+        if (_tenantContext.TenantId.HasValue)
+        {
+            var tid = _tenantContext.TenantId.Value;
+            var schoolSigs = _signatureService is not null
+                ? await _signatureService.GetSignatureBytesAsync(tid, cancellationToken)
+                : null;
+            var teacherSig = _staffSignatureService is not null
+                ? await _staffSignatureService.GetClassTeacherSignatureAsync(tid, query.SectionId, cancellationToken)
+                : null;
+            if (schoolSigs is not null || teacherSig is not null)
+            {
+                pdfSigs = new PdfSignatureAssets(
+                    ClassTeacherSignature: teacherSig?.SignatureBytes,
+                    ClassTeacherName: teacherSig?.FullName,
+                    PrincipalSignature: schoolSigs?.PrincipalSignature,
+                    PrincipalName: schoolSigs?.PrincipalName,
+                    SchoolSeal: schoolSigs?.SchoolSeal,
+                    ExamControllerSignature: schoolSigs?.ExamControllerSignature,
+                    ExamControllerName: schoolSigs?.ExamControllerName);
+            }
+        }
+
+        var bytes = _pdfGenerator.GenerateAdmitCardPdf(dataResult.Value, query.Language, pdfSigs);
         var fileName = query.StudentId.HasValue
             ? $"AdmitCard_{dataResult.Value.FirstOrDefault()?.AdmissionNumber ?? "Student"}.pdf"
             : $"AdmitCards_Section_{query.SectionId}.pdf";
@@ -288,13 +320,19 @@ public class DownloadStudentIdCardsPdfQueryHandler : IQueryHandler<DownloadStude
 {
     private readonly IQueryDispatcher _queryDispatcher;
     private readonly IAdmitCardPdfGenerator _pdfGenerator;
+    private readonly ITenantContext _tenantContext;
+    private readonly ISchoolSignatureService? _signatureService;
 
     public DownloadStudentIdCardsPdfQueryHandler(
         IQueryDispatcher queryDispatcher,
-        IAdmitCardPdfGenerator pdfGenerator)
+        IAdmitCardPdfGenerator pdfGenerator,
+        ITenantContext tenantContext,
+        ISchoolSignatureService? signatureService = null)
     {
         _queryDispatcher = queryDispatcher;
         _pdfGenerator = pdfGenerator;
+        _tenantContext = tenantContext;
+        _signatureService = signatureService;
     }
 
     public async Task<Result<(byte[] FileBytes, string FileName)>> HandleAsync(DownloadStudentIdCardsPdfQuery query, CancellationToken cancellationToken = default)
@@ -309,7 +347,17 @@ public class DownloadStudentIdCardsPdfQueryHandler : IQueryHandler<DownloadStude
             return Result<(byte[] FileBytes, string FileName)>.Failure(dataResult.Error);
         }
 
-        var bytes = _pdfGenerator.GenerateStudentIdCardPdf(dataResult.Value);
+        PdfSignatureAssets? pdfSigs = null;
+        if (_tenantContext.TenantId.HasValue && _signatureService is not null)
+        {
+            var schoolSigs = await _signatureService.GetSignatureBytesAsync(_tenantContext.TenantId.Value, cancellationToken);
+            pdfSigs = new PdfSignatureAssets(
+                PrincipalSignature: schoolSigs.PrincipalSignature,
+                PrincipalName: schoolSigs.PrincipalName,
+                SchoolSeal: schoolSigs.SchoolSeal);
+        }
+
+        var bytes = _pdfGenerator.GenerateStudentIdCardPdf(dataResult.Value, pdfSigs);
         var fileName = query.StudentId.HasValue
             ? $"IDCard_{dataResult.Value.FirstOrDefault()?.AdmissionNumber ?? "Student"}.pdf"
             : $"IDCards_Section_{query.SectionId}.pdf";

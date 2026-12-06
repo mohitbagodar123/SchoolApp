@@ -21,6 +21,15 @@ public class SchoolSettings : TenantEntity
     public string PayrollDayBasis { get; set; } = "CalendarDays"; // CalendarDays, Fixed30, WorkingDays
     public List<DayOfWeek> WeeklyOffDays { get; set; } = [DayOfWeek.Sunday];
 
+    // Official School Signatures & Seal
+    public string? PrincipalSignaturePath { get; set; }
+    public string? PrincipalSignatoryName { get; set; }
+    public string? SchoolSealPath { get; set; }
+    public string? ExamControllerSignaturePath { get; set; }
+    public string? ExamControllerName { get; set; }
+    public string? AuthorizedSignatoryPath { get; set; }
+    public string? AuthorizedSignatoryName { get; set; }
+
     public void Update(
         string attendanceMode,
         TimeSpan cutOffTime,

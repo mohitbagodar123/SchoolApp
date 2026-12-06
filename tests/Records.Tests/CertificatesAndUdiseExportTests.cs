@@ -1,6 +1,7 @@
 using System.Text;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using School.Identity.Contracts;
 using School.Records.Application.Commands.Students;
 using School.Records.Application.Queries.Students;
 using School.Records.Domain.Entities;
@@ -24,6 +25,62 @@ public class CertificatesAndUdiseExportTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
         return (new RecordsDbContext(opts, tc), tenantId, tc);
+    }
+
+    [Theory]
+    [InlineData("Bonafide", "BON")]
+    [InlineData("Transfer", "TC")]
+    public async Task IssueCertificate_PersistsIssuedPdfAndHistory(string type, string numberPrefix)
+    {
+        var (db, tenantId, tc) = CreateInMemory();
+        var student = new Student
+        {
+            Id = Guid.CreateVersion7(),
+            TenantId = tenantId,
+            AdmissionNumber = "ADM-ISSUE-1",
+            FirstName = "Riya",
+            LastName = "Sharma",
+            DateOfBirth = new DateOnly(2012, 4, 10),
+            Gender = "Female",
+            CurrentClassRoomId = Guid.CreateVersion7(),
+            CurrentSectionId = Guid.CreateVersion7(),
+            IsActive = true
+        };
+        await db.Students.AddAsync(student);
+        await db.SaveChangesAsync();
+
+        var pdfGenerator = new TransferCertificatePdfGenerator();
+        var transferQuery = new GenerateTransferCertificateQueryHandler(db, tc, new StubTenantService(), pdfGenerator);
+        var bonafideQuery = new GenerateBonafideCertificateQueryHandler(db, tc, new StubTenantService(), pdfGenerator);
+        var issuerId = Guid.CreateVersion7();
+        var currentUser = new CertificateTestCurrentUser(issuerId);
+        var handler = new IssueCertificateCommandHandler(db, tc, currentUser, transferQuery, bonafideQuery);
+
+        var result = await handler.HandleAsync(new IssueCertificateCommand(
+            student.Id,
+            type,
+            "Class 8-A",
+            type == "Bonafide" ? "Scholarship application" : "Family relocation",
+            "2026-27",
+            "en"));
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.CertificateNumber.Should().StartWith(numberPrefix);
+        result.Value.IssuedByUserId.Should().Be(issuerId);
+
+        var saved = await db.CertificateIssuances.SingleAsync();
+        saved.PdfBytes.Should().StartWith(new byte[] { (byte)'%', (byte)'P', (byte)'D', (byte)'F' });
+        saved.StudentId.Should().Be(student.Id);
+
+        var history = await new GetCertificateIssuancesQueryHandler(db, tc)
+            .HandleAsync(new GetCertificateIssuancesQuery(student.Id));
+        history.IsSuccess.Should().BeTrue();
+        history.Value.Should().ContainSingle(x => x.Id == saved.Id);
+
+        var document = await new GetIssuedCertificateDocumentQueryHandler(db, tc)
+            .HandleAsync(new GetIssuedCertificateDocumentQuery(saved.Id));
+        document.IsSuccess.Should().BeTrue();
+        document.Value.PdfBytes.Should().Equal(saved.PdfBytes);
     }
 
     [Theory]
@@ -174,5 +231,16 @@ public class CertificatesAndUdiseExportTests
         public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, CancellationToken ct = default) => Task.FromResult(true);
         public Task<bool> SuspendSchoolAsync(Guid schoolId, string reason, CancellationToken ct = default) => Task.FromResult(true);
         public Task<bool> ReactivateSchoolAsync(Guid schoolId, CancellationToken ct = default) => Task.FromResult(true);
+    }
+
+    private sealed class CertificateTestCurrentUser(Guid userId) : ICurrentUser
+    {
+        public Guid? UserId { get; } = userId;
+        public Guid? TenantId { get; }
+        public string? Role => "SchoolAdmin";
+        public Guid? MembershipId { get; }
+        public Guid? DeviceId { get; }
+        public int? PermissionVersion { get; }
+        public bool IsAuthenticated => true;
     }
 }

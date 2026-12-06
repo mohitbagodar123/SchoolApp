@@ -9,6 +9,7 @@ class FeeInvoiceCard extends StatelessWidget {
   final VoidCallback onPayViaUpi;
   final VoidCallback onRecordCounterPayment;
   final void Function(String paymentId, String receiptNumber) onDownloadReceipt;
+  final void Function(String paymentId, String receiptNumber)? onPreviewReceipt;
 
   const FeeInvoiceCard({
     super.key,
@@ -18,6 +19,7 @@ class FeeInvoiceCard extends StatelessWidget {
     required this.onPayViaUpi,
     required this.onRecordCounterPayment,
     required this.onDownloadReceipt,
+    this.onPreviewReceipt,
   });
 
   Color _getStatusColor(String status) {
@@ -224,7 +226,18 @@ class FeeInvoiceCard extends StatelessWidget {
                       Text('Fees fully settled', style: AppTypography.bodySmall.copyWith(color: AppColors.success)),
                     ],
                   ),
-                if (payments.isNotEmpty)
+                if (payments.isNotEmpty) ...[
+                  if (onPreviewReceipt != null)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.visibility_outlined, size: 16),
+                      label: const Text('Preview'),
+                      onPressed: () {
+                        final latestPayment = payments.last as Map<String, dynamic>;
+                        final paymentId = latestPayment['id']?.toString() ?? '';
+                        final receiptNo = latestPayment['receiptNumber']?.toString() ?? 'Receipt';
+                        onPreviewReceipt!(paymentId, receiptNo);
+                      },
+                    ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.receipt_long, size: 16),
                     label: const Text('Receipt PDF'),
@@ -235,6 +248,7 @@ class FeeInvoiceCard extends StatelessWidget {
                       onDownloadReceipt(paymentId, receiptNo);
                     },
                   ),
+                ],
               ],
             ),
           ],

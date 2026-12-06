@@ -1,9 +1,12 @@
 import 'dart:convert';
+import 'dart:math';
+import 'package:cryptography/cryptography.dart';
 import 'package:api_client/api_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sync_engine/sync_engine.dart';
 
 String resolveDefaultApiBaseUrl() {
@@ -25,58 +28,113 @@ String resolveDefaultApiBaseUrl() {
   return 'http://localhost:5000';
 }
 
-class SharedPreferencesTokenStorage implements TokenStorage {
+class SecureTokenStorage implements TokenStorage {
   static const _accessKey = 'vidyalaya_access_token';
   static const _refreshKey = 'vidyalaya_refresh_token';
+  static const _secureStorage = FlutterSecureStorage();
+
+  Future<void> _migrateLegacyTokens() async {
+    final prefs = await SharedPreferences.getInstance();
+    final accessToken = prefs.getString(_accessKey);
+    final refreshToken = prefs.getString(_refreshKey);
+    if (accessToken != null) await _secureStorage.write(key: _accessKey, value: accessToken);
+    if (refreshToken != null) await _secureStorage.write(key: _refreshKey, value: refreshToken);
+    if (accessToken != null || refreshToken != null) {
+      await prefs.remove(_accessKey);
+      await prefs.remove(_refreshKey);
+    }
+  }
 
   @override
   Future<String?> getAccessToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_accessKey);
+    await _migrateLegacyTokens();
+    return _secureStorage.read(key: _accessKey);
   }
 
   @override
   Future<String?> getRefreshToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_refreshKey);
+    await _migrateLegacyTokens();
+    return _secureStorage.read(key: _refreshKey);
   }
 
   @override
   Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_accessKey, accessToken);
-    await prefs.setString(_refreshKey, refreshToken);
+    await _secureStorage.write(key: _accessKey, value: accessToken);
+    await _secureStorage.write(key: _refreshKey, value: refreshToken);
   }
 
   @override
   Future<void> clearTokens() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_accessKey);
-    await prefs.remove(_refreshKey);
+    await _secureStorage.delete(key: _accessKey);
+    await _secureStorage.delete(key: _refreshKey);
   }
 }
 
-class SharedPreferencesSyncQueueStore implements SyncQueueStore {
-  static const _queueKey = 'vidyalaya_sync_queue';
+class SecureSyncQueueStore implements SyncQueueStore {
+  static const _legacyQueueKey = 'vidyalaya_sync_queue';
+  static const _encryptionKey = 'vidyalaya_sync_queue_encryption_key';
+  static const _secureStorage = FlutterSecureStorage();
+  static final _cipher = AesGcm.with256bits();
+  final String _queueKey;
+  final String _cursorKey;
+  final bool _allowLegacyMigration;
+
+  SecureSyncQueueStore({required String scope, required bool allowLegacyMigration})
+      : _queueKey = 'vidyalaya_sync_queue_$scope',
+        _cursorKey = 'vidyalaya_sync_cursor_$scope',
+        _allowLegacyMigration = allowLegacyMigration;
+
+  Future<SecretKey> _secretKey() async {
+    var encodedKey = await _secureStorage.read(key: _encryptionKey);
+    if (encodedKey == null) {
+      final key = List<int>.generate(32, (_) => Random.secure().nextInt(256));
+      encodedKey = base64Encode(key);
+      await _secureStorage.write(key: _encryptionKey, value: encodedKey);
+    }
+    return SecretKey(base64Decode(encodedKey));
+  }
+
+  Future<String> _encrypt(String value) async {
+    final box = await _cipher.encrypt(utf8.encode(value), secretKey: await _secretKey());
+    return base64Encode(box.concatenation());
+  }
+
+  Future<String> _decrypt(String value) async {
+    final box = SecretBox.fromConcatenation(base64Decode(value), nonceLength: 12, macLength: 16);
+    return utf8.decode(await _cipher.decrypt(box, secretKey: await _secretKey()));
+  }
 
   @override
   Future<List<SyncOperation>> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_queueKey);
+    var raw = await _secureStorage.read(key: _queueKey);
+    if (raw == null && _allowLegacyMigration) {
+      final prefs = await SharedPreferences.getInstance();
+      final legacyRaw = prefs.getString(_legacyQueueKey);
+      if (legacyRaw != null && legacyRaw.isNotEmpty) {
+        await save(_decodeOperations(legacyRaw));
+        await prefs.remove(_legacyQueueKey);
+        raw = await _secureStorage.read(key: _queueKey);
+      }
+    }
     if (raw == null || raw.isEmpty) return [];
-
-    final decoded = jsonDecode(raw) as List<dynamic>;
-    return decoded
-        .map((item) => SyncOperation.fromJson(item as Map<String, dynamic>))
-        .toList();
+    return _decodeOperations(await _decrypt(raw));
   }
+
+  List<SyncOperation> _decodeOperations(String raw) => (jsonDecode(raw) as List<dynamic>)
+      .map((item) => SyncOperation.fromJson(item as Map<String, dynamic>))
+      .toList();
 
   @override
   Future<void> save(List<SyncOperation> operations) async {
-    final prefs = await SharedPreferences.getInstance();
     final encoded = jsonEncode(operations.map((op) => op.toJson()).toList());
-    await prefs.setString(_queueKey, encoded);
+    await _secureStorage.write(key: _queueKey, value: await _encrypt(encoded));
   }
+
+  @override
+  Future<String> loadCursor() async => await _secureStorage.read(key: _cursorKey) ?? '0';
+
+  @override
+  Future<void> saveCursor(String cursor) async => _secureStorage.write(key: _cursorKey, value: cursor);
 }
 
 class ApiSyncTransport implements SyncTransport {
@@ -119,9 +177,18 @@ class ApiSyncTransport implements SyncTransport {
   }
 
   @override
-  Future<void> pullUpdates(String cursor) async {
+  Future<SyncPullBatch> pullUpdates(String cursor) async {
     final seq = int.tryParse(cursor) ?? 0;
-    await apiClient.syncPull(cursor: seq);
+    final response = await apiClient.syncPull(cursor: seq);
+    final items = (response['items'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+    return SyncPullBatch(
+      cursor: (response['nextCursor'] as num?)?.toInt().toString() ?? cursor,
+      updates: items,
+      hasMore: response['hasMore'] == true,
+    );
   }
 }
 
@@ -479,7 +546,7 @@ class LocaleNotifier extends StateNotifier<Locale> {
   }
 }
 
-final tokenStorageProvider = Provider<TokenStorage>((ref) => SharedPreferencesTokenStorage());
+final tokenStorageProvider = Provider<TokenStorage>((ref) => SecureTokenStorage());
 
 final apiClientProvider = Provider<VidyalayaApiClient>((ref) {
   final storage = ref.watch(tokenStorageProvider);
@@ -526,9 +593,15 @@ final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>((r
 
 final syncManagerProvider = Provider<OfflineSyncManager>((ref) {
   final apiClient = ref.watch(apiClientProvider);
+  final auth = ref.watch(authProvider);
+  final scope = '${auth.tenantId ?? 'anonymous'}_${auth.userId ?? 'anonymous'}';
   final manager = OfflineSyncManager(
     ApiSyncTransport(apiClient),
-    store: SharedPreferencesSyncQueueStore(),
+    pullEnabled: auth.isTeacher || auth.isAdmin,
+    store: SecureSyncQueueStore(
+      scope: scope,
+      allowLegacyMigration: auth.isAuthenticated,
+    ),
   );
   manager.initialize();
   ref.onDispose(manager.dispose);
@@ -538,6 +611,11 @@ final syncManagerProvider = Provider<OfflineSyncManager>((ref) {
 final pendingSyncCountProvider = StreamProvider<int>((ref) {
   final manager = ref.watch(syncManagerProvider);
   return manager.pendingCountStream;
+});
+
+final pulledSyncUpdatesProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
+  final manager = ref.watch(syncManagerProvider);
+  return manager.pulledUpdatesStream;
 });
 
 String childIdOf(Map<String, dynamic> child) =>

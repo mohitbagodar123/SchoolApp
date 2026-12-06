@@ -267,6 +267,7 @@ public class GetFeeReceiptDownloadQueryHandler : IQueryHandler<GetFeeReceiptDown
     private readonly ICurrentUser? _currentUser;
     private readonly IUserDirectory? _userDirectory;
     private readonly IGuardianLinks? _guardianLinks;
+    private readonly ISchoolSignatureService? _signatureService;
 
     public GetFeeReceiptDownloadQueryHandler(
         IFeesDbContext db,
@@ -275,7 +276,8 @@ public class GetFeeReceiptDownloadQueryHandler : IQueryHandler<GetFeeReceiptDown
         IFeeReceiptPdfGenerator pdfGenerator,
         ICurrentUser? currentUser = null,
         IUserDirectory? userDirectory = null,
-        IGuardianLinks? guardianLinks = null)
+        IGuardianLinks? guardianLinks = null,
+        ISchoolSignatureService? signatureService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
@@ -284,6 +286,7 @@ public class GetFeeReceiptDownloadQueryHandler : IQueryHandler<GetFeeReceiptDown
         _currentUser = currentUser;
         _userDirectory = userDirectory;
         _guardianLinks = guardianLinks;
+        _signatureService = signatureService;
     }
 
     public async Task<Result<(byte[] FileBytes, string FileName)>> HandleAsync(GetFeeReceiptDownloadQuery query, CancellationToken cancellationToken = default)
@@ -332,12 +335,25 @@ public class GetFeeReceiptDownloadQueryHandler : IQueryHandler<GetFeeReceiptDown
                 school.Board,
                 school.ContactEmail,
                 school.ContactMobile);
+        PdfSignatureAssets? pdfSigs = null;
+        if (_signatureService is not null)
+        {
+            var schoolSigs = await _signatureService.GetSignatureBytesAsync(tenantId.Value, cancellationToken);
+            pdfSigs = new PdfSignatureAssets(
+                PrincipalSignature: schoolSigs.PrincipalSignature,
+                PrincipalName: schoolSigs.PrincipalName,
+                SchoolSeal: schoolSigs.SchoolSeal,
+                AuthorizedSignatory: schoolSigs.AuthorizedSignatory,
+                AuthorizedSignatoryName: schoolSigs.AuthorizedSignatoryName);
+        }
+
         var bytes = _pdfGenerator.GenerateReceiptPdf(
             FeeMapping.ToInvoiceDto(invoice),
             FeeMapping.ToPaymentDto(payment),
             schoolName,
             query.Language,
-            schoolInfo);
+            schoolInfo,
+            pdfSigs);
 
         var fileName = $"{payment.ReceiptNumber ?? "fee-receipt"}.pdf";
         return Result<(byte[] FileBytes, string FileName)>.Success((bytes, fileName));

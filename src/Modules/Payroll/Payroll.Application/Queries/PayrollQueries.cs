@@ -225,17 +225,20 @@ public class GeneratePayslipPdfQueryHandler : IQueryHandler<GeneratePayslipPdfQu
     private readonly ITenantContext _tenantContext;
     private readonly ITenantService _tenantService;
     private readonly IPayslipPdfGenerator _pdfGenerator;
+    private readonly ISchoolSignatureService? _signatureService;
 
     public GeneratePayslipPdfQueryHandler(
         IPayrollDbContext db,
         ITenantContext tenantContext,
         ITenantService tenantService,
-        IPayslipPdfGenerator pdfGenerator)
+        IPayslipPdfGenerator pdfGenerator,
+        ISchoolSignatureService? signatureService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _tenantService = tenantService;
         _pdfGenerator = pdfGenerator;
+        _signatureService = signatureService;
     }
 
     public async Task<Result<byte[]>> HandleAsync(
@@ -276,7 +279,19 @@ public class GeneratePayslipPdfQueryHandler : IQueryHandler<GeneratePayslipPdfQu
             item.LopDeduction, item.FixedDeductions, item.ManualAdjustment,
             item.AdjustmentReason, item.NetPayable);
 
-        var bytes = _pdfGenerator.GeneratePayslipPdf(dto, run.Year, run.Month, schoolName, query.Language);
+        PdfSignatureAssets? pdfSigs = null;
+        if (_signatureService is not null)
+        {
+            var schoolSigs = await _signatureService.GetSignatureBytesAsync(tenantId, cancellationToken);
+            pdfSigs = new PdfSignatureAssets(
+                PrincipalSignature: schoolSigs.PrincipalSignature,
+                PrincipalName: schoolSigs.PrincipalName,
+                SchoolSeal: schoolSigs.SchoolSeal,
+                AuthorizedSignatory: schoolSigs.AuthorizedSignatory,
+                AuthorizedSignatoryName: schoolSigs.AuthorizedSignatoryName);
+        }
+
+        var bytes = _pdfGenerator.GeneratePayslipPdf(dto, run.Year, run.Month, schoolName, query.Language, pdfSigs);
         return Result<byte[]>.Success(bytes);
     }
 }

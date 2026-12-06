@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/widgets/profile_avatar.dart';
+import '../../../core/widgets/signature_capture_dialog.dart';
 
 class PrincipalStaffBoardScreen extends ConsumerStatefulWidget {
   const PrincipalStaffBoardScreen({super.key});
@@ -207,10 +208,38 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
                               ),
                               title: Text('$name (${s['employeeCode']})'),
                               subtitle: Text('${s['role']} • Status: ${s['status']}'),
-                              trailing: IconButton(
-                                icon: const Icon(Icons.edit),
-                                tooltip: 'Manual Override',
-                                onPressed: () => _manualMarkDialog(s),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.draw_outlined),
+                                    tooltip: 'Set Digital Signature',
+                                    onPressed: () async {
+                                      final staffId = s['staffId']?.toString();
+                                      if (staffId == null || staffId.isEmpty) return;
+                                      final res = await showDialog<SignatureCaptureResult>(
+                                        context: context,
+                                        builder: (_) => SignatureCaptureDialog(title: 'Signature: $name'),
+                                      );
+                                      if (res == null || !mounted) return;
+                                      try {
+                                        await ref.read(apiClientProvider).uploadStaffSignature(staffId, res.bytes, res.fileName);
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Signature saved for $name.'), backgroundColor: AppColors.success),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (context.mounted) ErrorPresenter.showSnackBar(context, e);
+                                      }
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.edit),
+                                    tooltip: 'Manual Override',
+                                    onPressed: () => _manualMarkDialog(s),
+                                  ),
+                                ],
                               ),
                             ),
                           );

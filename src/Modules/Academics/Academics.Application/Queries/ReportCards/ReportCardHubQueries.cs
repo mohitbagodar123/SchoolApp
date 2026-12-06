@@ -330,13 +330,22 @@ public class DownloadSectionReportCardsPdfQueryHandler
 {
     private readonly IQueryDispatcher _queryDispatcher;
     private readonly IReportCardPdfGenerator _pdfGenerator;
+    private readonly ITenantContext _tenantContext;
+    private readonly ISchoolSignatureService? _signatureService;
+    private readonly IStaffSignatureService? _staffSignatureService;
 
     public DownloadSectionReportCardsPdfQueryHandler(
         IQueryDispatcher queryDispatcher,
-        IReportCardPdfGenerator pdfGenerator)
+        IReportCardPdfGenerator pdfGenerator,
+        ITenantContext tenantContext,
+        ISchoolSignatureService? signatureService = null,
+        IStaffSignatureService? staffSignatureService = null)
     {
         _queryDispatcher = queryDispatcher;
         _pdfGenerator = pdfGenerator;
+        _tenantContext = tenantContext;
+        _signatureService = signatureService;
+        _staffSignatureService = staffSignatureService;
     }
 
     public async Task<Result<(byte[] FileBytes, string FileName)>> HandleAsync(
@@ -360,7 +369,28 @@ public class DownloadSectionReportCardsPdfQueryHandler
                 Error.NotFound("REPORT_CARDS_NOT_FOUND", "No report cards available for this selection."));
         }
 
-        var bytes = _pdfGenerator.GenerateBulkPdf(dataResult.Value, query.Language);
+        PdfSignatureAssets? pdfSigs = null;
+        if (_tenantContext.TenantId.HasValue)
+        {
+            var tid = _tenantContext.TenantId.Value;
+            var schoolSigs = _signatureService is not null
+                ? await _signatureService.GetSignatureBytesAsync(tid, cancellationToken)
+                : null;
+            var teacherSig = _staffSignatureService is not null
+                ? await _staffSignatureService.GetClassTeacherSignatureAsync(tid, query.SectionId, cancellationToken)
+                : null;
+            if (schoolSigs is not null || teacherSig is not null)
+            {
+                pdfSigs = new PdfSignatureAssets(
+                    ClassTeacherSignature: teacherSig?.SignatureBytes,
+                    ClassTeacherName: teacherSig?.FullName,
+                    PrincipalSignature: schoolSigs?.PrincipalSignature,
+                    PrincipalName: schoolSigs?.PrincipalName,
+                    SchoolSeal: schoolSigs?.SchoolSeal);
+            }
+        }
+
+        var bytes = _pdfGenerator.GenerateBulkPdf(dataResult.Value, query.Language, pdfSigs);
         var fileName = query.StudentId.HasValue
             ? $"ReportCard_{dataResult.Value.First().AdmissionNumber}.pdf"
             : $"ReportCards_Section_{query.SectionId}.pdf";

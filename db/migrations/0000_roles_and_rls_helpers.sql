@@ -94,6 +94,7 @@ $$;
 
 REVOKE ALL ON FUNCTION platform.apply_tenant_rls(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION platform.apply_tenant_rls(text) TO school_owner;
+ALTER FUNCTION platform.apply_tenant_rls(text) OWNER TO school_owner;
 
 -- 6. Append-Only Immutability for Audit Schema
 ALTER DEFAULT PRIVILEGES FOR ROLE school_owner IN SCHEMA audit

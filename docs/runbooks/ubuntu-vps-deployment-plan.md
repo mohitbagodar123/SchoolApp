@@ -35,7 +35,7 @@ The production Compose setup now includes the API, worker, PostgreSQL, schema mi
 
 1. Create the Firebase project and service account. Put its JSON file outside the repository and set `FIREBASE_SERVICE_ACCOUNT_FILE`; Compose mounts it read-only into the API and worker.
 2. Copy `.env.example` to a server-only `.env`; set the purchased website and API domains, passwords, JWT keys, encryption key, fee webhook secret, and SuperAdmin bootstrap values.
-3. The Compose migration runner tracks successful migrations on fresh installs and recognizes an existing Vidyalaya schema before applying new migrations such as `0007_remove_sms_otp.sql`.
+3. The Compose migration runner applies the single `0001_initial_schema.sql` migration on a fresh database. It recognizes an existing Vidyalaya schema and records the baseline without replaying it. After the first deployment, future schema changes should be added as new incremental migrations.
 4. Choose and configure an off-server backup destination. The included script keeps database and upload archives on the VPS only.
 5. Build a release Flutter client with the API HTTPS hostname and Firebase project settings, then verify push delivery on physical devices.
 
@@ -45,13 +45,17 @@ The production Compose setup now includes the API, worker, PostgreSQL, schema mi
 2. **Prepare Ubuntu:** patch the OS; configure SSH keys, deployment user, firewall, Docker and Compose; verify persistent disk capacity.
 3. **Configure DNS and HTTPS:** point website and API DNS records at the server. Update Caddy host routing and confirm ports 80/443 are reachable.
 4. **Prepare secrets:** create a production-only environment file with restrictive permissions. Generate unique database passwords and application secrets. Store Firebase credentials securely. Keep secrets and the data encryption key out of Git and out of ordinary logs.
-5. **Initialize the database:** Compose initializes roles/RLS helpers and runs migrations `0001` through `0007` once using the migration owner. Verify schema, extensions, grants, and RLS before application traffic is enabled.
+5. **Initialize the database:** Compose initializes roles/RLS helpers and applies `0001_initial_schema.sql` using the migration owner. Verify schema, extensions, grants, and RLS before application traffic is enabled.
 6. **Configure persistent file storage:** Compose mounts the shared `uploads_data` volume into API and worker. Verify upload, download, and deletion behavior.
 7. **Build and launch services:** deploy PostgreSQL, the migration runner, API, worker, static Next.js website, and Caddy with Docker Compose. Keep application and database services on a private Compose network; publish only Caddy.
 8. **Bootstrap the platform:** verify the SuperAdmin seed succeeded and confirm that the initial account can authenticate. Do not infer success only from containers being healthy.
 9. **Verify production flows:** check API health over HTTPS, website routing, login, tenant isolation, push notification delivery, uploads, background jobs, and any separately distributed Flutter clients.
 10. **Enable backups and monitoring:** schedule database and file backups, monitor failures and disk use, and perform a restore drill before production use.
 11. **Document updates and rollback:** record the deployed Git revision/image, applied migrations, configuration changes, backup timestamp, and rollback procedure for every release.
+
+## Database schema verification
+
+`db/migrations/0001_initial_schema.sql` is the current initial schema for the first deployment. It was generated from the local PostgreSQL 16 database after applying all existing schema changes, then verified by applying it to a clean database. It includes the attendance events, fee counter, push notification, and RLS changes, with SMS/OTP tables and columns removed. Once deployed, preserve this baseline and add a new numbered migration for each later schema change.
 
 ## Backup and recovery plan
 

@@ -5,11 +5,13 @@ import '../../models/admit_card_item.dart';
 class AdmitCardPreviewCard extends StatelessWidget {
   final StudentAdmitCardItem card;
   final VoidCallback onDownloadPdf;
+  final VoidCallback? onPreviewPdf;
 
   const AdmitCardPreviewCard({
     super.key,
     required this.card,
     required this.onDownloadPdf,
+    this.onPreviewPdf,
   });
 
   @override
@@ -62,14 +64,27 @@ class AdmitCardPreviewCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                FilledButton.icon(
-                  onPressed: onDownloadPdf,
-                  icon: const Icon(Icons.picture_as_pdf, size: 16),
-                  label: const Text('Download PDF'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onPreviewPdf != null) ...[
+                      OutlinedButton.icon(
+                        onPressed: onPreviewPdf,
+                        icon: const Icon(Icons.visibility_outlined, size: 16),
+                        label: const Text('Preview'),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    FilledButton.icon(
+                      onPressed: onDownloadPdf,
+                      icon: const Icon(Icons.picture_as_pdf, size: 16),
+                      label: const Text('Download PDF'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

@@ -17,7 +17,8 @@ class _FakeTransport implements SyncTransport {
   }
 
   @override
-  Future<void> pullUpdates(String cursor) async {}
+  Future<SyncPullBatch> pullUpdates(String cursor) async =>
+      SyncPullBatch(cursor: cursor, updates: const []);
 }
 
 class _InMemoryQueueStore implements SyncQueueStore {

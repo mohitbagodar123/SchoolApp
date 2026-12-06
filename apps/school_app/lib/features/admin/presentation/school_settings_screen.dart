@@ -1,10 +1,13 @@
+import 'dart:typed_data';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
+import '../../../core/widgets/signature_capture_dialog.dart';
 
 class SchoolSettingsScreen extends ConsumerStatefulWidget {
   const SchoolSettingsScreen({super.key});
@@ -24,11 +27,17 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
   final _radiusCtrl = TextEditingController(text: '200');
   Map<String, dynamic>? _staffSettings;
 
+  Map<String, dynamic>? _schoolSignatures;
+  final Map<String, Uint8List> _signatureThumbnails = {};
+  bool _mySignatureConfigured = false;
+  Uint8List? _mySignatureBytes;
+  bool _loadingSignatures = false;
 
   @override
   void initState() {
     super.initState();
     _loadStaffAttendanceSettings();
+    _loadSignatures();
   }
 
   @override
@@ -56,6 +65,123 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
       });
     } catch (_) {
       // Non-blocking: defaults remain editable
+    }
+  }
+
+  Future<void> _loadSignatures() async {
+    final auth = ref.read(authProvider);
+    if (auth.isDemoMode) return;
+    final api = ref.read(apiClientProvider);
+    setState(() => _loadingSignatures = true);
+    try {
+      if (auth.isAdmin) {
+        final sigs = await api.getSchoolSignatures();
+        final thumbs = <String, Uint8List>{};
+        for (final entry in {
+          'principal': sigs['principal'],
+          'seal': sigs['seal'],
+          'exam-controller': sigs['examController'],
+          'authorized-signatory': sigs['authorizedSignatory'],
+        }.entries) {
+          final slot = entry.value as Map<String, dynamic>?;
+          if (slot?['isConfigured'] == true) {
+            try {
+              final bytes = await api.getSchoolSignatureImageBytes(entry.key);
+              if (bytes.isNotEmpty) thumbs[entry.key] = Uint8List.fromList(bytes);
+            } catch (_) {}
+          }
+        }
+        if (mounted) {
+          setState(() {
+            _schoolSignatures = sigs;
+            _signatureThumbnails
+              ..clear()
+              ..addAll(thumbs);
+          });
+        }
+      } else if (auth.isTeacher) {
+        final me = await api.getMyStaffSignature();
+        Uint8List? bytes;
+        if (me['isConfigured'] == true && me['staffId'] != null) {
+          final raw = await api.getStaffSignatureImageBytes(me['staffId'].toString());
+          if (raw.isNotEmpty) bytes = Uint8List.fromList(raw);
+        }
+        if (mounted) {
+          setState(() {
+            _mySignatureConfigured = me['isConfigured'] == true;
+            _mySignatureBytes = bytes;
+          });
+        }
+      }
+    } catch (_) {
+      // Non-blocking
+    } finally {
+      if (mounted) setState(() => _loadingSignatures = false);
+    }
+  }
+
+  Future<void> _captureSchoolSignature(String role, String title, {bool showName = true, String? currentName}) async {
+    final res = await showDialog<SignatureCaptureResult>(
+      context: context,
+      builder: (_) => SignatureCaptureDialog(
+        title: title,
+        showSignatoryName: showName,
+        initialSignatoryName: currentName,
+      ),
+    );
+    if (res == null || !mounted) return;
+    try {
+      await ref.read(apiClientProvider).uploadSchoolSignature(
+            role,
+            res.bytes,
+            res.fileName,
+            signatoryName: res.signatoryName,
+          );
+      await _loadSignatures();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Signature saved.'), backgroundColor: AppColors.success),
+        );
+      }
+    } catch (e) {
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
+    }
+  }
+
+  Future<void> _deleteSchoolSignature(String role) async {
+    try {
+      await ref.read(apiClientProvider).deleteSchoolSignature(role);
+      await _loadSignatures();
+    } catch (e) {
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
+    }
+  }
+
+  Future<void> _captureMySignature() async {
+    final res = await showDialog<SignatureCaptureResult>(
+      context: context,
+      builder: (_) => const SignatureCaptureDialog(title: 'My Class Teacher Signature'),
+    );
+    if (res == null || !mounted) return;
+    try {
+      await ref.read(apiClientProvider).uploadMyStaffSignature(res.bytes, res.fileName);
+      await _loadSignatures();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Your digital signature has been saved.'), backgroundColor: AppColors.success),
+        );
+      }
+    } catch (e) {
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
+    }
+  }
+
+  Future<void> _deleteMySignature() async {
+    try {
+      await ref.read(apiClientProvider).deleteMyStaffSignature();
+      await _loadSignatures();
+    } catch (e) {
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
     }
   }
 
@@ -427,6 +553,91 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
               ),
               const SizedBox(height: 24),
 
+              // Official Signatures & School Seal
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.draw_outlined, color: AppColors.primary),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text('Official Signatures & School Seal', style: AppTypography.titleMedium),
+                          ),
+                          if (_loadingSignatures)
+                            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Automatically embedded into Report Cards, Admit Cards, ID Cards, Transfer Certificates, Fee Receipts, and Payslips.',
+                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                      ),
+                      const SizedBox(height: 12),
+                      ...[
+                        ('principal', 'Principal Signature', 'principal', true),
+                        ('seal', 'School Seal / Stamp', 'seal', false),
+                        ('exam-controller', 'Controller of Exams', 'examController', true),
+                        ('authorized-signatory', 'Authorized Signatory (Accounts)', 'authorizedSignatory', true),
+                      ].map((item) {
+                        final role = item.$1;
+                        final label = item.$2;
+                        final jsonKey = item.$3;
+                        final showName = item.$4;
+                        final slot = _schoolSignatures?[jsonKey] as Map<String, dynamic>?;
+                        final configured = slot?['isConfigured'] == true;
+                        final sigName = slot?['signatoryName']?.toString();
+                        final thumb = _signatureThumbnails[role];
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Container(
+                            width: 64,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: thumb != null
+                                ? ClipRRect(
+                                    borderRadius: BorderRadius.circular(7),
+                                    child: Image.memory(thumb, fit: BoxFit.contain),
+                                  )
+                                : const Icon(Icons.gesture, size: 18, color: AppColors.textSecondary),
+                          ),
+                          title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text(
+                            configured
+                                ? (sigName != null && sigName.isNotEmpty ? 'Signed as: $sigName' : 'Configured')
+                                : 'Not configured (shows blank line)',
+                            style: AppTypography.bodySmall,
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              OutlinedButton(
+                                onPressed: () => _captureSchoolSignature(role, label, showName: showName, currentName: sigName),
+                                child: Text(configured ? 'Update' : 'Add'),
+                              ),
+                              if (configured)
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                                  tooltip: 'Remove',
+                                  onPressed: () => _deleteSchoolSignature(role),
+                                ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+
               // Save Settings Button
               SizedBox(
                 width: double.infinity,
@@ -441,6 +652,62 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                       : const Icon(Icons.check),
                   label: const Text('Save School Configuration', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            if (ref.watch(authProvider).isTeacher) ...[
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.draw_outlined, color: AppColors.primary),
+                          SizedBox(width: 8),
+                          Text('My Class Teacher Signature', style: AppTypography.titleMedium),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Used automatically on Report Cards, Admit Cards, and Transfer Certificates for your assigned class.',
+                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Container(
+                            width: 120,
+                            height: 54,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: _mySignatureBytes != null
+                                ? Image.memory(_mySignatureBytes!, fit: BoxFit.contain)
+                                : const Center(child: Icon(Icons.gesture, color: AppColors.textSecondary)),
+                          ),
+                          const SizedBox(width: 12),
+                          FilledButton.tonalIcon(
+                            onPressed: _captureMySignature,
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: Text(_mySignatureConfigured ? 'Update Signature' : 'Draw / Upload'),
+                          ),
+                          if (_mySignatureConfigured) ...[
+                            const SizedBox(width: 8),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                              onPressed: _deleteMySignature,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 16),

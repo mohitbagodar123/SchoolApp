@@ -15,6 +15,7 @@ public interface IRecordsDbContext
     DbSet<TeachingAssignment> TeachingAssignments { get; }
     DbSet<PromotionBatch> PromotionBatches { get; }
     DbSet<PromotionDecision> PromotionDecisions { get; }
+    DbSet<CertificateIssuance> CertificateIssuances { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

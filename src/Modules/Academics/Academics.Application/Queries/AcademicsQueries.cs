@@ -360,6 +360,8 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
     private readonly ISubjectDirectory _subjectDirectory;
     private readonly IUserDirectory? _userDirectory;
     private readonly IGuardianLinks? _guardianLinks;
+    private readonly ISchoolSignatureService? _signatureService;
+    private readonly IStaffSignatureService? _staffSignatureService;
 
     public GetReportCardDownloadQueryHandler(
         IAcademicsDbContext db,
@@ -371,7 +373,9 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
         ISchoolStructureDirectory schoolStructureDirectory,
         ISubjectDirectory subjectDirectory,
         IUserDirectory? userDirectory = null,
-        IGuardianLinks? guardianLinks = null)
+        IGuardianLinks? guardianLinks = null,
+        ISchoolSignatureService? signatureService = null,
+        IStaffSignatureService? staffSignatureService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
@@ -383,6 +387,8 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
         _subjectDirectory = subjectDirectory;
         _userDirectory = userDirectory;
         _guardianLinks = guardianLinks;
+        _signatureService = signatureService;
+        _staffSignatureService = staffSignatureService;
     }
 
     public async Task<Result<(byte[] FileBytes, string FileName)>> HandleAsync(GetReportCardDownloadQuery query, CancellationToken cancellationToken = default)
@@ -528,7 +534,22 @@ public class GetReportCardDownloadQueryHandler : IQueryHandler<GetReportCardDown
             card.PublishedAt,
             card.FirstReadAt);
 
-        var bytes = _pdfGenerator.GeneratePdf(detail, query.Language);
+        var schoolSigs = _signatureService is not null
+            ? await _signatureService.GetSignatureBytesAsync(tenantId.Value, cancellationToken)
+            : null;
+        var teacherSig = _staffSignatureService is not null
+            ? await _staffSignatureService.GetClassTeacherSignatureAsync(tenantId.Value, student.SectionId, cancellationToken)
+            : null;
+        var pdfSigs = (schoolSigs is null && teacherSig is null)
+            ? null
+            : new PdfSignatureAssets(
+                ClassTeacherSignature: teacherSig?.SignatureBytes,
+                ClassTeacherName: teacherSig?.FullName,
+                PrincipalSignature: schoolSigs?.PrincipalSignature,
+                PrincipalName: schoolSigs?.PrincipalName,
+                SchoolSeal: schoolSigs?.SchoolSeal);
+
+        var bytes = _pdfGenerator.GeneratePdf(detail, query.Language, pdfSigs);
         var fileName = $"ReportCard_{student.AdmissionNumber}_{exam?.Code ?? "EXAM"}.pdf";
 
         return Result<(byte[] FileBytes, string FileName)>.Success((bytes, fileName));

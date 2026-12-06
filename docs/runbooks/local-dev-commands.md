@@ -87,8 +87,8 @@ cd apps/school_app/android
 # Check running local Docker containers (Postgres, Azurite, MailHog)
 docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 
-# Apply a SQL migration file as school_owner
-Get-Content db/migrations/0004_notifications_and_device_tokens.sql -Raw | docker exec -i vidyalaya-postgres psql -U school_owner -d vidyalaya_dev
+# A fresh database is created by applying the single initial schema migration
+# after the roles/RLS helper bootstrap. Do not apply it over an existing schema.
 
 # Inspect registered FCM device tokens (run as school_admin_bypass to bypass tenant RLS)
 @'

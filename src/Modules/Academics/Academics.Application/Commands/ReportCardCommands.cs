@@ -32,6 +32,8 @@ public class GenerateReportCardsCommandHandler : ICommandHandler<GenerateReportC
     private readonly IReportCardPdfGenerator _pdfGenerator;
     private readonly IOutboxWriter _outboxWriter;
     private readonly ILogger<GenerateReportCardsCommandHandler> _logger;
+    private readonly ISchoolSignatureService? _signatureService;
+    private readonly IStaffSignatureService? _staffSignatureService;
 
     public GenerateReportCardsCommandHandler(
         IAcademicsDbContext db,
@@ -41,7 +43,9 @@ public class GenerateReportCardsCommandHandler : ICommandHandler<GenerateReportC
         IAttendanceService attendanceService,
         IReportCardPdfGenerator pdfGenerator,
         IOutboxWriter outboxWriter,
-        ILogger<GenerateReportCardsCommandHandler> logger)
+        ILogger<GenerateReportCardsCommandHandler> logger,
+        ISchoolSignatureService? signatureService = null,
+        IStaffSignatureService? staffSignatureService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
@@ -51,6 +55,8 @@ public class GenerateReportCardsCommandHandler : ICommandHandler<GenerateReportC
         _pdfGenerator = pdfGenerator;
         _outboxWriter = outboxWriter;
         _logger = logger;
+        _signatureService = signatureService;
+        _staffSignatureService = staffSignatureService;
     }
 
     public async Task<Result<List<ReportCardSummaryDto>>> HandleAsync(GenerateReportCardsCommand command, CancellationToken cancellationToken = default)
@@ -185,7 +191,22 @@ public class GenerateReportCardsCommandHandler : ICommandHandler<GenerateReportC
                 null);
 
             // Render PDF via QuestPDF per ACA-007
-            var pdfBytes = _pdfGenerator.GeneratePdf(detailModel, command.Language);
+            var schoolSigs = _signatureService is not null
+                ? await _signatureService.GetSignatureBytesAsync(tenantId.Value, cancellationToken)
+                : null;
+            var teacherSig = _staffSignatureService is not null
+                ? await _staffSignatureService.GetClassTeacherSignatureAsync(tenantId.Value, command.SectionId, cancellationToken)
+                : null;
+            var pdfSigs = (schoolSigs is null && teacherSig is null)
+                ? null
+                : new PdfSignatureAssets(
+                    ClassTeacherSignature: teacherSig?.SignatureBytes,
+                    ClassTeacherName: teacherSig?.FullName,
+                    PrincipalSignature: schoolSigs?.PrincipalSignature,
+                    PrincipalName: schoolSigs?.PrincipalName,
+                    SchoolSeal: schoolSigs?.SchoolSeal);
+
+            var pdfBytes = _pdfGenerator.GeneratePdf(detailModel, command.Language, pdfSigs);
             var blobKey = $"report-cards/{tenantId.Value}/{exam.Id}/{item.Student.Id}_v1.pdf";
 
             var reportCard = ReportCard.Create(

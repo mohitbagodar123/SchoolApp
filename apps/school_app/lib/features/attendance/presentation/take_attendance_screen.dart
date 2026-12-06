@@ -351,6 +351,25 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
     }
   }
 
+  void _applyPulledAttendanceUpdates(List<Map<String, dynamic>> updates) {
+    final sessionId = _activeSessionId;
+    if (!mounted || sessionId == null || sessionId.isEmpty) return;
+
+    var changed = false;
+    for (final update in updates) {
+      if (update['sessionId']?.toString() != sessionId) continue;
+      final studentId = update['studentId']?.toString();
+      if (studentId == null) continue;
+      final student = _roster.where((item) => item.id == studentId).firstOrNull;
+      if (student == null) continue;
+      student.status = _parseStatus(update['status']?.toString());
+      student.remarks = update['remarks']?.toString();
+      changed = true;
+    }
+
+    if (changed) setState(() {});
+  }
+
   String _backendStatusName(AttendanceStatusState status) {
     switch (status) {
       case AttendanceStatusState.present:
@@ -485,6 +504,9 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(pulledSyncUpdatesProvider, (previous, next) {
+      next.whenData(_applyPulledAttendanceUpdates);
+    });
     final l10n = VidyalayaLocalizations.of(context);
     final isTeacher = ref.watch(authProvider).role == 'Teacher';
     final visibleSections = _visibleSections;

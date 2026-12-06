@@ -3,6 +3,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using School.Academics.Application.Common;
 using School.Academics.Contracts.DTOs;
+using School.SharedKernel.Primitives;
 
 namespace School.Academics.Infrastructure.Services;
 
@@ -13,7 +14,7 @@ public class QuestPdfAdmitCardGenerator : IAdmitCardPdfGenerator
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    public byte[] GenerateAdmitCardPdf(List<StudentAdmitCardDto> admitCards, string language = "en")
+    public byte[] GenerateAdmitCardPdf(List<StudentAdmitCardDto> admitCards, string language = "en", PdfSignatureAssets? signatures = null)
     {
         ArgumentNullException.ThrowIfNull(admitCards);
 
@@ -154,30 +155,51 @@ public class QuestPdfAdmitCardGenerator : IAdmitCardPdfGenerator
                             }
                         });
 
-                        col.Item().PaddingTop(24).Row(sigRow =>
+                        col.Item().PaddingTop(18).Row(sigRow =>
                         {
                             sigRow.RelativeItem().Column(c =>
                             {
+                                c.Item().Height(22);
                                 c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
                                 c.Item().PaddingTop(4).AlignCenter().Text("Candidate Signature").FontSize(8.5f).Bold();
                             });
-                            sigRow.ConstantItem(30);
+                            sigRow.ConstantItem(20);
                             sigRow.RelativeItem().Column(c =>
                             {
+                                if (signatures?.ClassTeacherSignature is { Length: > 0 })
+                                    c.Item().Height(22).AlignCenter().Image(signatures.ClassTeacherSignature).FitArea();
+                                else
+                                    c.Item().Height(22);
                                 c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
                                 c.Item().PaddingTop(4).AlignCenter().Text("Class Teacher Signature").FontSize(8.5f).Bold();
                             });
-                            sigRow.ConstantItem(30);
+                            sigRow.ConstantItem(20);
                             sigRow.RelativeItem().Column(c =>
                             {
+                                if (signatures?.ExamControllerSignature is { Length: > 0 })
+                                    c.Item().Height(22).AlignCenter().Image(signatures.ExamControllerSignature).FitArea();
+                                else
+                                    c.Item().Height(22);
                                 c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
                                 c.Item().PaddingTop(4).AlignCenter().Text("Controller of Exams").FontSize(8.5f).Bold();
                             });
-                            sigRow.ConstantItem(30);
-                            sigRow.RelativeItem().Column(c =>
+                            sigRow.ConstantItem(20);
+                            sigRow.RelativeItem().Row(pRow =>
                             {
-                                c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
-                                c.Item().PaddingTop(4).AlignCenter().Text("Principal (with Seal)").FontSize(8.5f).Bold();
+                                pRow.RelativeItem().Column(c =>
+                                {
+                                    if (signatures?.PrincipalSignature is { Length: > 0 })
+                                        c.Item().Height(22).AlignCenter().Image(signatures.PrincipalSignature).FitArea();
+                                    else
+                                        c.Item().Height(22);
+                                    c.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
+                                    c.Item().PaddingTop(4).AlignCenter().Text("Principal (with Seal)").FontSize(8.5f).Bold();
+                                });
+                                if (signatures?.SchoolSeal is { Length: > 0 })
+                                {
+                                    pRow.ConstantItem(4);
+                                    pRow.ConstantItem(30).Height(30).AlignMiddle().Image(signatures.SchoolSeal).FitArea();
+                                }
                             });
                         });
                     });
@@ -188,7 +210,7 @@ public class QuestPdfAdmitCardGenerator : IAdmitCardPdfGenerator
         return document.GeneratePdf();
     }
 
-    public byte[] GenerateStudentIdCardPdf(List<StudentIdCardDto> idCards)
+    public byte[] GenerateStudentIdCardPdf(List<StudentIdCardDto> idCards, PdfSignatureAssets? signatures = null)
     {
         ArgumentNullException.ThrowIfNull(idCards);
 
@@ -246,8 +268,20 @@ public class QuestPdfAdmitCardGenerator : IAdmitCardPdfGenerator
                                 // Footer
                                 col.Item().PaddingTop(4).Row(footer =>
                                 {
-                                    footer.RelativeItem().Text($"Valid: {card.ValidUntil}").FontSize(7.5f).FontColor(Colors.Grey.Darken2);
-                                    footer.RelativeItem().AlignRight().Text("Principal Signature").FontSize(7.5f).Bold();
+                                    footer.RelativeItem().AlignBottom().Text($"Valid: {card.ValidUntil}").FontSize(7.5f).FontColor(Colors.Grey.Darken2);
+                                    footer.RelativeItem().AlignRight().Column(sigCol =>
+                                    {
+                                        if (signatures?.PrincipalSignature is { Length: > 0 })
+                                        {
+                                            sigCol.Item().Height(16).AlignRight().Image(signatures.PrincipalSignature).FitArea();
+                                        }
+                                        sigCol.Item().AlignRight().Text("Principal Signature").FontSize(7.5f).Bold();
+                                    });
+                                    if (signatures?.SchoolSeal is { Length: > 0 })
+                                    {
+                                        footer.ConstantItem(4);
+                                        footer.ConstantItem(22).Height(22).AlignMiddle().Image(signatures.SchoolSeal).FitArea();
+                                    }
                                 });
                             });
                         }

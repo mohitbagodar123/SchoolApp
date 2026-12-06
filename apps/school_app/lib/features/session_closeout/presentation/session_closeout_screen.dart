@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 
 class SessionCloseoutScreen extends ConsumerStatefulWidget {
@@ -28,6 +29,7 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
 
   Map<String, dynamic>? _readiness;
   Map<String, dynamic>? _promotionBatch;
+  Object? _previewError;
 
   @override
   void initState() {
@@ -89,7 +91,7 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to load session data: $e')));
+        ErrorPresenter.showSnackBar(context, e, onRetry: _loadInitial);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -173,9 +175,7 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
                   if (ctx.mounted) Navigator.of(ctx).pop(true);
                 } catch (e) {
                   if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text('Failed to create academic year: $e')),
-                    );
+                    ErrorPresenter.showSnackBar(ctx, e);
                   }
                 }
               },
@@ -212,7 +212,10 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
       return;
     }
 
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _previewError = null;
+    });
     try {
       final batch = await ref.read(apiClientProvider).previewSectionPromotion({
         'sourceAcademicYearId': _sourceYearId,
@@ -225,7 +228,12 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
       if (!mounted) return;
       setState(() => _promotionBatch = batch);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Preview failed: $e')));
+      if (mounted) {
+        setState(() {
+          _previewError = e;
+          _promotionBatch = null;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -252,7 +260,7 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
       );
       await _previewPromotion();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Execution failed: $e')));
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -274,7 +282,7 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
         ),
       );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Clone failed: $e')));
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -296,7 +304,7 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
         ),
       );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Leave rollover failed: $e')));
+      if (mounted) ErrorPresenter.showSnackBar(context, e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -455,6 +463,8 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
                                       .toList(),
                                   onChanged: (v) => setState(() {
                                     _sourceYearId = v;
+                                    _previewError = null;
+                                    _promotionBatch = null;
                                     if (_targetYearId == v) {
                                       final next = _years.where((y) => y['id'].toString() != v).toList();
                                       _targetYearId = next.isNotEmpty ? next.first['id'].toString() : null;
@@ -501,7 +511,11 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
                                         child: Text(s['label']?.toString() ?? '', overflow: TextOverflow.ellipsis),
                                       ))
                                   .toList(),
-                              onChanged: (v) => setState(() => _sourceSectionId = v),
+                              onChanged: (v) => setState(() {
+                                _sourceSectionId = v;
+                                _previewError = null;
+                                _promotionBatch = null;
+                              }),
                             ),
                           ),
                           SizedBox(
@@ -564,6 +578,16 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
                         title: const Text('Block execution if any student has unpaid fee dues'),
                         value: _blockOnFeeDues,
                         onChanged: (v) => setState(() => _blockOnFeeDues = v),
+                      ),
+                    if (_previewError != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: ErrorPresenter.buildBanner(
+                          context,
+                          _previewError!,
+                          onRetry: _busy ? null : _previewPromotion,
+                          onDismiss: () => setState(() => _previewError = null),
+                        ),
                       ),
                     Expanded(
                       child: decisions.isEmpty

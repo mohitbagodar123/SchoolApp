@@ -4,6 +4,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using School.Fees.Application.Common;
 using School.Fees.Contracts.DTOs;
+using School.SharedKernel.Primitives;
 
 namespace School.Fees.Infrastructure.Services;
 
@@ -21,7 +22,8 @@ public class QuestPdfFeeReceiptGenerator : IFeeReceiptPdfGenerator
         FeePaymentDto payment,
         string schoolName,
         string language = "en",
-        FeeReceiptSchoolInfo? schoolInfo = null)
+        FeeReceiptSchoolInfo? schoolInfo = null,
+        PdfSignatureAssets? signatures = null)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(payment);
@@ -45,7 +47,7 @@ public class QuestPdfFeeReceiptGenerator : IFeeReceiptPdfGenerator
                 page.DefaultTextStyle(x => x.FontSize(9.5f).FontFamily(fontFamily, fallbackFamily, "Arial"));
 
                 page.Header().Element(header => ComposeHeader(header, displaySchoolName, schoolInfo, isHindi, isFullyPaid));
-                page.Content().Element(content => ComposeContent(content, invoice, payment, paidAtIst, isHindi));
+                page.Content().Element(content => ComposeContent(content, invoice, payment, paidAtIst, isHindi, signatures));
                 page.Footer().Element(footer => ComposeFooter(footer, isHindi));
             });
         });
@@ -109,7 +111,8 @@ public class QuestPdfFeeReceiptGenerator : IFeeReceiptPdfGenerator
         FeeInvoiceDto invoice,
         FeePaymentDto payment,
         DateTimeOffset? paidAtIst,
-        bool isHindi)
+        bool isHindi,
+        PdfSignatureAssets? signatures)
     {
         var lineItems = invoice.LineItems.Count > 0
             ? invoice.LineItems
@@ -238,12 +241,36 @@ public class QuestPdfFeeReceiptGenerator : IFeeReceiptPdfGenerator
 
                 row.ConstantItem(16);
 
-                row.RelativeItem(0.9f).Border(1).BorderColor(Colors.Grey.Lighten2).Padding(8).Column(sig =>
+                row.RelativeItem(0.9f).Border(1).BorderColor(Colors.Grey.Lighten2).Padding(8).Row(sigRow =>
                 {
-                    sig.Item().Height(26);
-                    sig.Item().BorderTop(1).BorderColor(Colors.Grey.Medium).PaddingTop(3).AlignCenter()
-                        .Text(isHindi ? "अधिकृत हस्ताक्षरकर्ता / विद्यालय मुहर" : "Authorized Signatory / School Seal")
-                        .FontSize(8).FontColor(Colors.Grey.Darken2);
+                    sigRow.RelativeItem().Column(sig =>
+                    {
+                        var authBytes = signatures?.AuthorizedSignatory ?? signatures?.PrincipalSignature;
+                        var authName = !string.IsNullOrWhiteSpace(signatures?.AuthorizedSignatoryName)
+                            ? signatures.AuthorizedSignatoryName
+                            : signatures?.PrincipalName;
+                        if (authBytes is { Length: > 0 })
+                        {
+                            sig.Item().Height(26).AlignCenter().Image(authBytes).FitArea();
+                        }
+                        else
+                        {
+                            sig.Item().Height(26);
+                        }
+                        sig.Item().BorderTop(1).BorderColor(Colors.Grey.Medium).PaddingTop(3).AlignCenter()
+                            .Text(isHindi ? "अधिकृत हस्ताक्षरकर्ता / विद्यालय मुहर" : "Authorized Signatory / School Seal")
+                            .FontSize(8).FontColor(Colors.Grey.Darken2);
+                        if (authBytes is { Length: > 0 })
+                        {
+                            var cap = string.IsNullOrWhiteSpace(authName) ? "Digitally Signed" : $"Digitally Signed • {authName}";
+                            sig.Item().AlignCenter().Text(cap).FontSize(6.5f).FontColor(Colors.Grey.Darken1);
+                        }
+                    });
+                    if (signatures?.SchoolSeal is { Length: > 0 })
+                    {
+                        sigRow.ConstantItem(6);
+                        sigRow.ConstantItem(36).Height(36).AlignMiddle().Image(signatures.SchoolSeal).FitArea();
+                    }
                 });
             });
         });

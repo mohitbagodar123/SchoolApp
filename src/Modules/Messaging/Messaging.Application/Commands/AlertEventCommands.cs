@@ -2,15 +2,41 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using School.Identity.Contracts;
 using School.Messaging.Application.Common;
+using School.Messaging.Contracts.DTOs;
 using School.Messaging.Domain.Entities;
 using School.Messaging.Domain.Enums;
 using School.Records.Contracts;
+using School.Records.Contracts.DTOs;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
 using School.Tenancy.Contracts;
 
 namespace School.Messaging.Application.Commands;
+
+internal static class AlertEventNotificationHelper
+{
+    public static async Task NotifyRecipientsAsync(
+        IRealtimeNotifier? notifier,
+        Guid tenantId,
+        Notification notification,
+        IEnumerable<Delivery> deliveries,
+        CancellationToken cancellationToken)
+    {
+        if (notifier is null) return;
+
+        foreach (var delivery in deliveries)
+        {
+            var item = new InboxItemDto(
+                delivery.Id, notification.Id, notification.Title, notification.Body,
+                notification.Type.ToString(), notification.Priority.ToString(),
+                delivery.Channel.ToString(), notification.RequiresAction, delivery.ActionResponse,
+                delivery.ReadAt.HasValue, delivery.SentAt ?? delivery.CreatedAt,
+                notification.TargetRoute, notification.Metadata, notification.Attachments);
+            await notifier.NotifyUserAsync(tenantId, delivery.RecipientId, item, cancellationToken);
+        }
+    }
+}
 
 public record ProcessAbsenceAlertCommand(
     Guid TenantId,
@@ -28,6 +54,8 @@ public class ProcessAbsenceAlertCommandHandler : ICommandHandler<ProcessAbsenceA
     private readonly ITenantService _tenantService;
     private readonly ITemplateRenderer _templateRenderer;
     private readonly ILogger<ProcessAbsenceAlertCommandHandler> _logger;
+    private readonly IRealtimeNotifier? _realtimeNotifier;
+    private readonly IUserDirectory? _userDirectory;
 
     public ProcessAbsenceAlertCommandHandler(
         IMessagingDbContext db,
@@ -36,7 +64,9 @@ public class ProcessAbsenceAlertCommandHandler : ICommandHandler<ProcessAbsenceA
         IDeviceTokenRegistry deviceTokenRegistry,
         ITenantService tenantService,
         ITemplateRenderer templateRenderer,
-        ILogger<ProcessAbsenceAlertCommandHandler> logger)
+        ILogger<ProcessAbsenceAlertCommandHandler> logger,
+        IRealtimeNotifier? realtimeNotifier = null,
+        IUserDirectory? userDirectory = null)
     {
         _db = db;
         _studentDirectory = studentDirectory;
@@ -45,6 +75,8 @@ public class ProcessAbsenceAlertCommandHandler : ICommandHandler<ProcessAbsenceA
         _tenantService = tenantService;
         _templateRenderer = templateRenderer;
         _logger = logger;
+        _realtimeNotifier = realtimeNotifier;
+        _userDirectory = userDirectory;
     }
 
     public async Task<Result<bool>> HandleAsync(ProcessAbsenceAlertCommand command, CancellationToken cancellationToken = default)
@@ -114,15 +146,16 @@ public class ProcessAbsenceAlertCommandHandler : ICommandHandler<ProcessAbsenceA
 
         foreach (var guardian in guardians)
         {
-            var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, guardian.GuardianId, cancellationToken);
+            var recipientId = await GuardianIdentityResolver.ResolveGuardianUserIdAsync(_userDirectory, command.TenantId, guardian, cancellationToken);
+            var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, recipientId, cancellationToken);
 
             var channel = string.IsNullOrWhiteSpace(deviceToken) ? DeliveryChannel.InApp : DeliveryChannel.Push;
-            var destination = string.IsNullOrWhiteSpace(deviceToken) ? guardian.GuardianId.ToString() : deviceToken!;
-            var guardianDedupeKey = $"{baseDedupeKey}:{guardian.GuardianId}:{channel}";
+            var destination = string.IsNullOrWhiteSpace(deviceToken) ? recipientId.ToString() : deviceToken!;
+            var guardianDedupeKey = $"{baseDedupeKey}:{recipientId}:{channel}";
             var delivery = Delivery.Create(
                 command.TenantId,
                 notification.Id,
-                guardian.GuardianId,
+                recipientId,
                 "Guardian",
                 channel,
                 destination,
@@ -135,6 +168,7 @@ public class ProcessAbsenceAlertCommandHandler : ICommandHandler<ProcessAbsenceA
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+        await AlertEventNotificationHelper.NotifyRecipientsAsync(_realtimeNotifier, command.TenantId, notification, notification.Deliveries, cancellationToken);
         return Result<bool>.Success(true);
     }
 }
@@ -153,6 +187,8 @@ public class ProcessAbsenceCorrectionCommandHandler : ICommandHandler<ProcessAbs
     private readonly IDeviceTokenRegistry _deviceTokenRegistry;
     private readonly ITenantService _tenantService;
     private readonly ITemplateRenderer _templateRenderer;
+    private readonly IRealtimeNotifier? _realtimeNotifier;
+    private readonly IUserDirectory? _userDirectory;
 
     public ProcessAbsenceCorrectionCommandHandler(
         IMessagingDbContext db,
@@ -160,7 +196,9 @@ public class ProcessAbsenceCorrectionCommandHandler : ICommandHandler<ProcessAbs
         IGuardianLinks guardianLinks,
         IDeviceTokenRegistry deviceTokenRegistry,
         ITenantService tenantService,
-        ITemplateRenderer templateRenderer)
+        ITemplateRenderer templateRenderer,
+        IRealtimeNotifier? realtimeNotifier = null,
+        IUserDirectory? userDirectory = null)
     {
         _db = db;
         _studentDirectory = studentDirectory;
@@ -168,6 +206,8 @@ public class ProcessAbsenceCorrectionCommandHandler : ICommandHandler<ProcessAbs
         _deviceTokenRegistry = deviceTokenRegistry;
         _tenantService = tenantService;
         _templateRenderer = templateRenderer;
+        _realtimeNotifier = realtimeNotifier;
+        _userDirectory = userDirectory;
     }
 
     public async Task<Result<bool>> HandleAsync(ProcessAbsenceCorrectionCommand command, CancellationToken cancellationToken = default)
@@ -208,15 +248,16 @@ public class ProcessAbsenceCorrectionCommandHandler : ICommandHandler<ProcessAbs
 
         foreach (var guardian in guardians)
         {
-            var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, guardian.GuardianId, cancellationToken);
-            var dedupeKey = $"corr:{command.StudentId}:{command.Date:yyyy-MM-dd}:{guardian.GuardianId}";
+            var recipientId = await GuardianIdentityResolver.ResolveGuardianUserIdAsync(_userDirectory, command.TenantId, guardian, cancellationToken);
+            var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, recipientId, cancellationToken);
+            var dedupeKey = $"corr:{command.StudentId}:{command.Date:yyyy-MM-dd}:{recipientId}";
             var channel = string.IsNullOrWhiteSpace(deviceToken) ? DeliveryChannel.InApp : DeliveryChannel.Push;
-            var destination = string.IsNullOrWhiteSpace(deviceToken) ? guardian.GuardianId.ToString() : deviceToken!;
+            var destination = string.IsNullOrWhiteSpace(deviceToken) ? recipientId.ToString() : deviceToken!;
 
             var delivery = Delivery.Create(
                 command.TenantId,
                 notification.Id,
-                guardian.GuardianId,
+                recipientId,
                 "Guardian",
                 channel,
                 destination,
@@ -229,6 +270,7 @@ public class ProcessAbsenceCorrectionCommandHandler : ICommandHandler<ProcessAbs
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+        await AlertEventNotificationHelper.NotifyRecipientsAsync(_realtimeNotifier, command.TenantId, notification, notification.Deliveries, cancellationToken);
         return Result<bool>.Success(true);
     }
 }
@@ -245,17 +287,23 @@ public class ProcessMarksPublishedCommandHandler : ICommandHandler<ProcessMarksP
     private readonly IStudentDirectory _studentDirectory;
     private readonly IGuardianLinks _guardianLinks;
     private readonly IDeviceTokenRegistry _deviceTokenRegistry;
+    private readonly IRealtimeNotifier? _realtimeNotifier;
+    private readonly IUserDirectory? _userDirectory;
 
     public ProcessMarksPublishedCommandHandler(
         IMessagingDbContext db,
         IStudentDirectory studentDirectory,
         IGuardianLinks guardianLinks,
-        IDeviceTokenRegistry deviceTokenRegistry)
+        IDeviceTokenRegistry deviceTokenRegistry,
+        IRealtimeNotifier? realtimeNotifier = null,
+        IUserDirectory? userDirectory = null)
     {
         _db = db;
         _studentDirectory = studentDirectory;
         _guardianLinks = guardianLinks;
         _deviceTokenRegistry = deviceTokenRegistry;
+        _realtimeNotifier = realtimeNotifier;
+        _userDirectory = userDirectory;
     }
 
     public async Task<Result<bool>> HandleAsync(ProcessMarksPublishedCommand command, CancellationToken cancellationToken = default)
@@ -283,15 +331,16 @@ public class ProcessMarksPublishedCommandHandler : ICommandHandler<ProcessMarksP
             var guardians = await _guardianLinks.GetGuardiansForStudentAsync(command.TenantId, student.Id, cancellationToken);
             foreach (var guardian in guardians)
             {
-                var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, guardian.GuardianId, cancellationToken);
-                var dedupeKey = $"marks:{command.ExamId}:{student.Id}:{guardian.GuardianId}";
+                var recipientId = await GuardianIdentityResolver.ResolveGuardianUserIdAsync(_userDirectory, command.TenantId, guardian, cancellationToken);
+                var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, recipientId, cancellationToken);
+                var dedupeKey = $"marks:{command.ExamId}:{student.Id}:{recipientId}";
                 var channel = string.IsNullOrWhiteSpace(deviceToken) ? DeliveryChannel.InApp : DeliveryChannel.Push;
-                var destination = string.IsNullOrWhiteSpace(deviceToken) ? guardian.GuardianId.ToString() : deviceToken!;
+                var destination = string.IsNullOrWhiteSpace(deviceToken) ? recipientId.ToString() : deviceToken!;
 
                 var delivery = Delivery.Create(
                     command.TenantId,
                     notification.Id,
-                    guardian.GuardianId,
+                    recipientId,
                     "Guardian",
                     channel,
                     destination,
@@ -305,6 +354,7 @@ public class ProcessMarksPublishedCommandHandler : ICommandHandler<ProcessMarksP
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+        await AlertEventNotificationHelper.NotifyRecipientsAsync(_realtimeNotifier, command.TenantId, notification, notification.Deliveries, cancellationToken);
         return Result<bool>.Success(true);
     }
 }
@@ -322,15 +372,21 @@ public class ProcessReportCardGeneratedCommandHandler : ICommandHandler<ProcessR
     private readonly IMessagingDbContext _db;
     private readonly IGuardianLinks _guardianLinks;
     private readonly IDeviceTokenRegistry _deviceTokenRegistry;
+    private readonly IRealtimeNotifier? _realtimeNotifier;
+    private readonly IUserDirectory? _userDirectory;
 
     public ProcessReportCardGeneratedCommandHandler(
         IMessagingDbContext db,
         IGuardianLinks guardianLinks,
-        IDeviceTokenRegistry deviceTokenRegistry)
+        IDeviceTokenRegistry deviceTokenRegistry,
+        IRealtimeNotifier? realtimeNotifier = null,
+        IUserDirectory? userDirectory = null)
     {
         _db = db;
         _guardianLinks = guardianLinks;
         _deviceTokenRegistry = deviceTokenRegistry;
+        _realtimeNotifier = realtimeNotifier;
+        _userDirectory = userDirectory;
     }
 
     public async Task<Result<bool>> HandleAsync(ProcessReportCardGeneratedCommand command, CancellationToken cancellationToken = default)
@@ -355,15 +411,16 @@ public class ProcessReportCardGeneratedCommandHandler : ICommandHandler<ProcessR
         var guardians = await _guardianLinks.GetGuardiansForStudentAsync(command.TenantId, command.StudentId, cancellationToken);
         foreach (var guardian in guardians)
         {
-            var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, guardian.GuardianId, cancellationToken);
-            var dedupeKey = $"rc:{command.ReportCardId}:{guardian.GuardianId}";
+            var recipientId = await GuardianIdentityResolver.ResolveGuardianUserIdAsync(_userDirectory, command.TenantId, guardian, cancellationToken);
+            var deviceToken = await _deviceTokenRegistry.GetActiveDeviceTokenAsync(command.TenantId, recipientId, cancellationToken);
+            var dedupeKey = $"rc:{command.ReportCardId}:{recipientId}";
             var channel = string.IsNullOrWhiteSpace(deviceToken) ? DeliveryChannel.InApp : DeliveryChannel.Push;
-            var destination = string.IsNullOrWhiteSpace(deviceToken) ? guardian.GuardianId.ToString() : deviceToken!;
+            var destination = string.IsNullOrWhiteSpace(deviceToken) ? recipientId.ToString() : deviceToken!;
 
             var delivery = Delivery.Create(
                 command.TenantId,
                 notification.Id,
-                guardian.GuardianId,
+                recipientId,
                 "Guardian",
                 channel,
                 destination,
@@ -376,6 +433,21 @@ public class ProcessReportCardGeneratedCommandHandler : ICommandHandler<ProcessR
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+        await AlertEventNotificationHelper.NotifyRecipientsAsync(_realtimeNotifier, command.TenantId, notification, notification.Deliveries, cancellationToken);
         return Result<bool>.Success(true);
+    }
+}
+
+internal static class GuardianIdentityResolver
+{
+    public static async Task<Guid> ResolveGuardianUserIdAsync(
+        IUserDirectory? userDirectory,
+        Guid tenantId,
+        GuardianLinkDto guardian,
+        CancellationToken cancellationToken)
+    {
+        if (userDirectory is null || string.IsNullOrWhiteSpace(guardian.Mobile)) return guardian.GuardianId;
+        return await userDirectory.GetUserIdByMobileAsync(tenantId, guardian.Mobile, cancellationToken)
+            ?? guardian.GuardianId;
     }
 }

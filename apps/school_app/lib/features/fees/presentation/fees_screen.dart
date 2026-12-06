@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/utils/file_download_helper.dart';
+import '../../../core/widgets/pdf_preview_dialog.dart';
 import '../../master_data/models/class_item.dart';
 import '../../parent_portal/presentation/widgets/parent_child_selector.dart';
 import 'widgets/cash_counter_session_dialog.dart';
@@ -1086,6 +1087,18 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                           canPayViaUpi: ref.watch(authProvider).isParent || ref.watch(authProvider).role == 'SchoolAdmin',
                           onPayViaUpi: () => _payViaUpi(inv),
                           onRecordCounterPayment: () => _recordCounterPayment(inv),
+                          onPreviewReceipt: (paymentId, receiptNo) {
+                            if (ref.read(authProvider).isDemoMode) return;
+                            final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
+                            final safeBase = receiptNo.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+                            final fileName = '${safeBase.isEmpty ? 'fee-receipt' : safeBase}.pdf';
+                            showPdfPreviewDialog(
+                              context,
+                              title: 'Fee Receipt • $receiptNo',
+                              fileName: fileName,
+                              fetchPdfBytes: () => ref.read(apiClientProvider).downloadFeeReceiptPdf(paymentId, lang: lang),
+                            );
+                          },
                           onDownloadReceipt: (paymentId, receiptNo) => _downloadReceipt(paymentId, receiptNo),
                         ),
                       );

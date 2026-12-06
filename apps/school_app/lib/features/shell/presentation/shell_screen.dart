@@ -96,7 +96,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
         ? const ['/parent', '/homework', '/leave', '/fees', '/calendar', '/inbox', '/settings']
         : isTeacher
             ? const ['/teacher', '/staff-attendance', '/attendance', '/marks/entry', '/homework', '/leave', '/timetable', '/calendar', '/session-closeout', '/inbox']
-            : const ['/dashboard', '/students', '/staff-board', '/payroll', '/session-closeout', '/master-data', '/timetable', '/calendar', '/marks/approval', '/fees', '/inbox', '/settings'];
+            : const ['/dashboard', '/students', '/certificates', '/staff-board', '/payroll', '/session-closeout', '/master-data', '/timetable', '/calendar', '/marks/approval', '/fees', '/inbox', '/settings'];
 
     final destinations = isParent
         ? [
@@ -199,6 +199,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   icon: Icons.people_alt_outlined,
                   selectedIcon: Icons.people_alt,
                   label: 'Students',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.article_outlined,
+                  selectedIcon: Icons.article,
+                  label: isHindi ? 'प्रमाण पत्र' : 'Certificates',
                 ),
                 NavigationDestinationItem(
                   icon: Icons.badge_outlined,

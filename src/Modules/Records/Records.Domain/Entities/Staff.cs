@@ -12,6 +12,7 @@ public class Staff : TenantEntity
     public string Role { get; set; } = "Teacher"; // Teacher, Principal, Admin, Accountant
     public string? Designation { get; set; }
     public string? PhotoUrl { get; set; }
+    public string? SignaturePath { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
 
     public ICollection<TeachingAssignment> TeachingAssignments { get; set; } = new List<TeachingAssignment>();

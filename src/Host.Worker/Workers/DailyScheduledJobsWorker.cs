@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using School.Academics.Application.Commands;
 using School.Fees.Application.Commands;
+using School.Messaging.Application.Commands;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 using School.Tenancy.Contracts;
@@ -64,11 +65,6 @@ public class DailyScheduledJobsWorker : BackgroundService
         var runHomeworkDigest = timeIst >= new TimeSpan(15, 30, 0);
         var runFeeReminders = timeIst >= new TimeSpan(9, 0, 0);
 
-        if (!runHomeworkDigest && !runFeeReminders)
-        {
-            return;
-        }
-
         List<Guid> activeSchoolIds;
         using (var listScope = _serviceProvider.CreateScope())
         {
@@ -82,6 +78,13 @@ public class DailyScheduledJobsWorker : BackgroundService
 
         foreach (var tenantId in activeSchoolIds)
         {
+            using (var dispatchScope = _serviceProvider.CreateScope())
+            {
+                dispatchScope.ServiceProvider.GetRequiredService<TenantContext>().SetTenantId(tenantId);
+                var dispatcher = dispatchScope.ServiceProvider.GetRequiredService<ICommandHandler<DispatchDeliveriesCommand, int>>();
+                await dispatcher.HandleAsync(new DispatchDeliveriesCommand(100), ct);
+            }
+
             if (runHomeworkDigest && !_homeworkDigestRan.Contains((todayIst, tenantId)))
             {
                 using var jobScope = _serviceProvider.CreateScope();

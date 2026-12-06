@@ -60,7 +60,7 @@ Vidyalaya is a multi-tenant school management platform built for CBSE, ICSE, and
    * **Term 2 (Annual Final)**: October to March (Weightage: 50%).
 4. **Daily Attendance Cut-Off Time**:
    * Set the daily morning attendance cut-off (Default: **`11:00 AM IST`**).
-   * *Policy Enforcement*: After 11:00 AM, teachers cannot modify attendance without principal approval, and automatic absentee alerts (FCM Push + DLT-SMS) are dispatched to parents.
+   * *Policy Enforcement*: After 11:00 AM, teachers cannot modify attendance without principal approval, and automatic absentee alerts are sent as app push notifications.
 5. Click **Next: Classes & Sections**.
 
 ---
@@ -121,14 +121,13 @@ Once dry-run validation reports **`0 Validation Errors`**, the **Commit Import t
 | `FirstName` | Text | **Yes** | 1 to 100 characters | Student first name. E.g. `Aarav` |
 | `LastName` | Text | **Yes** | 1 to 100 characters | Student surname. E.g. `Sharma` |
 | `RollNumber` | Number | No | Positive integer (1-120) | Section roll number. E.g. `1` |
-| `Class` | Text | **Yes** | Must match provisioned class | Target grade. E.g. `Class 10` |
-| `Section` | Text | **Yes** | Must match provisioned section | Target section. E.g. `A` |
-| `DateOfBirth` | Date | No | Format `YYYY-MM-DD` or `DD-MM-YYYY` | Student date of birth. E.g. `2010-08-15` |
-| `Gender` | Text | No | `Male`, `Female`, `Other` | Gender classification |
-| `BloodGroup` | Text | No | `A+`, `A-`, `B+`, `B-`, `O+`, `O-`, `AB+`, `AB-` | Medical blood group. E.g. `B+` |
+| `Class` | Text | **Yes** | Class name | Target grade. Missing classes are created during import. E.g. `Class 10` |
+| `Section` | Text | **Yes** | Section name | Target section. Missing sections are created during import. E.g. `A` |
+| `DateOfBirth` | Date | Technically optional; fill it | `YYYY-MM-DD`, `DD-MM-YYYY`, `YYYY/MM/DD`, or `DD/MM/YYYY` | Blank dates currently become `2015-01-01` during commit. E.g. `2010-08-15` |
+| `Gender` | Text | No | `Male`, `Female`, `Other` recommended | Gender classification; blank values become `Other` |
 | `GuardianName` | Text | No | 2 to 150 characters | Full name of parent/guardian. E.g. `Vikram Sharma` |
-| `GuardianRelationship` | Text | No | `Father`, `Mother`, `Guardian` | Relationship to student |
-| `GuardianMobile` | Text | No | 10-digit Indian phone (`^[6-9]\d{9}$`) or `+91` prefix | Used for Parent App login & SMS. E.g. `9876543210` |
+| `GuardianRelationship` | Text | No | Free text; `Father`, `Mother`, `Guardian`, `Other` recommended | Relationship to student |
+| `GuardianMobile` | Text | No | 10-digit Indian phone (`^[6-9]\d{9}$`) or `+91` plus 10 digits | Finds/creates and links a guardian contact. This import does not create a parent login or PIN. E.g. `+919876543210` |
 | `Address` | Text | No | Text up to 250 characters | Postal residential address |
 
 ---
@@ -141,11 +140,23 @@ Once dry-run validation reports **`0 Validation Errors`**, the **Commit Import t
 | `FirstName` | Text | **Yes** | 1 to 100 characters | Teacher first name. E.g. `Sunita` |
 | `LastName` | Text | **Yes** | 1 to 100 characters | Teacher surname. E.g. `Sharma` |
 | `Email` | Text | **Yes** | Valid email (`^[^@\s]+@[^@\s]+\.[^@\s]+$`) | Login username. E.g. `sunita.sharma@dpsbokaro.com` |
-| `Mobile` | Text | **Yes** | 10-digit Indian phone (`^[6-9]\d{9}$`) | Teacher phone for 2FA / OTP. E.g. `9876540002` |
-| `Role` | Text | **Yes** | `SchoolAdmin`, `Teacher` | System access role |
+| `Mobile` | Text | **Yes** | 10-digit Indian phone (`^[6-9]\d{9}$`) or `+91` plus 10 digits | Staff contact mobile. E.g. `+919876540002` |
+| `Role` | Text | No, but recommended | `Teacher`, `SchoolAdmin`, `Principal`, `Accountant`, `Staff`, `Librarian`, `Clerk` | Unknown roles silently default to `Teacher` |
 | `Designation` | Text | No | Text up to 100 characters | Official post. E.g. `Senior Class Teacher` |
-| `AssignedClasses`| Text | No | Comma-separated classes | E.g. `"Class 10-A,Class 10-B"` |
-| `AssignedSubjects`| Text | No | Comma-separated subjects | E.g. `"Mathematics (041)"` |
+
+### Guardian-only Import Schema (`Guardians`)
+
+| Column Name | Type | Mandatory? | Validation Rule / Regex | Description & Example |
+| :--- | :--- | :---: | :--- | :--- |
+| `Mobile` | Text | **Yes** | 10-digit Indian phone (`^[6-9]\d{9}$`) or `+91` plus 10 digits; unique within the file | Guardian contact mobile |
+| `FirstName` | Text | **Yes** | Non-empty | Guardian first name |
+| `LastName` | Text | **Yes** | Non-empty | Guardian surname |
+| `Email` | Text | No | Valid email if supplied | Guardian email |
+| `Address` | Text | No | Free text | Postal address |
+
+The Guardians-only import creates or updates contact records but does not link them to students. Use `GuardianName`, `GuardianRelationship`, and `GuardianMobile` on student rows when creating student links during import.
+
+The importer supports CSV only. Fill the Excel template, then export each data sheet separately as **CSV UTF-8**. The current in-app CSV Import screen is a visual prototype and is not yet wired to the import API. The `academic_structure_template.csv` file is not supported by these import types; configure academic years, subjects, and other school setup separately.
 
 ---
 
@@ -182,4 +193,4 @@ Once dry-run validation reports **`0 Validation Errors`**, the **Commit Import t
   * In compliance with Indian Supreme Court and UIDAI regulations, **never** include full 12-digit Aadhaar numbers in student or staff CSV uploads.
   * If identification references are required, use school admission numbers or last-4 masked references.
 * **Parental Consent Workflow (`STU-009`)**:
-  * Upon initial login via mobile OTP, parents are automatically presented with the bilingual (English/Hindi) privacy notice to consent to school notification delivery.
+* Parent sign-in uses the configured PIN flow. Contact imports do not provision parent identities or PINs; complete that onboarding step separately.

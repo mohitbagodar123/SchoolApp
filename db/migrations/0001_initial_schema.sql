@@ -2,7 +2,11 @@
 -- PostgreSQL database dump
 --
 
-\restrict TnYKkaaEFTSG9otix3yTNQ5c8Zz31tph7ZG0yigsmiS2MudTxfLLZKFgJAbWcBi
+-- Initial Vidyalaya schema for pre-deployment installs. The role, extension,
+-- and apply_tenant_rls bootstrap is handled by 0000_roles_and_rls_helpers.sql.
+-- Keep this baseline fixed after deployment; add numbered migrations for later changes.
+
+\restrict IRUV6gWPa3YheMHgcxPDlmCWyi6I4t1g5kHfxLHpHsc5zyIW2JOMMyDvr7lR1f6
 
 -- Dumped from database version 16.16
 -- Dumped by pg_dump version 16.16
@@ -17,82 +21,72 @@ SET check_function_bodies = false;
 SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
+SET ROLE school_owner;
 
 --
 -- Name: academics; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA IF NOT EXISTS academics;
 
 
 --
 -- Name: attendance; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA IF NOT EXISTS attendance;
 
 
 --
 -- Name: audit; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA IF NOT EXISTS audit;
 
 
 --
 -- Name: dashboard; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA IF NOT EXISTS dashboard;
 
 
 --
 -- Name: fees; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA IF NOT EXISTS fees;
 
 
 --
 -- Name: identity; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA IF NOT EXISTS identity;
 
 
 --
 -- Name: messaging; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA IF NOT EXISTS messaging;
 
 
 --
 -- Name: payroll; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA IF NOT EXISTS payroll;
 
 
 --
 -- Name: platform; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA IF NOT EXISTS platform;
 
 
 --
 -- Name: records; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA IF NOT EXISTS records;
 
 
 --
 -- Name: tenancy; Type: SCHEMA; Schema: -; Owner: -
 --
 
-CREATE SCHEMA IF NOT EXISTS tenancy;
 
 
 --
@@ -101,19 +95,35 @@ CREATE SCHEMA IF NOT EXISTS tenancy;
 
 CREATE OR REPLACE FUNCTION platform.apply_tenant_rls(table_name text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public'
     AS $$
+DECLARE
+  resolved_table regclass;
+  tenant_col text;
 BEGIN
-  -- Enable and force row level security
-  EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', table_name);
-  EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', table_name);
+  resolved_table := table_name::regclass;
 
-  -- Drop existing policy if any, then recreate
-  EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %s', table_name);
+  SELECT a.attname INTO tenant_col
+  FROM pg_catalog.pg_attribute a
+  WHERE a.attrelid = resolved_table
+    AND a.attnum > 0
+    AND NOT a.attisdropped
+    AND a.attname IN ('TenantId', 'tenant_id')
+  ORDER BY CASE a.attname WHEN 'TenantId' THEN 0 ELSE 1 END
+  LIMIT 1;
+
+  IF tenant_col IS NULL THEN
+    RAISE EXCEPTION 'Table % does not have a TenantId or tenant_id column.', resolved_table;
+  END IF;
+
+  EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', resolved_table);
+  EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', resolved_table);
+  EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %s', resolved_table);
   EXECUTE format(
     'CREATE POLICY tenant_isolation ON %s ' ||
-    '  USING (tenant_id = current_setting(''app.tenant_id'', true)::uuid) ' ||
-    '  WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true)::uuid)',
-    table_name
+    '  USING (%I = nullif(current_setting(''app.tenant_id'', true), '''')::uuid) ' ||
+    '  WITH CHECK (%I = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)',
+    resolved_table, tenant_col, tenant_col
   );
 END;
 $$;
@@ -139,7 +149,6 @@ CREATE TABLE academics.exam_subjects (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL,
     "ExamDate" date,
     "StartTime" character varying(20),
@@ -166,7 +175,6 @@ CREATE TABLE academics.exams (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -186,6 +194,8 @@ CREATE TABLE academics.grade_bands (
     "Description" character varying(200),
     "GradeScaleId" uuid NOT NULL
 );
+
+ALTER TABLE ONLY academics.grade_bands FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -214,7 +224,6 @@ CREATE TABLE academics.grade_scales (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -239,8 +248,7 @@ CREATE TABLE academics.homework_assignments (
     "TenantId" uuid NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 ALTER TABLE ONLY academics.homework_assignments FORCE ROW LEVEL SECURITY;
@@ -260,8 +268,7 @@ CREATE TABLE academics.homework_completions (
     "TenantId" uuid NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 ALTER TABLE ONLY academics.homework_completions FORCE ROW LEVEL SECURITY;
@@ -283,7 +290,6 @@ CREATE TABLE academics.mark_entries (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -309,7 +315,6 @@ CREATE TABLE academics.mark_entry_versions (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -372,7 +377,6 @@ CREATE TABLE academics.report_cards (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -399,7 +403,6 @@ CREATE TABLE academics.teacher_substitutions (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     timetableslotid uuid,
     "TimetableSlotId" uuid
 );
@@ -429,8 +432,7 @@ CREATE TABLE academics.timetable_slots (
     "TenantId" uuid NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 ALTER TABLE ONLY academics.timetable_slots FORCE ROW LEVEL SECURITY;
@@ -454,7 +456,6 @@ CREATE TABLE attendance.attendance_audits (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -480,7 +481,6 @@ CREATE TABLE attendance.attendance_edit_requests (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -552,8 +552,7 @@ CREATE TABLE attendance.leave_requests (
     "TenantId" uuid NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 ALTER TABLE ONLY attendance.leave_requests FORCE ROW LEVEL SECURITY;
@@ -575,11 +574,31 @@ CREATE TABLE attendance.processed_sync_ops (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
 ALTER TABLE ONLY attendance.processed_sync_ops FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: school_events; Type: TABLE; Schema: attendance; Owner: -
+--
+
+CREATE TABLE attendance.school_events (
+    "Id" uuid NOT NULL,
+    "Title" character varying(150) NOT NULL,
+    "Description" character varying(500),
+    "StartDate" date NOT NULL,
+    "EndDate" date NOT NULL,
+    "Category" character varying(30) NOT NULL,
+    "Audience" character varying(40) NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "TenantId" uuid NOT NULL
+);
+
+ALTER TABLE ONLY attendance.school_events FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -594,8 +613,7 @@ CREATE TABLE attendance.school_holidays (
     "TenantId" uuid NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 ALTER TABLE ONLY attendance.school_holidays FORCE ROW LEVEL SECURITY;
@@ -621,8 +639,7 @@ CREATE TABLE attendance.staff_attendance_override_requests (
     "TenantId" uuid NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 ALTER TABLE ONLY attendance.staff_attendance_override_requests FORCE ROW LEVEL SECURITY;
@@ -656,8 +673,7 @@ CREATE TABLE attendance.staff_attendance_records (
     "TenantId" uuid NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 ALTER TABLE ONLY attendance.staff_attendance_records FORCE ROW LEVEL SECURITY;
@@ -677,8 +693,7 @@ CREATE TABLE attendance.staff_leave_balances (
     "TenantId" uuid NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 ALTER TABLE ONLY attendance.staff_leave_balances FORCE ROW LEVEL SECURITY;
@@ -704,8 +719,7 @@ CREATE TABLE attendance.staff_leave_requests (
     "TenantId" uuid NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 ALTER TABLE ONLY attendance.staff_leave_requests FORCE ROW LEVEL SECURITY;
@@ -743,7 +757,6 @@ CREATE TABLE audit.audit_logs (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -765,7 +778,6 @@ CREATE TABLE dashboard.substitute_grants (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -786,11 +798,40 @@ CREATE TABLE dashboard.teacher_assignments (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
 ALTER TABLE ONLY dashboard.teacher_assignments FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: cash_counter_sessions; Type: TABLE; Schema: fees; Owner: -
+--
+
+CREATE TABLE fees.cash_counter_sessions (
+    "Id" uuid NOT NULL,
+    "OpenedByUserId" uuid NOT NULL,
+    "OpenedByName" character varying(150) NOT NULL,
+    "OpenedAt" timestamp with time zone NOT NULL,
+    "OpeningCashAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "ClosedByUserId" uuid,
+    "ClosedAt" timestamp with time zone,
+    "DeclaredCashAmount" numeric(12,2),
+    "ExpectedCashAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "ExpectedUpiAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "ExpectedCardAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "ExpectedChequeAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "ExpectedNetBankingAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "VarianceAmount" numeric(12,2),
+    "Status" character varying(20) NOT NULL,
+    "Notes" character varying(500),
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "TenantId" uuid NOT NULL
+);
+
+ALTER TABLE ONLY fees.cash_counter_sessions FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -804,6 +845,8 @@ CREATE TABLE fees.fee_invoice_line_items (
     "Amount" numeric(10,2) NOT NULL,
     "FeeInvoiceId" uuid NOT NULL
 );
+
+ALTER TABLE ONLY fees.fee_invoice_line_items FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -844,7 +887,6 @@ CREATE TABLE fees.fee_invoices (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -873,7 +915,6 @@ CREATE TABLE fees.fee_payments (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -892,6 +933,8 @@ CREATE TABLE fees.fee_structure_items (
     "IsMandatory" boolean NOT NULL,
     "FeeStructureId" uuid NOT NULL
 );
+
+ALTER TABLE ONLY fees.fee_structure_items FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -920,19 +963,45 @@ CREATE TABLE fees.fee_structures (
     "TermName" character varying(100) NOT NULL,
     "DueDate" date NOT NULL,
     "UpiVpa" character varying(100) NOT NULL,
-    "LateFeeGraceDays" integer DEFAULT 0 NOT NULL,
-    "LateFeeFlatAmount" numeric(10,2) DEFAULT 0 NOT NULL,
-    "LateFeePerDayAmount" numeric(10,2) DEFAULT 0 NOT NULL,
-    "LateFeeMaxAmount" numeric(10,2),
     "IsActive" boolean NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    "TenantId" uuid NOT NULL
+    "TenantId" uuid NOT NULL,
+    "LateFeeGraceDays" integer DEFAULT 0 NOT NULL,
+    "LateFeeFlatAmount" numeric(10,2) DEFAULT 0 NOT NULL,
+    "LateFeePerDayAmount" numeric(10,2) DEFAULT 0 NOT NULL,
+    "LateFeeMaxAmount" numeric(10,2)
 );
 
 ALTER TABLE ONLY fees.fee_structures FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: student_fee_credit_entries; Type: TABLE; Schema: fees; Owner: -
+--
+
+CREATE TABLE fees.student_fee_credit_entries (
+    "Id" uuid NOT NULL,
+    "StudentId" uuid NOT NULL,
+    "StudentName" character varying(150) NOT NULL,
+    "AdmissionNumber" character varying(50) NOT NULL,
+    "EntryType" character varying(30) NOT NULL,
+    "Amount" numeric(12,2) NOT NULL,
+    "Method" character varying(30) NOT NULL,
+    "ReceiptNumber" character varying(64) NOT NULL,
+    "ReferenceNo" character varying(128),
+    "FeeInvoiceId" uuid,
+    "CollectedByUserId" uuid NOT NULL,
+    "Notes" character varying(500),
+    "OccurredAt" timestamp with time zone NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "TenantId" uuid NOT NULL
+);
+
+ALTER TABLE ONLY fees.student_fee_credit_entries FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -953,8 +1022,7 @@ CREATE TABLE identity.device_sessions (
     "IsRevoked" boolean NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 
@@ -973,8 +1041,7 @@ CREATE TABLE identity.device_tokens (
     "LastSeenAt" timestamp with time zone NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 ALTER TABLE ONLY identity.device_tokens FORCE ROW LEVEL SECURITY;
@@ -995,28 +1062,7 @@ CREATE TABLE identity.memberships (
     "GuardianId" uuid,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
-);
-
-
---
--- Name: otp_challenges; Type: TABLE; Schema: identity; Owner: -
---
-
-CREATE TABLE identity.otp_challenges (
-    "Id" uuid NOT NULL,
-    "Mobile" character varying(32) NOT NULL,
-    "OtpHash" character varying(128) NOT NULL,
-    "Salt" character varying(64) NOT NULL,
-    "Attempts" integer NOT NULL,
-    "ExpiresAt" timestamp with time zone NOT NULL,
-    "VerifiedAt" timestamp with time zone,
-    "IpAddress" character varying(64) NOT NULL,
-    "CreatedAt" timestamp with time zone NOT NULL,
-    "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "CreatedBy" uuid
 );
 
 
@@ -1030,14 +1076,13 @@ CREATE TABLE identity.users (
     "Email" character varying(256),
     "PasswordHash" character varying(512),
     "IsSuperAdmin" boolean NOT NULL,
-    "MustChangePassword" boolean DEFAULT false NOT NULL,
     "FailedLoginAttempts" integer NOT NULL,
     "LockoutEnd" timestamp with time zone,
     "PermissionVersion" integer NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL
+    "MustChangePassword" boolean DEFAULT false NOT NULL
 );
 
 
@@ -1068,7 +1113,6 @@ CREATE TABLE messaging.deliveries (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1082,9 +1126,6 @@ ALTER TABLE ONLY messaging.deliveries FORCE ROW LEVEL SECURITY;
 CREATE TABLE messaging.message_templates (
     "Id" uuid NOT NULL,
     "TemplateKey" character varying(64) NOT NULL,
-    "DltTemplateId" character varying(32) NOT NULL,
-    "DltPrincipalEntityId" character varying(32) NOT NULL,
-    "DltHeaderId" character varying(10) NOT NULL,
     "Language" character varying(10) NOT NULL,
     "ContentPattern" character varying(500) NOT NULL,
     "HindiPattern" text,
@@ -1092,7 +1133,6 @@ CREATE TABLE messaging.message_templates (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1120,7 +1160,6 @@ CREATE TABLE messaging.notifications (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL,
     "TargetRoute" character varying(256),
     "Metadata" text
@@ -1130,24 +1169,96 @@ ALTER TABLE ONLY messaging.notifications FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: sms_ledgers; Type: TABLE; Schema: messaging; Owner: -
+-- Name: payroll_line_items; Type: TABLE; Schema: payroll; Owner: -
 --
 
-CREATE TABLE messaging.sms_ledgers (
+CREATE TABLE payroll.payroll_line_items (
     "Id" uuid NOT NULL,
-    "YearMonth" character varying(7) NOT NULL,
-    "CreditsCap" integer NOT NULL,
-    "CreditsUsed" integer NOT NULL,
-    "ReservedAllowance" integer NOT NULL,
-    "LastWarningAt" timestamp with time zone,
+    "PayrollRunId" uuid NOT NULL,
+    "StaffId" uuid NOT NULL,
+    "StaffName" character varying(150) NOT NULL,
+    "EmployeeCode" character varying(50) NOT NULL,
+    "Role" character varying(50) NOT NULL,
+    "CalendarDays" integer NOT NULL,
+    "WorkingDays" integer NOT NULL,
+    "PresentDays" integer NOT NULL,
+    "LateCount" integer NOT NULL,
+    "LateConvertedHalfDays" integer NOT NULL,
+    "HalfDays" integer NOT NULL,
+    "PaidLeaveDays" numeric(6,2) NOT NULL,
+    "UnpaidLopDays" numeric(6,2) NOT NULL,
+    "AbsentDays" integer NOT NULL,
+    "OnDutyDays" integer NOT NULL,
+    "PayableDays" numeric(6,2) NOT NULL,
+    "BasicSalary" numeric(14,2) NOT NULL,
+    "HraAmount" numeric(14,2) NOT NULL,
+    "OtherAllowances" numeric(14,2) NOT NULL,
+    "GrossSalary" numeric(14,2) NOT NULL,
+    "DailyRate" numeric(14,2) NOT NULL,
+    "LopDeduction" numeric(14,2) NOT NULL,
+    "FixedDeductions" numeric(14,2) NOT NULL,
+    "ManualAdjustment" numeric(14,2) NOT NULL,
+    "AdjustmentReason" character varying(300),
+    "NetPayable" numeric(14,2) NOT NULL,
+    "TenantId" uuid NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    "TenantId" uuid NOT NULL
+    "CreatedBy" uuid
 );
 
-ALTER TABLE ONLY messaging.sms_ledgers FORCE ROW LEVEL SECURITY;
+ALTER TABLE ONLY payroll.payroll_line_items FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: payroll_runs; Type: TABLE; Schema: payroll; Owner: -
+--
+
+CREATE TABLE payroll.payroll_runs (
+    "Id" uuid NOT NULL,
+    "Year" integer NOT NULL,
+    "Month" integer NOT NULL,
+    "Status" character varying(20) NOT NULL,
+    "DayBasis" character varying(20) NOT NULL,
+    "TotalStaffCount" integer NOT NULL,
+    "TotalGrossPay" numeric(16,2) NOT NULL,
+    "TotalDeductions" numeric(16,2) NOT NULL,
+    "TotalNetPay" numeric(16,2) NOT NULL,
+    "FinalizedByUserId" uuid,
+    "FinalizedAt" timestamp with time zone,
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid
+);
+
+ALTER TABLE ONLY payroll.payroll_runs FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: staff_salary_structures; Type: TABLE; Schema: payroll; Owner: -
+--
+
+CREATE TABLE payroll.staff_salary_structures (
+    "Id" uuid NOT NULL,
+    "StaffId" uuid NOT NULL,
+    "EffectiveFrom" date NOT NULL,
+    "BasicSalary" numeric(14,2) NOT NULL,
+    "HraAmount" numeric(14,2) NOT NULL,
+    "OtherAllowances" numeric(14,2) NOT NULL,
+    "PfDeduction" numeric(14,2) NOT NULL,
+    "ProfessionalTax" numeric(14,2) NOT NULL,
+    "TdsDeduction" numeric(14,2) NOT NULL,
+    "OtherDeductions" numeric(14,2) NOT NULL,
+    "BankAccountLast4" character varying(8),
+    "IfscCode" character varying(20),
+    "IsActive" boolean NOT NULL,
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid
+);
+
+ALTER TABLE ONLY payroll.staff_salary_structures FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -1184,7 +1295,6 @@ CREATE TABLE records.consent_records (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1205,7 +1315,6 @@ CREATE TABLE records.guardian_student_links (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1227,11 +1336,60 @@ CREATE TABLE records.guardians (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
 ALTER TABLE ONLY records.guardians FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: promotion_batches; Type: TABLE; Schema: records; Owner: -
+--
+
+CREATE TABLE records.promotion_batches (
+    "Id" uuid NOT NULL,
+    "SourceAcademicYearId" uuid NOT NULL,
+    "TargetAcademicYearId" uuid NOT NULL,
+    "SourceSectionId" uuid NOT NULL,
+    "RollNumberStrategy" character varying(20) NOT NULL,
+    "Status" character varying(20) NOT NULL,
+    "ExecutedByUserId" uuid,
+    "ExecutedAt" timestamp with time zone,
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid
+);
+
+ALTER TABLE ONLY records.promotion_batches FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: promotion_decisions; Type: TABLE; Schema: records; Owner: -
+--
+
+CREATE TABLE records.promotion_decisions (
+    "Id" uuid NOT NULL,
+    "BatchId" uuid NOT NULL,
+    "StudentId" uuid NOT NULL,
+    "StudentName" character varying(200) NOT NULL,
+    "AdmissionNumber" character varying(50) NOT NULL,
+    "AnnualPercentage" numeric(5,2) NOT NULL,
+    "AttendancePercentage" numeric(5,2) NOT NULL,
+    "MeritRank" integer NOT NULL,
+    "PendingFeeDues" numeric(14,2) NOT NULL,
+    "Outcome" character varying(20) NOT NULL,
+    "TargetClassRoomId" uuid,
+    "TargetSectionId" uuid,
+    "NewRollNumber" character varying(20),
+    "Remarks" character varying(300),
+    "TenantId" uuid NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid
+);
+
+ALTER TABLE ONLY records.promotion_decisions FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -1247,13 +1405,12 @@ CREATE TABLE records.staff (
     "Mobile" character varying(20) NOT NULL,
     "Role" character varying(50) NOT NULL,
     "Designation" character varying(100),
-    "PhotoUrl" character varying(500),
     "DeletedAt" timestamp with time zone,
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    "TenantId" uuid NOT NULL
+    "TenantId" uuid NOT NULL,
+    "PhotoUrl" character varying(500)
 );
 
 ALTER TABLE ONLY records.staff FORCE ROW LEVEL SECURITY;
@@ -1276,7 +1433,6 @@ CREATE TABLE records.student_enrollments (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1297,7 +1453,6 @@ CREATE TABLE records.student_sensitive_info (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1345,7 +1500,6 @@ CREATE TABLE records.teaching_assignments (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1365,7 +1519,6 @@ CREATE TABLE tenancy.academic_terms (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1385,7 +1538,6 @@ CREATE TABLE tenancy.academic_years (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1403,7 +1555,6 @@ CREATE TABLE tenancy.classes (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1429,7 +1580,6 @@ CREATE TABLE tenancy.import_jobs (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1451,7 +1601,6 @@ CREATE TABLE tenancy.import_row_errors (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1467,8 +1616,11 @@ CREATE TABLE tenancy.school_settings (
     "AttendanceMode" character varying(20) NOT NULL,
     "CutOffTime" interval NOT NULL,
     "GradingScheme" character varying(50) NOT NULL,
-    "SmsFallbackEnabled" boolean NOT NULL,
     "SupportedLanguages" text[] NOT NULL,
+    "CreatedAt" timestamp with time zone NOT NULL,
+    "UpdatedAt" timestamp with time zone NOT NULL,
+    "CreatedBy" uuid,
+    "TenantId" uuid NOT NULL,
     "CampusLatitude" double precision,
     "CampusLongitude" double precision,
     "GeofenceRadiusMeters" integer DEFAULT 150 NOT NULL,
@@ -1478,12 +1630,7 @@ CREATE TABLE tenancy.school_settings (
     "HalfDayCutOffTime" interval DEFAULT '11:00:00'::interval NOT NULL,
     "LatesPerHalfDayDeduction" integer DEFAULT 3 NOT NULL,
     "PayrollDayBasis" character varying(20) DEFAULT 'CalendarDays'::character varying NOT NULL,
-    "WeeklyOffDays" integer[] DEFAULT ARRAY[0] NOT NULL,
-    "CreatedAt" timestamp with time zone NOT NULL,
-    "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    "TenantId" uuid NOT NULL
+    "WeeklyOffDays" integer[] DEFAULT ARRAY[0] NOT NULL
 );
 
 ALTER TABLE ONLY tenancy.school_settings FORCE ROW LEVEL SECURITY;
@@ -1503,8 +1650,6 @@ CREATE TABLE tenancy.schools (
     "Status" character varying(20) NOT NULL,
     "SuspensionReason" text,
     "MaxStudents" integer NOT NULL,
-    "SmsMonthlyCap" integer NOT NULL,
-    "SmsUsedThisMonth" integer NOT NULL,
     "ContactEmail" character varying(255) NOT NULL,
     "ContactMobile" character varying(20) NOT NULL,
     "CreatedAt" timestamp with time zone NOT NULL,
@@ -1526,7 +1671,6 @@ CREATE TABLE tenancy.sections (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1545,7 +1689,6 @@ CREATE TABLE tenancy.subjects (
     "CreatedAt" timestamp with time zone NOT NULL,
     "UpdatedAt" timestamp with time zone NOT NULL,
     "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
     "TenantId" uuid NOT NULL
 );
 
@@ -1697,6 +1840,54 @@ ALTER TABLE ONLY attendance.processed_sync_ops
 
 
 --
+-- Name: school_events PK_school_events; Type: CONSTRAINT; Schema: attendance; Owner: -
+--
+
+ALTER TABLE ONLY attendance.school_events
+    ADD CONSTRAINT "PK_school_events" PRIMARY KEY ("Id");
+
+
+--
+-- Name: school_holidays school_holidays_pkey; Type: CONSTRAINT; Schema: attendance; Owner: -
+--
+
+ALTER TABLE ONLY attendance.school_holidays
+    ADD CONSTRAINT school_holidays_pkey PRIMARY KEY ("Id");
+
+
+--
+-- Name: staff_attendance_override_requests staff_attendance_override_requests_pkey; Type: CONSTRAINT; Schema: attendance; Owner: -
+--
+
+ALTER TABLE ONLY attendance.staff_attendance_override_requests
+    ADD CONSTRAINT staff_attendance_override_requests_pkey PRIMARY KEY ("Id");
+
+
+--
+-- Name: staff_attendance_records staff_attendance_records_pkey; Type: CONSTRAINT; Schema: attendance; Owner: -
+--
+
+ALTER TABLE ONLY attendance.staff_attendance_records
+    ADD CONSTRAINT staff_attendance_records_pkey PRIMARY KEY ("Id");
+
+
+--
+-- Name: staff_leave_balances staff_leave_balances_pkey; Type: CONSTRAINT; Schema: attendance; Owner: -
+--
+
+ALTER TABLE ONLY attendance.staff_leave_balances
+    ADD CONSTRAINT staff_leave_balances_pkey PRIMARY KEY ("Id");
+
+
+--
+-- Name: staff_leave_requests staff_leave_requests_pkey; Type: CONSTRAINT; Schema: attendance; Owner: -
+--
+
+ALTER TABLE ONLY attendance.staff_leave_requests
+    ADD CONSTRAINT staff_leave_requests_pkey PRIMARY KEY ("Id");
+
+
+--
 -- Name: audit_logs PK_audit_logs; Type: CONSTRAINT; Schema: audit; Owner: -
 --
 
@@ -1718,6 +1909,14 @@ ALTER TABLE ONLY dashboard.substitute_grants
 
 ALTER TABLE ONLY dashboard.teacher_assignments
     ADD CONSTRAINT "PK_teacher_assignments" PRIMARY KEY ("Id");
+
+
+--
+-- Name: cash_counter_sessions PK_cash_counter_sessions; Type: CONSTRAINT; Schema: fees; Owner: -
+--
+
+ALTER TABLE ONLY fees.cash_counter_sessions
+    ADD CONSTRAINT "PK_cash_counter_sessions" PRIMARY KEY ("Id");
 
 
 --
@@ -1761,6 +1960,14 @@ ALTER TABLE ONLY fees.fee_structures
 
 
 --
+-- Name: student_fee_credit_entries PK_student_fee_credit_entries; Type: CONSTRAINT; Schema: fees; Owner: -
+--
+
+ALTER TABLE ONLY fees.student_fee_credit_entries
+    ADD CONSTRAINT "PK_student_fee_credit_entries" PRIMARY KEY ("Id");
+
+
+--
 -- Name: device_sessions PK_device_sessions; Type: CONSTRAINT; Schema: identity; Owner: -
 --
 
@@ -1782,14 +1989,6 @@ ALTER TABLE ONLY identity.device_tokens
 
 ALTER TABLE ONLY identity.memberships
     ADD CONSTRAINT "PK_memberships" PRIMARY KEY ("Id");
-
-
---
--- Name: otp_challenges PK_otp_challenges; Type: CONSTRAINT; Schema: identity; Owner: -
---
-
-ALTER TABLE ONLY identity.otp_challenges
-    ADD CONSTRAINT "PK_otp_challenges" PRIMARY KEY ("Id");
 
 
 --
@@ -1825,11 +2024,27 @@ ALTER TABLE ONLY messaging.notifications
 
 
 --
--- Name: sms_ledgers PK_sms_ledgers; Type: CONSTRAINT; Schema: messaging; Owner: -
+-- Name: payroll_line_items payroll_line_items_pkey; Type: CONSTRAINT; Schema: payroll; Owner: -
 --
 
-ALTER TABLE ONLY messaging.sms_ledgers
-    ADD CONSTRAINT "PK_sms_ledgers" PRIMARY KEY ("Id");
+ALTER TABLE ONLY payroll.payroll_line_items
+    ADD CONSTRAINT payroll_line_items_pkey PRIMARY KEY ("Id");
+
+
+--
+-- Name: payroll_runs payroll_runs_pkey; Type: CONSTRAINT; Schema: payroll; Owner: -
+--
+
+ALTER TABLE ONLY payroll.payroll_runs
+    ADD CONSTRAINT payroll_runs_pkey PRIMARY KEY ("Id");
+
+
+--
+-- Name: staff_salary_structures staff_salary_structures_pkey; Type: CONSTRAINT; Schema: payroll; Owner: -
+--
+
+ALTER TABLE ONLY payroll.staff_salary_structures
+    ADD CONSTRAINT staff_salary_structures_pkey PRIMARY KEY ("Id");
 
 
 --
@@ -1902,6 +2117,22 @@ ALTER TABLE ONLY records.students
 
 ALTER TABLE ONLY records.teaching_assignments
     ADD CONSTRAINT "PK_teaching_assignments" PRIMARY KEY ("Id");
+
+
+--
+-- Name: promotion_batches promotion_batches_pkey; Type: CONSTRAINT; Schema: records; Owner: -
+--
+
+ALTER TABLE ONLY records.promotion_batches
+    ADD CONSTRAINT promotion_batches_pkey PRIMARY KEY ("Id");
+
+
+--
+-- Name: promotion_decisions promotion_decisions_pkey; Type: CONSTRAINT; Schema: records; Owner: -
+--
+
+ALTER TABLE ONLY records.promotion_decisions
+    ADD CONSTRAINT promotion_decisions_pkey PRIMARY KEY ("Id");
 
 
 --
@@ -2180,6 +2411,62 @@ CREATE UNIQUE INDEX "IX_processed_sync_ops_TenantId_OpId" ON attendance.processe
 
 
 --
+-- Name: IX_school_events_TenantId_StartDate_EndDate; Type: INDEX; Schema: attendance; Owner: -
+--
+
+CREATE INDEX "IX_school_events_TenantId_StartDate_EndDate" ON attendance.school_events USING btree ("TenantId", "StartDate", "EndDate");
+
+
+--
+-- Name: IX_school_holidays_TenantId_Date; Type: INDEX; Schema: attendance; Owner: -
+--
+
+CREATE UNIQUE INDEX "IX_school_holidays_TenantId_Date" ON attendance.school_holidays USING btree ("TenantId", "Date");
+
+
+--
+-- Name: IX_staff_attendance_override_requests_TenantId_StaffId_Date; Type: INDEX; Schema: attendance; Owner: -
+--
+
+CREATE INDEX "IX_staff_attendance_override_requests_TenantId_StaffId_Date" ON attendance.staff_attendance_override_requests USING btree ("TenantId", "StaffId", "Date");
+
+
+--
+-- Name: IX_staff_attendance_override_requests_TenantId_Status; Type: INDEX; Schema: attendance; Owner: -
+--
+
+CREATE INDEX "IX_staff_attendance_override_requests_TenantId_Status" ON attendance.staff_attendance_override_requests USING btree ("TenantId", "Status");
+
+
+--
+-- Name: IX_staff_attendance_records_TenantId_StaffId_Date; Type: INDEX; Schema: attendance; Owner: -
+--
+
+CREATE UNIQUE INDEX "IX_staff_attendance_records_TenantId_StaffId_Date" ON attendance.staff_attendance_records USING btree ("TenantId", "StaffId", "Date");
+
+
+--
+-- Name: IX_staff_leave_balances_TenantId_StaffId_Year_LeaveType; Type: INDEX; Schema: attendance; Owner: -
+--
+
+CREATE UNIQUE INDEX "IX_staff_leave_balances_TenantId_StaffId_Year_LeaveType" ON attendance.staff_leave_balances USING btree ("TenantId", "StaffId", "Year", "LeaveType");
+
+
+--
+-- Name: IX_staff_leave_requests_TenantId_StaffId_StartDate_EndDate; Type: INDEX; Schema: attendance; Owner: -
+--
+
+CREATE INDEX "IX_staff_leave_requests_TenantId_StaffId_StartDate_EndDate" ON attendance.staff_leave_requests USING btree ("TenantId", "StaffId", "StartDate", "EndDate");
+
+
+--
+-- Name: IX_staff_leave_requests_TenantId_Status; Type: INDEX; Schema: attendance; Owner: -
+--
+
+CREATE INDEX "IX_staff_leave_requests_TenantId_Status" ON attendance.staff_leave_requests USING btree ("TenantId", "Status");
+
+
+--
 -- Name: IX_audit_logs_TenantId_ActorUserId; Type: INDEX; Schema: audit; Owner: -
 --
 
@@ -2243,6 +2530,20 @@ CREATE INDEX "IX_teacher_assignments_TenantId_TeacherUserId" ON dashboard.teache
 
 
 --
+-- Name: IX_cash_counter_sessions_TenantId_OpenedAt; Type: INDEX; Schema: fees; Owner: -
+--
+
+CREATE INDEX "IX_cash_counter_sessions_TenantId_OpenedAt" ON fees.cash_counter_sessions USING btree ("TenantId", "OpenedAt");
+
+
+--
+-- Name: IX_cash_counter_sessions_TenantId_OpenedByUserId_Status; Type: INDEX; Schema: fees; Owner: -
+--
+
+CREATE INDEX "IX_cash_counter_sessions_TenantId_OpenedByUserId_Status" ON fees.cash_counter_sessions USING btree ("TenantId", "OpenedByUserId", "Status");
+
+
+--
 -- Name: IX_fee_invoice_line_items_FeeInvoiceId; Type: INDEX; Schema: fees; Owner: -
 --
 
@@ -2299,6 +2600,13 @@ CREATE INDEX "IX_fee_structures_TenantId_AcademicYearId_ClassRoomId_TermName" ON
 
 
 --
+-- Name: IX_student_fee_credit_entries_TenantId_StudentId_OccurredAt; Type: INDEX; Schema: fees; Owner: -
+--
+
+CREATE INDEX "IX_student_fee_credit_entries_TenantId_StudentId_OccurredAt" ON fees.student_fee_credit_entries USING btree ("TenantId", "StudentId", "OccurredAt");
+
+
+--
 -- Name: IX_device_sessions_FamilyId; Type: INDEX; Schema: identity; Owner: -
 --
 
@@ -2348,13 +2656,6 @@ CREATE UNIQUE INDEX "IX_memberships_UserId_TenantId" ON identity.memberships USI
 
 
 --
--- Name: IX_otp_challenges_Mobile_ExpiresAt; Type: INDEX; Schema: identity; Owner: -
---
-
-CREATE INDEX "IX_otp_challenges_Mobile_ExpiresAt" ON identity.otp_challenges USING btree ("Mobile", "ExpiresAt");
-
-
---
 -- Name: IX_users_Email; Type: INDEX; Schema: identity; Owner: -
 --
 
@@ -2390,6 +2691,13 @@ CREATE INDEX "IX_deliveries_TenantId_RecipientId_CreatedAt" ON messaging.deliver
 
 
 --
+-- Name: IX_deliveries_TenantId_RecipientId_ReadAt_CreatedAt; Type: INDEX; Schema: messaging; Owner: -
+--
+
+CREATE INDEX "IX_deliveries_TenantId_RecipientId_ReadAt_CreatedAt" ON messaging.deliveries USING btree ("TenantId", "RecipientId", "ReadAt", "CreatedAt" DESC);
+
+
+--
 -- Name: IX_deliveries_TenantId_Status_NextAttemptAt; Type: INDEX; Schema: messaging; Owner: -
 --
 
@@ -2411,17 +2719,31 @@ CREATE INDEX "IX_notifications_TenantId_Status_CreatedAt" ON messaging.notificat
 
 
 --
--- Name: IX_sms_ledgers_TenantId_YearMonth; Type: INDEX; Schema: messaging; Owner: -
+-- Name: IX_payroll_line_items_TenantId_PayrollRunId_StaffId; Type: INDEX; Schema: payroll; Owner: -
 --
 
-CREATE UNIQUE INDEX "IX_sms_ledgers_TenantId_YearMonth" ON messaging.sms_ledgers USING btree ("TenantId", "YearMonth");
+CREATE UNIQUE INDEX "IX_payroll_line_items_TenantId_PayrollRunId_StaffId" ON payroll.payroll_line_items USING btree ("TenantId", "PayrollRunId", "StaffId");
+
+
+--
+-- Name: IX_payroll_runs_TenantId_Year_Month; Type: INDEX; Schema: payroll; Owner: -
+--
+
+CREATE UNIQUE INDEX "IX_payroll_runs_TenantId_Year_Month" ON payroll.payroll_runs USING btree ("TenantId", "Year", "Month");
+
+
+--
+-- Name: IX_staff_salary_structures_TenantId_StaffId_IsActive; Type: INDEX; Schema: payroll; Owner: -
+--
+
+CREATE INDEX "IX_staff_salary_structures_TenantId_StaffId_IsActive" ON payroll.staff_salary_structures USING btree ("TenantId", "StaffId", "IsActive");
 
 
 --
 -- Name: ix_platform_outbox_unprocessed; Type: INDEX; Schema: platform; Owner: -
 --
 
-CREATE INDEX ix_platform_outbox_unprocessed ON platform.outbox USING btree ("ProcessedAt", "Queue", "CreatedAt");
+CREATE INDEX ix_platform_outbox_unprocessed ON platform.outbox USING btree ("Queue", "CreatedAt") WHERE ("ProcessedAt" IS NULL);
 
 
 --
@@ -2471,6 +2793,20 @@ CREATE UNIQUE INDEX "IX_guardian_student_links_TenantId_GuardianId_StudentId" ON
 --
 
 CREATE INDEX "IX_guardians_TenantId_Mobile" ON records.guardians USING btree ("TenantId", "Mobile");
+
+
+--
+-- Name: IX_promotion_batches_TenantId_SourceAcademicYearId_TargetAcadem; Type: INDEX; Schema: records; Owner: -
+--
+
+CREATE UNIQUE INDEX "IX_promotion_batches_TenantId_SourceAcademicYearId_TargetAcadem" ON records.promotion_batches USING btree ("TenantId", "SourceAcademicYearId", "TargetAcademicYearId", "SourceSectionId");
+
+
+--
+-- Name: IX_promotion_decisions_TenantId_BatchId_StudentId; Type: INDEX; Schema: records; Owner: -
+--
+
+CREATE UNIQUE INDEX "IX_promotion_decisions_TenantId_BatchId_StudentId" ON records.promotion_decisions USING btree ("TenantId", "BatchId", "StudentId");
 
 
 --
@@ -2544,6 +2880,13 @@ CREATE INDEX "IX_academic_terms_AcademicYearId" ON tenancy.academic_terms USING 
 
 
 --
+-- Name: IX_academic_terms_TenantId_AcademicYearId; Type: INDEX; Schema: tenancy; Owner: -
+--
+
+CREATE INDEX "IX_academic_terms_TenantId_AcademicYearId" ON tenancy.academic_terms USING btree ("TenantId", "AcademicYearId");
+
+
+--
 -- Name: IX_academic_years_TenantId_Name; Type: INDEX; Schema: tenancy; Owner: -
 --
 
@@ -2558,10 +2901,24 @@ CREATE UNIQUE INDEX "IX_classes_TenantId_Name" ON tenancy.classes USING btree ("
 
 
 --
+-- Name: IX_import_jobs_TenantId_Status_CreatedAt; Type: INDEX; Schema: tenancy; Owner: -
+--
+
+CREATE INDEX "IX_import_jobs_TenantId_Status_CreatedAt" ON tenancy.import_jobs USING btree ("TenantId", "Status", "CreatedAt" DESC);
+
+
+--
 -- Name: IX_import_row_errors_ImportJobId; Type: INDEX; Schema: tenancy; Owner: -
 --
 
 CREATE INDEX "IX_import_row_errors_ImportJobId" ON tenancy.import_row_errors USING btree ("ImportJobId");
+
+
+--
+-- Name: IX_import_row_errors_TenantId_ImportJobId; Type: INDEX; Schema: tenancy; Owner: -
+--
+
+CREATE INDEX "IX_import_row_errors_TenantId_ImportJobId" ON tenancy.import_row_errors USING btree ("TenantId", "ImportJobId");
 
 
 --
@@ -2680,6 +3037,14 @@ ALTER TABLE ONLY messaging.deliveries
 
 
 --
+-- Name: payroll_line_items payroll_line_items_PayrollRunId_fkey; Type: FK CONSTRAINT; Schema: payroll; Owner: -
+--
+
+ALTER TABLE ONLY payroll.payroll_line_items
+    ADD CONSTRAINT "payroll_line_items_PayrollRunId_fkey" FOREIGN KEY ("PayrollRunId") REFERENCES payroll.payroll_runs("Id") ON DELETE CASCADE;
+
+
+--
 -- Name: consent_records FK_consent_records_guardians_GuardianId; Type: FK CONSTRAINT; Schema: records; Owner: -
 --
 
@@ -2736,6 +3101,14 @@ ALTER TABLE ONLY records.teaching_assignments
 
 
 --
+-- Name: promotion_decisions promotion_decisions_BatchId_fkey; Type: FK CONSTRAINT; Schema: records; Owner: -
+--
+
+ALTER TABLE ONLY records.promotion_decisions
+    ADD CONSTRAINT "promotion_decisions_BatchId_fkey" FOREIGN KEY ("BatchId") REFERENCES records.promotion_batches("Id") ON DELETE CASCADE;
+
+
+--
 -- Name: academic_terms FK_academic_terms_academic_years_AcademicYearId; Type: FK CONSTRAINT; Schema: tenancy; Owner: -
 --
 
@@ -2770,6 +3143,12 @@ ALTER TABLE academics.exam_subjects ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE academics.exams ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: grade_bands; Type: ROW SECURITY; Schema: academics; Owner: -
+--
+
+ALTER TABLE academics.grade_bands ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: grade_scales; Type: ROW SECURITY; Schema: academics; Owner: -
@@ -2831,6 +3210,17 @@ CREATE POLICY tenant_isolation ON academics.exam_subjects USING (("TenantId" = (
 --
 
 CREATE POLICY tenant_isolation ON academics.exams USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: grade_bands tenant_isolation; Type: POLICY; Schema: academics; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON academics.grade_bands USING ((EXISTS ( SELECT 1
+   FROM academics.grade_scales gs
+  WHERE ((gs."Id" = grade_bands."GradeScaleId") AND (gs."TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM academics.grade_scales gs
+  WHERE ((gs."Id" = grade_bands."GradeScaleId") AND (gs."TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))));
 
 
 --
@@ -2939,6 +3329,42 @@ ALTER TABLE attendance.leave_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE attendance.processed_sync_ops ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: school_events; Type: ROW SECURITY; Schema: attendance; Owner: -
+--
+
+ALTER TABLE attendance.school_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: school_holidays; Type: ROW SECURITY; Schema: attendance; Owner: -
+--
+
+ALTER TABLE attendance.school_holidays ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: staff_attendance_override_requests; Type: ROW SECURITY; Schema: attendance; Owner: -
+--
+
+ALTER TABLE attendance.staff_attendance_override_requests ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: staff_attendance_records; Type: ROW SECURITY; Schema: attendance; Owner: -
+--
+
+ALTER TABLE attendance.staff_attendance_records ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: staff_leave_balances; Type: ROW SECURITY; Schema: attendance; Owner: -
+--
+
+ALTER TABLE attendance.staff_leave_balances ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: staff_leave_requests; Type: ROW SECURITY; Schema: attendance; Owner: -
+--
+
+ALTER TABLE attendance.staff_leave_requests ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: attendance_audits tenant_isolation; Type: POLICY; Schema: attendance; Owner: -
 --
 
@@ -2981,6 +3407,48 @@ CREATE POLICY tenant_isolation ON attendance.processed_sync_ops USING (("TenantI
 
 
 --
+-- Name: school_events tenant_isolation; Type: POLICY; Schema: attendance; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON attendance.school_events USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: school_holidays tenant_isolation; Type: POLICY; Schema: attendance; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON attendance.school_holidays USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: staff_attendance_override_requests tenant_isolation; Type: POLICY; Schema: attendance; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON attendance.staff_attendance_override_requests USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: staff_attendance_records tenant_isolation; Type: POLICY; Schema: attendance; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON attendance.staff_attendance_records USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: staff_leave_balances tenant_isolation; Type: POLICY; Schema: attendance; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON attendance.staff_leave_balances USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: staff_leave_requests tenant_isolation; Type: POLICY; Schema: attendance; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON attendance.staff_leave_requests USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: audit_logs; Type: ROW SECURITY; Schema: audit; Owner: -
 --
 
@@ -3020,6 +3488,18 @@ CREATE POLICY tenant_isolation ON dashboard.teacher_assignments USING (("TenantI
 
 
 --
+-- Name: cash_counter_sessions; Type: ROW SECURITY; Schema: fees; Owner: -
+--
+
+ALTER TABLE fees.cash_counter_sessions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: fee_invoice_line_items; Type: ROW SECURITY; Schema: fees; Owner: -
+--
+
+ALTER TABLE fees.fee_invoice_line_items ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: fee_invoices; Type: ROW SECURITY; Schema: fees; Owner: -
 --
 
@@ -3032,10 +3512,40 @@ ALTER TABLE fees.fee_invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fees.fee_payments ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: fee_structure_items; Type: ROW SECURITY; Schema: fees; Owner: -
+--
+
+ALTER TABLE fees.fee_structure_items ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: fee_structures; Type: ROW SECURITY; Schema: fees; Owner: -
 --
 
 ALTER TABLE fees.fee_structures ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: student_fee_credit_entries; Type: ROW SECURITY; Schema: fees; Owner: -
+--
+
+ALTER TABLE fees.student_fee_credit_entries ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: cash_counter_sessions tenant_isolation; Type: POLICY; Schema: fees; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON fees.cash_counter_sessions USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: fee_invoice_line_items tenant_isolation; Type: POLICY; Schema: fees; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON fees.fee_invoice_line_items USING ((EXISTS ( SELECT 1
+   FROM fees.fee_invoices fi
+  WHERE ((fi."Id" = fee_invoice_line_items."FeeInvoiceId") AND (fi."TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM fees.fee_invoices fi
+  WHERE ((fi."Id" = fee_invoice_line_items."FeeInvoiceId") AND (fi."TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))));
+
 
 --
 -- Name: fee_invoices tenant_isolation; Type: POLICY; Schema: fees; Owner: -
@@ -3052,10 +3562,41 @@ CREATE POLICY tenant_isolation ON fees.fee_payments USING (("TenantId" = (NULLIF
 
 
 --
+-- Name: fee_structure_items tenant_isolation; Type: POLICY; Schema: fees; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON fees.fee_structure_items USING ((EXISTS ( SELECT 1
+   FROM fees.fee_structures fs
+  WHERE ((fs."Id" = fee_structure_items."FeeStructureId") AND (fs."TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM fees.fee_structures fs
+  WHERE ((fs."Id" = fee_structure_items."FeeStructureId") AND (fs."TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))));
+
+
+--
 -- Name: fee_structures tenant_isolation; Type: POLICY; Schema: fees; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON fees.fee_structures USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: student_fee_credit_entries tenant_isolation; Type: POLICY; Schema: fees; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON fees.student_fee_credit_entries USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: device_tokens; Type: ROW SECURITY; Schema: identity; Owner: -
+--
+
+ALTER TABLE identity.device_tokens ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: device_tokens tenant_isolation; Type: POLICY; Schema: identity; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON identity.device_tokens USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
 
 
 --
@@ -3075,12 +3616,6 @@ ALTER TABLE messaging.message_templates ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE messaging.notifications ENABLE ROW LEVEL SECURITY;
-
---
--- Name: sms_ledgers; Type: ROW SECURITY; Schema: messaging; Owner: -
---
-
-ALTER TABLE messaging.sms_ledgers ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: deliveries tenant_isolation; Type: POLICY; Schema: messaging; Owner: -
@@ -3104,23 +3639,42 @@ CREATE POLICY tenant_isolation ON messaging.notifications USING (("TenantId" = (
 
 
 --
--- Name: device_tokens; Type: ROW SECURITY; Schema: identity; Owner: -
+-- Name: payroll_line_items; Type: ROW SECURITY; Schema: payroll; Owner: -
 --
 
-ALTER TABLE identity.device_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE payroll.payroll_line_items ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: device_tokens tenant_isolation; Type: POLICY; Schema: identity; Owner: -
+-- Name: payroll_runs; Type: ROW SECURITY; Schema: payroll; Owner: -
 --
 
-CREATE POLICY tenant_isolation ON identity.device_tokens USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+ALTER TABLE payroll.payroll_runs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: staff_salary_structures; Type: ROW SECURITY; Schema: payroll; Owner: -
+--
+
+ALTER TABLE payroll.staff_salary_structures ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: payroll_line_items tenant_isolation; Type: POLICY; Schema: payroll; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON payroll.payroll_line_items USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
 
 
 --
--- Name: sms_ledgers tenant_isolation; Type: POLICY; Schema: messaging; Owner: -
+-- Name: payroll_runs tenant_isolation; Type: POLICY; Schema: payroll; Owner: -
 --
 
-CREATE POLICY tenant_isolation ON messaging.sms_ledgers USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+CREATE POLICY tenant_isolation ON payroll.payroll_runs USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: staff_salary_structures tenant_isolation; Type: POLICY; Schema: payroll; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON payroll.staff_salary_structures USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
 
 
 --
@@ -3140,6 +3694,18 @@ ALTER TABLE records.guardian_student_links ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE records.guardians ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: promotion_batches; Type: ROW SECURITY; Schema: records; Owner: -
+--
+
+ALTER TABLE records.promotion_batches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: promotion_decisions; Type: ROW SECURITY; Schema: records; Owner: -
+--
+
+ALTER TABLE records.promotion_decisions ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: staff; Type: ROW SECURITY; Schema: records; Owner: -
@@ -3190,6 +3756,20 @@ CREATE POLICY tenant_isolation ON records.guardian_student_links USING (("Tenant
 --
 
 CREATE POLICY tenant_isolation ON records.guardians USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: promotion_batches tenant_isolation; Type: POLICY; Schema: records; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON records.promotion_batches USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: promotion_decisions tenant_isolation; Type: POLICY; Schema: records; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON records.promotion_decisions USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
 
 
 --
@@ -3332,270 +3912,8 @@ CREATE POLICY tenant_isolation ON tenancy.subjects USING (("TenantId" = (NULLIF(
 
 
 --
--- Payroll tables & constraints/RLS
---
-
-CREATE TABLE payroll.staff_salary_structures (
-    "Id" uuid NOT NULL,
-    "StaffId" uuid NOT NULL,
-    "EffectiveFrom" date NOT NULL,
-    "BasicSalary" numeric(14,2) NOT NULL,
-    "HraAmount" numeric(14,2) NOT NULL,
-    "OtherAllowances" numeric(14,2) NOT NULL,
-    "PfDeduction" numeric(14,2) NOT NULL,
-    "ProfessionalTax" numeric(14,2) NOT NULL,
-    "TdsDeduction" numeric(14,2) NOT NULL,
-    "OtherDeductions" numeric(14,2) NOT NULL,
-    "BankAccountLast4" character varying(8),
-    "IfscCode" character varying(20),
-    "IsActive" boolean NOT NULL,
-    "TenantId" uuid NOT NULL,
-    "CreatedAt" timestamp with time zone NOT NULL,
-    "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT "PK_staff_salary_structures" PRIMARY KEY ("Id")
-);
-
-ALTER TABLE ONLY payroll.staff_salary_structures FORCE ROW LEVEL SECURITY;
-ALTER TABLE payroll.staff_salary_structures ENABLE ROW LEVEL SECURITY;
-CREATE INDEX "IX_staff_salary_structures_TenantId_StaffId_IsActive" ON payroll.staff_salary_structures USING btree ("TenantId", "StaffId", "IsActive");
-CREATE POLICY tenant_isolation ON payroll.staff_salary_structures USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
-CREATE TABLE payroll.payroll_runs (
-    "Id" uuid NOT NULL,
-    "Year" integer NOT NULL,
-    "Month" integer NOT NULL,
-    "Status" character varying(20) NOT NULL,
-    "DayBasis" character varying(20) NOT NULL,
-    "TotalStaffCount" integer NOT NULL,
-    "TotalGrossPay" numeric(16,2) NOT NULL,
-    "TotalDeductions" numeric(16,2) NOT NULL,
-    "TotalNetPay" numeric(16,2) NOT NULL,
-    "FinalizedByUserId" uuid,
-    "FinalizedAt" timestamp with time zone,
-    "TenantId" uuid NOT NULL,
-    "CreatedAt" timestamp with time zone NOT NULL,
-    "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT "PK_payroll_runs" PRIMARY KEY ("Id")
-);
-
-ALTER TABLE ONLY payroll.payroll_runs FORCE ROW LEVEL SECURITY;
-ALTER TABLE payroll.payroll_runs ENABLE ROW LEVEL SECURITY;
-CREATE UNIQUE INDEX "IX_payroll_runs_TenantId_Year_Month" ON payroll.payroll_runs USING btree ("TenantId", "Year", "Month");
-CREATE POLICY tenant_isolation ON payroll.payroll_runs USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
-CREATE TABLE payroll.payroll_line_items (
-    "Id" uuid NOT NULL,
-    "PayrollRunId" uuid NOT NULL,
-    "StaffId" uuid NOT NULL,
-    "StaffName" character varying(150) NOT NULL,
-    "EmployeeCode" character varying(50) NOT NULL,
-    "Role" character varying(50) NOT NULL,
-    "CalendarDays" integer NOT NULL,
-    "WorkingDays" integer NOT NULL,
-    "PresentDays" integer NOT NULL,
-    "LateCount" integer NOT NULL,
-    "LateConvertedHalfDays" integer NOT NULL,
-    "HalfDays" integer NOT NULL,
-    "PaidLeaveDays" numeric(6,2) NOT NULL,
-    "UnpaidLopDays" numeric(6,2) NOT NULL,
-    "AbsentDays" integer NOT NULL,
-    "OnDutyDays" integer NOT NULL,
-    "PayableDays" numeric(6,2) NOT NULL,
-    "BasicSalary" numeric(14,2) NOT NULL,
-    "HraAmount" numeric(14,2) NOT NULL,
-    "OtherAllowances" numeric(14,2) NOT NULL,
-    "GrossSalary" numeric(14,2) NOT NULL,
-    "DailyRate" numeric(14,2) NOT NULL,
-    "LopDeduction" numeric(14,2) NOT NULL,
-    "FixedDeductions" numeric(14,2) NOT NULL,
-    "ManualAdjustment" numeric(14,2) NOT NULL,
-    "AdjustmentReason" character varying(300),
-    "NetPayable" numeric(14,2) NOT NULL,
-    "TenantId" uuid NOT NULL,
-    "CreatedAt" timestamp with time zone NOT NULL,
-    "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT "PK_payroll_line_items" PRIMARY KEY ("Id"),
-    CONSTRAINT "FK_payroll_line_items_payroll_runs_PayrollRunId" FOREIGN KEY ("PayrollRunId") REFERENCES payroll.payroll_runs("Id") ON DELETE CASCADE
-);
-
-ALTER TABLE ONLY payroll.payroll_line_items FORCE ROW LEVEL SECURITY;
-ALTER TABLE payroll.payroll_line_items ENABLE ROW LEVEL SECURITY;
-CREATE UNIQUE INDEX "IX_payroll_line_items_TenantId_PayrollRunId_StaffId" ON payroll.payroll_line_items USING btree ("TenantId", "PayrollRunId", "StaffId");
-CREATE POLICY tenant_isolation ON payroll.payroll_line_items USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
---
--- Attendance staff constraints, indexes & RLS
---
-
-ALTER TABLE ONLY attendance.school_holidays ADD CONSTRAINT "PK_school_holidays" PRIMARY KEY ("Id");
-CREATE UNIQUE INDEX "IX_school_holidays_TenantId_Date" ON attendance.school_holidays USING btree ("TenantId", "Date");
-ALTER TABLE attendance.school_holidays ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON attendance.school_holidays USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
-ALTER TABLE ONLY attendance.staff_attendance_override_requests ADD CONSTRAINT "PK_staff_attendance_override_requests" PRIMARY KEY ("Id");
-ALTER TABLE attendance.staff_attendance_override_requests ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON attendance.staff_attendance_override_requests USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
-ALTER TABLE ONLY attendance.staff_attendance_records ADD CONSTRAINT "PK_staff_attendance_records" PRIMARY KEY ("Id");
-CREATE UNIQUE INDEX "IX_staff_attendance_records_TenantId_StaffId_Date" ON attendance.staff_attendance_records USING btree ("TenantId", "StaffId", "Date");
-ALTER TABLE attendance.staff_attendance_records ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON attendance.staff_attendance_records USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
-ALTER TABLE ONLY attendance.staff_leave_balances ADD CONSTRAINT "PK_staff_leave_balances" PRIMARY KEY ("Id");
-CREATE UNIQUE INDEX "IX_staff_leave_balances_TenantId_StaffId_Year_LeaveType" ON attendance.staff_leave_balances USING btree ("TenantId", "StaffId", "Year", "LeaveType");
-ALTER TABLE attendance.staff_leave_balances ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON attendance.staff_leave_balances USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
-ALTER TABLE ONLY attendance.staff_leave_requests ADD CONSTRAINT "PK_staff_leave_requests" PRIMARY KEY ("Id");
-ALTER TABLE attendance.staff_leave_requests ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON attendance.staff_leave_requests USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
---
--- Records Promotion Batches & Decisions
---
-
-CREATE TABLE records.promotion_batches (
-    "Id" uuid NOT NULL,
-    "SourceAcademicYearId" uuid NOT NULL,
-    "TargetAcademicYearId" uuid NOT NULL,
-    "SourceSectionId" uuid NOT NULL,
-    "RollNumberStrategy" character varying(20) NOT NULL,
-    "Status" character varying(20) NOT NULL,
-    "ExecutedByUserId" uuid,
-    "ExecutedAt" timestamp with time zone,
-    "TenantId" uuid NOT NULL,
-    "CreatedAt" timestamp with time zone NOT NULL,
-    "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT "PK_promotion_batches" PRIMARY KEY ("Id")
-);
-
-ALTER TABLE ONLY records.promotion_batches FORCE ROW LEVEL SECURITY;
-ALTER TABLE records.promotion_batches ENABLE ROW LEVEL SECURITY;
-CREATE UNIQUE INDEX "IX_promotion_batches_TenantId_SourceAcademicYearId_TargetAcademicYearId_SourceSectionId" ON records.promotion_batches USING btree ("TenantId", "SourceAcademicYearId", "TargetAcademicYearId", "SourceSectionId");
-CREATE POLICY tenant_isolation ON records.promotion_batches USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
-CREATE TABLE records.promotion_decisions (
-    "Id" uuid NOT NULL,
-    "BatchId" uuid NOT NULL,
-    "StudentId" uuid NOT NULL,
-    "StudentName" character varying(200) NOT NULL,
-    "AdmissionNumber" character varying(50) NOT NULL,
-    "AnnualPercentage" numeric(5,2) NOT NULL,
-    "AttendancePercentage" numeric(5,2) NOT NULL,
-    "MeritRank" integer NOT NULL,
-    "PendingFeeDues" numeric(14,2) NOT NULL,
-    "Outcome" character varying(20) NOT NULL,
-    "TargetClassRoomId" uuid,
-    "TargetSectionId" uuid,
-    "NewRollNumber" character varying(20),
-    "Remarks" character varying(300),
-    "TenantId" uuid NOT NULL,
-    "CreatedAt" timestamp with time zone NOT NULL,
-    "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT "PK_promotion_decisions" PRIMARY KEY ("Id"),
-    CONSTRAINT "FK_promotion_decisions_promotion_batches_BatchId" FOREIGN KEY ("BatchId") REFERENCES records.promotion_batches("Id") ON DELETE CASCADE
-);
-
-ALTER TABLE ONLY records.promotion_decisions FORCE ROW LEVEL SECURITY;
-ALTER TABLE records.promotion_decisions ENABLE ROW LEVEL SECURITY;
-CREATE UNIQUE INDEX "IX_promotion_decisions_TenantId_BatchId_StudentId" ON records.promotion_decisions USING btree ("TenantId", "BatchId", "StudentId");
-CREATE POLICY tenant_isolation ON records.promotion_decisions USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
-
-CREATE TABLE fees.cash_counter_sessions (
-    "Id" uuid NOT NULL,
-    "OpenedByUserId" uuid NOT NULL,
-    "OpenedByName" character varying(150) NOT NULL,
-    "OpenedAt" timestamp with time zone NOT NULL,
-    "OpeningCashAmount" numeric(12,2) DEFAULT 0 NOT NULL,
-    "ClosedByUserId" uuid,
-    "ClosedAt" timestamp with time zone,
-    "DeclaredCashAmount" numeric(12,2),
-    "ExpectedCashAmount" numeric(12,2) DEFAULT 0 NOT NULL,
-    "ExpectedUpiAmount" numeric(12,2) DEFAULT 0 NOT NULL,
-    "ExpectedCardAmount" numeric(12,2) DEFAULT 0 NOT NULL,
-    "ExpectedChequeAmount" numeric(12,2) DEFAULT 0 NOT NULL,
-    "ExpectedNetBankingAmount" numeric(12,2) DEFAULT 0 NOT NULL,
-    "VarianceAmount" numeric(12,2),
-    "Status" character varying(20) NOT NULL,
-    "Notes" character varying(500),
-    "CreatedAt" timestamp with time zone NOT NULL,
-    "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    "TenantId" uuid NOT NULL,
-    CONSTRAINT "PK_cash_counter_sessions" PRIMARY KEY ("Id")
-);
-
-ALTER TABLE ONLY fees.cash_counter_sessions FORCE ROW LEVEL SECURITY;
-ALTER TABLE fees.cash_counter_sessions ENABLE ROW LEVEL SECURITY;
-CREATE INDEX "IX_cash_counter_sessions_TenantId_OpenedByUserId_Status" ON fees.cash_counter_sessions USING btree ("TenantId", "OpenedByUserId", "Status");
-CREATE INDEX "IX_cash_counter_sessions_TenantId_OpenedAt" ON fees.cash_counter_sessions USING btree ("TenantId", "OpenedAt");
-CREATE POLICY tenant_isolation ON fees.cash_counter_sessions USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
-CREATE TABLE fees.student_fee_credit_entries (
-    "Id" uuid NOT NULL,
-    "StudentId" uuid NOT NULL,
-    "StudentName" character varying(150) NOT NULL,
-    "AdmissionNumber" character varying(50) NOT NULL,
-    "EntryType" character varying(30) NOT NULL,
-    "Amount" numeric(12,2) NOT NULL,
-    "Method" character varying(30) NOT NULL,
-    "ReceiptNumber" character varying(64) NOT NULL,
-    "ReferenceNo" character varying(128),
-    "FeeInvoiceId" uuid,
-    "CollectedByUserId" uuid NOT NULL,
-    "Notes" character varying(500),
-    "OccurredAt" timestamp with time zone NOT NULL,
-    "CreatedAt" timestamp with time zone NOT NULL,
-    "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    "TenantId" uuid NOT NULL,
-    CONSTRAINT "PK_student_fee_credit_entries" PRIMARY KEY ("Id")
-);
-
-ALTER TABLE ONLY fees.student_fee_credit_entries FORCE ROW LEVEL SECURITY;
-ALTER TABLE fees.student_fee_credit_entries ENABLE ROW LEVEL SECURITY;
-CREATE INDEX "IX_student_fee_credit_entries_TenantId_StudentId_OccurredAt" ON fees.student_fee_credit_entries USING btree ("TenantId", "StudentId", "OccurredAt");
-CREATE POLICY tenant_isolation ON fees.student_fee_credit_entries USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
-
-CREATE TABLE attendance.school_events (
-    "Id" uuid NOT NULL,
-    "Title" character varying(150) NOT NULL,
-    "Description" character varying(500),
-    "StartDate" date NOT NULL,
-    "EndDate" date NOT NULL,
-    "Category" character varying(30) NOT NULL,
-    "Audience" character varying(40) NOT NULL,
-    "CreatedAt" timestamp with time zone NOT NULL,
-    "UpdatedAt" timestamp with time zone NOT NULL,
-    "CreatedBy" uuid,
-    "RowVersion" bigint DEFAULT 0 NOT NULL,
-    "TenantId" uuid NOT NULL,
-    CONSTRAINT "PK_school_events" PRIMARY KEY ("Id")
-);
-
-ALTER TABLE ONLY attendance.school_events FORCE ROW LEVEL SECURITY;
-ALTER TABLE attendance.school_events ENABLE ROW LEVEL SECURITY;
-CREATE INDEX "IX_school_events_TenantId_StartDate_EndDate" ON attendance.school_events USING btree ("TenantId", "StartDate", "EndDate");
-CREATE POLICY tenant_isolation ON attendance.school_events USING (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK (("TenantId" = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
-
-
---
 -- PostgreSQL database dump complete
 --
 
-\unrestrict TnYKkaaEFTSG9otix3yTNQ5c8Zz31tph7ZG0yigsmiS2MudTxfLLZKFgJAbWcBi
+\unrestrict IRUV6gWPa3YheMHgcxPDlmCWyi6I4t1g5kHfxLHpHsc5zyIW2JOMMyDvr7lR1f6
 

@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<ICsvImportParser, CsvImportParser>();
         services.AddScoped<ITenantService, TenantService>();
         services.AddScoped<ISchoolSettingsService, SchoolSettingsService>();
+        services.AddScoped<ISchoolSignatureService, SchoolSignatureService>();
         services.AddScoped<ISubjectDirectory, SubjectDirectoryService>();
         services.AddScoped<ISchoolStructureDirectory, SchoolStructureDirectory>();
 

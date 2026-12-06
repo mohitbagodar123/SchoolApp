@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 using School.Tenancy.Application.Commands.Academic;
 using School.Tenancy.Application.Commands.Imports;
 using School.Tenancy.Application.Commands.Platform;
@@ -10,6 +11,7 @@ using School.Tenancy.Application.Queries.Academic;
 using School.Tenancy.Application.Queries.Imports;
 using School.Tenancy.Application.Queries.Platform;
 using School.Tenancy.Application.Queries.Settings;
+using School.Tenancy.Contracts;
 
 namespace School.Tenancy.Api;
 
@@ -100,6 +102,94 @@ public static class TenancyEndpoints
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).RequireAuthorization("perm:school.manage").WithName("UpdateStaffAttendanceSettings");
+
+        // Official School Signatures & Seal
+        school.MapGet("/signatures", async (ITenantContext tenantContext, ISchoolSignatureService signatureService, CancellationToken ct) =>
+        {
+            if (!tenantContext.TenantId.HasValue) return Results.Unauthorized();
+            var dto = await signatureService.GetSignaturesAsync(tenantContext.TenantId.Value, ct);
+            return Results.Ok(dto);
+        }).WithName("GetSchoolSignatures");
+
+        school.MapPost("/signatures/{role}", async (
+            string role,
+            HttpRequest request,
+            ITenantContext tenantContext,
+            ISchoolSignatureService signatureService,
+            CancellationToken ct) =>
+        {
+            if (!tenantContext.TenantId.HasValue) return Results.Unauthorized();
+            if (!request.HasFormContentType)
+            {
+                return Results.Problem("Multipart form data is required.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            var form = await request.ReadFormAsync(ct);
+            var file = form.Files.GetFile("file") ?? (form.Files.Count > 0 ? form.Files[0] : null);
+            if (file is null || file.Length == 0)
+            {
+                return Results.Problem("A PNG or JPG signature image file is required.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            var signatoryName = form["signatoryName"].FirstOrDefault();
+            try
+            {
+                await using var stream = file.OpenReadStream();
+                var dto = await signatureService.SaveSignatureAsync(
+                    tenantContext.TenantId.Value,
+                    role,
+                    stream,
+                    file.FileName,
+                    signatoryName,
+                    ct);
+                return Results.Ok(dto);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        })
+        .DisableAntiforgery()
+        .RequireAuthorization("perm:school.manage")
+        .WithName("UploadSchoolSignature");
+
+        school.MapGet("/signatures/{role}/image", async (
+            string role,
+            ITenantContext tenantContext,
+            ISchoolSignatureService signatureService,
+            CancellationToken ct) =>
+        {
+            if (!tenantContext.TenantId.HasValue) return Results.Unauthorized();
+            try
+            {
+                var bytes = await signatureService.GetRoleImageBytesAsync(tenantContext.TenantId.Value, role, ct);
+                if (bytes is null) return Results.NotFound();
+                var contentType = bytes.Length >= 4 && bytes[0] == 0x89 && bytes[1] == 0x50 ? "image/png" : "image/jpeg";
+                return Results.File(bytes, contentType);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).WithName("GetSchoolSignatureImage");
+
+        school.MapDelete("/signatures/{role}", async (
+            string role,
+            ITenantContext tenantContext,
+            ISchoolSignatureService signatureService,
+            CancellationToken ct) =>
+        {
+            if (!tenantContext.TenantId.HasValue) return Results.Unauthorized();
+            try
+            {
+                var dto = await signatureService.DeleteSignatureAsync(tenantContext.TenantId.Value, role, ct);
+                return Results.Ok(dto);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization("perm:school.manage").WithName("DeleteSchoolSignature");
 
         // Academic Structure
         var academic = endpoints.MapGroup("/api/v1/schools/current/academic")

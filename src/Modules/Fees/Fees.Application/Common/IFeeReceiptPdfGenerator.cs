@@ -1,4 +1,5 @@
 using School.Fees.Contracts.DTOs;
+using School.SharedKernel.Primitives;
 
 namespace School.Fees.Application.Common;
 
@@ -16,5 +17,6 @@ public interface IFeeReceiptPdfGenerator
         FeePaymentDto payment,
         string schoolName,
         string language = "en",
-        FeeReceiptSchoolInfo? schoolInfo = null);
+        FeeReceiptSchoolInfo? schoolInfo = null,
+        PdfSignatureAssets? signatures = null);
 }

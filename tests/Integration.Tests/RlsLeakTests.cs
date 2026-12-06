@@ -66,8 +66,7 @@ public sealed class RlsLeakTests : IAsyncLifetime
         var scripts = new[]
         {
             Path.Combine(repoRoot, "db", "migrations", "0000_roles_and_rls_helpers.sql"),
-            Path.Combine(repoRoot, "db", "migrations", "0002_baseline_schema.sql"),
-            Path.Combine(repoRoot, "db", "migrations", "0003_rls_and_index_hardening.sql")
+            Path.Combine(repoRoot, "db", "migrations", "0001_initial_schema.sql")
         };
 
         await using var conn = new NpgsqlConnection(adminConnectionString);
