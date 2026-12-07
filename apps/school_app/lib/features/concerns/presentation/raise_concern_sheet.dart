@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:design_system/design_system.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -68,16 +66,15 @@ class _RaiseConcernSheetState extends ConsumerState<RaiseConcernSheet> {
   }
 
   Future<void> _pickAttachment() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
-      withData: true,
+      allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg'],
     );
-    if (result == null || result.files.isEmpty) return;
+    if (result.isEmpty) return;
 
-    final file = result.files.first;
-    final bytes = file.bytes ?? (file.path != null ? await File(file.path!).readAsBytes() : null);
-    if (bytes == null) return;
+    final file = result.first;
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) return;
 
     setState(() => _uploading = true);
     try {
@@ -167,7 +164,7 @@ class _RaiseConcernSheetState extends ConsumerState<RaiseConcernSheet> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(l10n.raiseConcern, style: AppTypography.h2),
+                      child: Text(l10n.raiseConcern, style: AppTypography.titleLarge),
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
@@ -176,7 +173,7 @@ class _RaiseConcernSheetState extends ConsumerState<RaiseConcernSheet> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Text(l10n.recipientLabel, style: AppTypography.label),
+                Text(l10n.recipientLabel, style: AppTypography.labelLarge),
                 const SizedBox(height: 8),
                 SegmentedButton<String>(
                   segments: [
@@ -193,7 +190,7 @@ class _RaiseConcernSheetState extends ConsumerState<RaiseConcernSheet> {
                   title: Text(l10n.submitAnonymously),
                   subtitle: Text(
                     l10n.anonymousHint,
-                    style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
+                    style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
                   ),
                   value: _isAnonymous,
                   onChanged: (v) => setState(() => _isAnonymous = v),
@@ -238,7 +235,7 @@ class _RaiseConcernSheetState extends ConsumerState<RaiseConcernSheet> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                Text(l10n.categoryLabel, style: AppTypography.label),
+                Text(l10n.categoryLabel, style: AppTypography.labelLarge),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -254,7 +251,7 @@ class _RaiseConcernSheetState extends ConsumerState<RaiseConcernSheet> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Text('${l10n.priorityLabel}: ', style: AppTypography.label),
+                    Text('${l10n.priorityLabel}: ', style: AppTypography.labelLarge),
                     const SizedBox(width: 8),
                     ChoiceChip(
                       label: Text(l10n.priorityNormal),
@@ -337,13 +334,13 @@ class _RaiseConcernSheetState extends ConsumerState<RaiseConcernSheet> {
                       ),
                       const SizedBox(width: 12),
                       if (_attachmentUrls.isNotEmpty)
-                        Text('${_attachmentUrls.length} file(s) attached', style: AppTypography.caption),
+                        Text('${_attachmentUrls.length} file(s) attached', style: AppTypography.bodySmall),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Text(
                     l10n.offlineAttachmentNote,
-                    style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
+                    style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
                   ),
                 ],
                 const SizedBox(height: 16),

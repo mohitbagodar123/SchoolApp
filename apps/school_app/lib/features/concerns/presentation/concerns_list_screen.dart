@@ -30,8 +30,15 @@ class _ConcernsListScreenState extends ConsumerState<ConcernsListScreen> {
     if (!auth.isParent || auth.isDemoMode) return;
     try {
       final api = ref.read(apiClientProvider);
-      final list = await api.getParentChildren();
-      if (mounted) setState(() => _parentChildren = list);
+      final list = await api.getLinkedChildren(auth.mobile ?? '');
+      if (mounted) {
+        setState(() {
+          _parentChildren = list
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        });
+      }
     } catch (_) {}
   }
 
@@ -141,7 +148,7 @@ class _ConcernsListScreenState extends ConsumerState<ConcernsListScreen> {
                             isParent
                                 ? 'No concerns yet. Tap "${l10n.raiseConcern}" to contact staff or Principal.'
                                 : 'No concerns matching current filters.',
-                            style: AppTypography.body.copyWith(color: AppColors.textSecondary),
+                            style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
                             textAlign: TextAlign.center,
                           ),
                         ),
@@ -204,7 +211,7 @@ class _ConcernCard extends StatelessWidget {
                 children: [
                   Text(
                     item.ticketNumber,
-                    style: AppTypography.caption.copyWith(fontWeight: FontWeight.w700),
+                    style: AppTypography.bodySmall.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(width: 8),
                   Container(
@@ -215,7 +222,7 @@ class _ConcernCard extends StatelessWidget {
                     ),
                     child: Text(
                       item.isPendingOffline ? 'Queued Offline' : item.status,
-                      style: AppTypography.caption.copyWith(color: statusColor, fontWeight: FontWeight.w600),
+                      style: AppTypography.bodySmall.copyWith(color: statusColor, fontWeight: FontWeight.w600),
                     ),
                   ),
                   if (item.isEscalated) ...[
@@ -224,20 +231,20 @@ class _ConcernCard extends StatelessWidget {
                   ],
                   const Spacer(),
                   Chip(
-                    label: Text(item.category, style: AppTypography.caption),
+                    label: Text(item.category, style: AppTypography.bodySmall),
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              Text(item.subject, style: AppTypography.h3),
+              Text(item.subject, style: AppTypography.titleMedium),
               const SizedBox(height: 4),
               Text(
                 item.descriptionPreview,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.body.copyWith(color: AppColors.textSecondary),
+                style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -245,9 +252,9 @@ class _ConcernCard extends StatelessWidget {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text('To: ${item.recipientType}', style: AppTypography.caption),
-                  if (!isParent) Text('From: ${item.parentDisplayName}', style: AppTypography.caption),
-                  if (item.studentName != null) Text('Student: ${item.studentName}', style: AppTypography.caption),
+                  Text('To: ${item.recipientType}', style: AppTypography.bodySmall),
+                  if (!isParent) Text('From: ${item.parentDisplayName}', style: AppTypography.bodySmall),
+                  if (item.studentName != null) Text('Student: ${item.studentName}', style: AppTypography.bodySmall),
                   if (item.callbackRequested)
                     Row(
                       mainAxisSize: MainAxisSize.min,
@@ -256,7 +263,7 @@ class _ConcernCard extends StatelessWidget {
                         const SizedBox(width: 4),
                         Text(
                           item.callbackScheduledAt != null ? 'Callback Scheduled' : 'Callback Requested',
-                          style: AppTypography.caption.copyWith(color: AppColors.primary),
+                          style: AppTypography.bodySmall.copyWith(color: AppColors.primary),
                         ),
                       ],
                     ),

@@ -316,14 +316,14 @@ class _ConcernDetailScreenState extends ConsumerState<ConcernDetailScreen> {
                                     ],
                                   ),
                                   const SizedBox(height: 10),
-                                  Text(d.subject, style: AppTypography.h2),
+                                  Text(d.subject, style: AppTypography.titleLarge),
                                   const SizedBox(height: 8),
-                                  Text(d.description, style: AppTypography.body),
+                                  Text(d.description, style: AppTypography.bodyMedium),
                                   const SizedBox(height: 12),
                                   if (!isParent)
-                                    Text('From: ${d.parentDisplayName}', style: AppTypography.caption),
+                                    Text('From: ${d.parentDisplayName}', style: AppTypography.bodySmall),
                                   if (d.studentName != null)
-                                    Text('Student: ${d.studentName}', style: AppTypography.caption),
+                                    Text('Student: ${d.studentName}', style: AppTypography.bodySmall),
                                   if (d.callbackRequested) ...[
                                     const Divider(height: 20),
                                     Row(
@@ -335,7 +335,7 @@ class _ConcernDetailScreenState extends ConsumerState<ConcernDetailScreen> {
                                             d.callbackScheduledAt != null
                                                 ? '${d.callbackMode ?? 'PhoneCall'} scheduled: ${d.callbackScheduledAt!.toLocal()}'
                                                 : 'Requested ${d.callbackMode ?? 'PhoneCall'} (${d.preferredCallbackSlot ?? 'Anytime'})',
-                                            style: AppTypography.body.copyWith(color: AppColors.primary),
+                                            style: AppTypography.bodyMedium.copyWith(color: AppColors.primary),
                                           ),
                                         ),
                                       ],
@@ -389,7 +389,7 @@ class _ConcernDetailScreenState extends ConsumerState<ConcernDetailScreen> {
                             ],
                           ),
                           const SizedBox(height: 16),
-                          Text('Timeline', style: AppTypography.h3),
+                          Text('Timeline', style: AppTypography.titleMedium),
                           const SizedBox(height: 8),
                           for (final msg in d.messages)
                             Container(
@@ -397,7 +397,7 @@ class _ConcernDetailScreenState extends ConsumerState<ConcernDetailScreen> {
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
                                 color: msg.isSystemEvent
-                                    ? AppColors.surfaceVariant
+                                    ? AppColors.divider
                                     : msg.isInternalNote
                                         ? AppColors.warning.withValues(alpha: 0.12)
                                         : Theme.of(context).colorScheme.surfaceContainerLow,
@@ -412,17 +412,17 @@ class _ConcernDetailScreenState extends ConsumerState<ConcernDetailScreen> {
                                         msg.isInternalNote
                                             ? '${msg.senderDisplayName} (Internal Note)'
                                             : msg.senderDisplayName,
-                                        style: AppTypography.caption.copyWith(fontWeight: FontWeight.w700),
+                                        style: AppTypography.bodySmall.copyWith(fontWeight: FontWeight.w700),
                                       ),
                                       const Spacer(),
                                       Text(
                                         '${msg.createdAt.toLocal().hour.toString().padLeft(2, '0')}:${msg.createdAt.toLocal().minute.toString().padLeft(2, '0')}',
-                                        style: AppTypography.caption,
+                                        style: AppTypography.bodySmall,
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 4),
-                                  Text(msg.body, style: AppTypography.body),
+                                  Text(msg.body, style: AppTypography.bodyMedium),
                                 ],
                               ),
                             ),
@@ -445,7 +445,7 @@ class _ConcernDetailScreenState extends ConsumerState<ConcernDetailScreen> {
                                 contentPadding: EdgeInsets.zero,
                                 value: _isInternalNote,
                                 onChanged: (v) => setState(() => _isInternalNote = v ?? false),
-                                title: Text(l10n.internalNoteLabel, style: AppTypography.caption),
+                                title: Text(l10n.internalNoteLabel, style: AppTypography.bodySmall),
                               ),
                             Row(
                               children: [
