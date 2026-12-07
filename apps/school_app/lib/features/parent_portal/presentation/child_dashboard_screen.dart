@@ -327,7 +327,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                       ),
                       selectedColor: AppColors.primary,
                       labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : AppColors.textPrimary,
+                        color: isSelected ? Colors.white : context.textPrimaryColor,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                       ),
                       onSelected: (_) {
@@ -345,7 +345,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: context.borderColor),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -406,7 +406,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(l10n.todayStatus, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+                        Text(l10n.todayStatus, style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
                         Text(
                           activeChild.todayStatus == 'Absent'
                               ? (l10n.isHindi ? 'अनुपस्थित (Absence Alert)' : 'Marked Absent')
@@ -437,7 +437,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
-                      side: const BorderSide(color: AppColors.border),
+                      side: BorderSide(color: context.borderColor),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -468,7 +468,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                           ),
                           Text(
                             l10n.isHindi ? '75% सीबीएसई मानदंड पूरा' : 'CBSE 75% attendance rule',
-                            style: AppTypography.bodySmall.copyWith(fontSize: 11, color: AppColors.textSecondary),
+                            style: AppTypography.bodySmall.copyWith(fontSize: 11, color: context.textSecondaryColor),
                           ),
                         ],
                       ),
@@ -481,7 +481,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
-                      side: const BorderSide(color: AppColors.border),
+                      side: BorderSide(color: context.borderColor),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -522,7 +522,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                               l10n.isHindi ? 'प्रवेश पत्र (Hall Ticket) →' : 'Exam Admit Card →',
                               style: AppTypography.bodySmall.copyWith(
                                 fontSize: 11,
-                                color: AppColors.textSecondary,
+                                color: context.textSecondaryColor,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -582,6 +582,16 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                         title: l10n.feesTitle,
                         subtitle: l10n.isHindi ? 'यूपीआई भुगतान एवं रसीद' : 'UPI pay & receipts',
                         onTap: () => context.push('/fees'),
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardWidth,
+                      child: _QuickActionCard(
+                        icon: Icons.support_agent_outlined,
+                        iconColor: AppColors.primary,
+                        title: l10n.contactSchoolCta,
+                        subtitle: l10n.contactSchoolSubtitle,
+                        onTap: () => context.push('/concerns'),
                       ),
                     ),
                   ],
@@ -653,7 +663,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: AppColors.border),
+                  side: BorderSide(color: context.borderColor),
                 ),
                 child: ListTile(
                   leading: CircleAvatar(
@@ -672,7 +682,7 @@ class _ChildDashboardScreenState extends ConsumerState<ChildDashboardScreen> {
                     margin: const EdgeInsets.only(bottom: 8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
-                      side: const BorderSide(color: AppColors.border),
+                      side: BorderSide(color: context.borderColor),
                     ),
                     child: ListTile(
                       leading: CircleAvatar(
@@ -714,7 +724,7 @@ class _QuickActionCard extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),

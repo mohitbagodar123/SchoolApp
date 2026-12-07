@@ -36,12 +36,16 @@ class VidyalayaLocalizations {
   String get dashboardTab => isHindi ? 'डैशबोर्ड' : 'Dashboard';
   String get homeworkTab => isHindi ? 'गृहकार्य' : 'Homework';
   String get leaveTab => isHindi ? 'अवकाश' : 'Leaves';
+  String get studentLeavesTab => isHindi ? 'छात्र अवकाश' : 'Student Leaves';
+  String get staffLeavesTab => isHindi ? 'स्टाफ अवकाश' : 'Staff Leaves';
   String get feesTab => isHindi ? 'शुल्क (Fees)' : 'Fees';
   String get myChildTab => isHindi ? 'मेरा बच्चा' : 'My Child';
   String get moreTab => isHindi ? 'अन्य' : 'More';
   String get homeworkTitle => isHindi ? 'दैनिक गृहकार्य डायरी' : 'Homework Diary';
   String get publishHomework => isHindi ? 'गृहकार्य जोड़ें' : 'Publish Homework';
   String get leaveRequestsTitle => isHindi ? 'अवकाश आवेदन' : 'Leave Requests';
+  String get studentLeaveRequestsTitle => isHindi ? 'छात्र अवकाश आवेदन' : 'Student Leave Requests';
+  String get staffLeaveRequestsTitle => isHindi ? 'स्टाफ अवकाश आवेदन' : 'Staff Leave Requests';
   String get applyLeave => isHindi ? 'अवकाश आवेदन करें' : 'Apply for Leave';
   String get feesTitle => isHindi ? 'शुल्क एवं यूपीआई भुगतान' : 'Fees & UPI Payments';
   String get masterDataTitle => isHindi ? 'मास्टर डेटा प्रबंधन' : 'Master Data Management';
@@ -90,6 +94,42 @@ class VidyalayaLocalizations {
   String get todayStatus => isHindi ? 'आज की स्थिति' : 'Today\'s Status';
   String get cumulativeAttendance => isHindi ? 'कुल उपस्थिति' : 'Overall Attendance';
   String get announcements => isHindi ? 'सूचनाएं' : 'Announcements';
+
+  // Concerns & Grievance Workflow
+  String get concernsTab => isHindi ? 'शिकायत / संपर्क' : 'Concerns';
+  String get concernsTitle => isHindi ? 'विद्यालय से संपर्क व शिकायत' : 'Concerns & Support';
+  String get raiseConcern => isHindi ? 'नई शिकायत / चिंता दर्ज करें' : 'Raise a Concern';
+  String get contactSchoolCta => isHindi ? 'विद्यालय या प्राचार्य से संपर्क करें' : 'Contact Teacher / Principal';
+  String get contactSchoolSubtitle => isHindi
+      ? 'कॉल या स्कूल जाए बिना किसी भी समस्या की जानकारी दें और स्थिति ट्रैक करें।'
+      : 'Share concerns directly without calling or visiting school.';
+  String get recipientLabel => isHindi ? 'किसे भेजें' : 'Send To';
+  String get recipientClassTeacher => isHindi ? 'कक्षा शिक्षक' : 'Class Teacher';
+  String get recipientPrincipal => isHindi ? 'प्राचार्य' : 'Principal';
+  String get recipientSchoolOffice => isHindi ? 'विद्यालय कार्यालय' : 'School Office';
+  String get categoryLabel => isHindi ? 'श्रेणी' : 'Category';
+  String get priorityLabel => isHindi ? 'प्राथमिकता' : 'Priority';
+  String get priorityNormal => isHindi ? 'सामान्य' : 'Normal';
+  String get priorityUrgent => isHindi ? 'अति आवश्यक' : 'Urgent';
+  String get concernSubject => isHindi ? 'विषय' : 'Subject';
+  String get concernDescription => isHindi ? 'विवरण' : 'Description';
+  String get submitAnonymously => isHindi ? 'गुमनाम (Anonymous) रूप से भेजें' : 'Submit Anonymously';
+  String get anonymousHint => isHindi
+      ? 'आपका नाम व बच्चे का नाम स्टाफ को नहीं दिखेगा, फिर भी आप उत्तर देख सकेंगे।'
+      : 'Your name and student identity are hidden from staff, while you can still track replies.';
+  String get requestCallback => isHindi ? 'कॉल या मुलाकात का अनुरोध करें' : 'Request Callback / Visit';
+  String get callbackModePhone => isHindi ? 'फ़ोन कॉल' : 'Phone Call';
+  String get callbackModeVisit => isHindi ? 'स्कूल में मुलाकात' : 'In-Person Visit';
+  String get preferredSlotLabel => isHindi ? 'पसंदीदा समय' : 'Preferred Time Slot';
+  String get offlineAttachmentNote => isHindi
+      ? 'ऑफलाइन होने पर फ़ाइल संलग्न नहीं की जा सकती; आप टेक्स्ट शिकायत भेज सकते हैं।'
+      : 'Attachments require internet; you can still submit your concern offline.';
+  String get escalateToPrincipal => isHindi ? 'प्राचार्य को भेजें (Escalate)' : 'Escalate to Principal';
+  String get markResolved => isHindi ? 'हल के रूप में चिह्नित करें' : 'Mark Resolved';
+  String get confirmAndClose => isHindi ? 'पुष्टि करें व बंद करें' : 'Confirm & Close';
+  String get reopenConcern => isHindi ? 'पुनः खोलें' : 'Reopen';
+  String get scheduleCallback => isHindi ? 'कॉल / मुलाकात तय करें' : 'Schedule Callback';
+  String get internalNoteLabel => isHindi ? 'आंतरिक नोट (अभिभावक को नहीं दिखेगा)' : 'Internal Staff Note (hidden from parent)';
 
   String syncPendingCount(int count) => isHindi
       ? '$count ऑफलाइन रिकॉर्ड सिंक होने बाकी हैं'

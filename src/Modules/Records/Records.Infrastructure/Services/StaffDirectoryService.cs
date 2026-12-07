@@ -108,4 +108,29 @@ public class StaffDirectoryService : IStaffDirectory
             return staff;
         }
     }
+
+    public async Task<StaffDto?> GetClassTeacherForSectionAsync(Guid tenantId, Guid sectionId, CancellationToken cancellationToken = default)
+    {
+        if (sectionId == Guid.Empty)
+        {
+            return null;
+        }
+
+        using (_systemScope.Begin($"StaffDirectoryService.GetClassTeacherForSectionAsync: tenant={tenantId}, section={sectionId}"))
+        {
+            var staffId = await _db.TeachingAssignments
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(t => t.TenantId == tenantId && t.SectionId == sectionId && t.IsClassTeacher)
+                .Select(t => t.StaffId)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (staffId == Guid.Empty)
+            {
+                return null;
+            }
+
+            return await GetByIdAsync(tenantId, staffId, cancellationToken);
+        }
+    }
 }

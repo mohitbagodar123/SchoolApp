@@ -135,6 +135,8 @@ public static class MessagingEndpoints
         })
         .WithName("SubmitDeliveryAction");
 
+        endpoints.MapConcernEndpoints();
+
         return endpoints;
     }
 }

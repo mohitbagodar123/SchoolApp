@@ -32,6 +32,7 @@ public static class Permissions
 
     // Academics & Marks
     public const string ExamsManage = "exams.manage";
+    public const string MarksRead = "marks.read";
     public const string MarksEnter = "marks.enter";
     public const string MarksSubmit = "marks.submit";
     public const string MarksApprove = "marks.approve";
@@ -46,6 +47,9 @@ public static class Permissions
     public const string MessagesSendSchool = "messages.send.school";
     public const string MessagesStats = "messages.stats";
     public const string InboxRead = "inbox.read";
+    public const string ConcernsSubmit = "concerns.submit";
+    public const string ConcernsReadOwn = "concerns.read.own";
+    public const string ConcernsManage = "concerns.manage";
 
     // Audit & Dashboard
     public const string AuditRead = "audit.read";
@@ -72,8 +76,8 @@ public static class Permissions
         [
             SchoolManage, ImportRun, StudentsRead, StudentsWrite, StaffRead, StaffManage, SensitiveRead,
             AttendanceMark, AttendanceEditAfterCutoff, AttendanceRead, AttendanceReport, LeaveRequest, LeaveDecide,
-            ExamsManage, MarksApprove, MarksPublish, MarksReopen, ReportCardsRead, HomeworkPublish, HomeworkRead,
-            MessagesSendSection, MessagesSendSchool, MessagesStats, InboxRead,
+            ExamsManage, MarksRead, MarksApprove, MarksPublish, MarksReopen, ReportCardsRead, HomeworkPublish, HomeworkRead,
+            MessagesSendSection, MessagesSendSchool, MessagesStats, InboxRead, ConcernsManage,
             AuditRead, DashboardRead, FeesManage, FeesRead, FeesPay,
             StaffAttendanceSelf, StaffAttendanceManage, PayrollView, PayrollManage, PayrollFinalize,
             PromotionDraft, PromotionExecute, CertificatesIssue
@@ -81,24 +85,26 @@ public static class Permissions
         ["Teacher"] =
         [
             StudentsRead, StaffRead, AttendanceMark, AttendanceRead, AttendanceReport, LeaveRequest, LeaveDecide,
-            MarksEnter, MarksSubmit, ReportCardsRead, HomeworkPublish, HomeworkRead,
-            MessagesSendSection, MessagesStats, InboxRead, DashboardRead,
+            MarksRead, MarksEnter, MarksSubmit, ReportCardsRead, HomeworkPublish, HomeworkRead,
+            MessagesSendSection, MessagesStats, InboxRead, ConcernsManage, DashboardRead,
             StaffAttendanceSelf, PromotionDraft
         ],
         ["Principal"] =
         [
             SchoolManage, StaffRead, StaffManage, AttendanceRead, AttendanceReport,
             StaffAttendanceSelf, StaffAttendanceManage, PayrollView, PayrollManage, PayrollFinalize,
-            PromotionDraft, PromotionExecute, CertificatesIssue, MarksApprove, MarksPublish,
-            FeesRead, AuditRead, DashboardRead
+            PromotionDraft, PromotionExecute, CertificatesIssue, MarksRead, MarksApprove, MarksPublish,
+            FeesRead, AuditRead, DashboardRead, InboxRead, ConcernsManage
         ],
         ["Accountant"] =
         [
-            StaffRead, FeesManage, FeesRead, StaffAttendanceSelf, PayrollView, PayrollManage, DashboardRead
+            StaffRead, FeesManage, FeesRead, StaffAttendanceSelf, PayrollView, PayrollManage, DashboardRead,
+            InboxRead, ConcernsManage
         ],
         ["Parent"] =
         [
-            StudentsRead, AttendanceRead, LeaveRequest, ReportCardsRead, HomeworkRead, InboxRead, FeesRead, FeesPay
+            StudentsRead, AttendanceRead, LeaveRequest, ReportCardsRead, HomeworkRead, InboxRead,
+            ConcernsSubmit, ConcernsReadOwn, FeesRead, FeesPay
         ],
         ["Student"] =
         [

@@ -16,6 +16,8 @@ import '../../features/fees/presentation/fees_screen.dart';
 import '../../features/financial_growth/presentation/financial_growth_screen.dart';
 import '../../features/homework/presentation/homework_screen.dart';
 import '../../features/leave/presentation/leave_requests_screen.dart';
+import '../../features/concerns/presentation/concerns_list_screen.dart';
+import '../../features/concerns/presentation/concern_detail_screen.dart';
 import '../../features/marks/presentation/marks_approval_screen.dart';
 import '../../features/marks/presentation/marks_entry_screen.dart';
 import '../../features/master_data/presentation/master_data_hub_screen.dart';
@@ -86,13 +88,13 @@ class AppRouter {
           return homeRoute;
         }
         if (isAuthenticated && isParent) {
-          const parentAllowed = {'/parent', '/parent/report-card', '/homework', '/leave', '/fees', '/inbox', '/settings', '/admit-cards'};
-          if (!parentAllowed.contains(loc)) {
+          const parentAllowed = {'/parent', '/parent/report-card', '/homework', '/leave', '/fees', '/calendar', '/inbox', '/concerns', '/settings', '/admit-cards'};
+          if (!parentAllowed.contains(loc) && !loc.startsWith('/concerns/')) {
             return '/parent';
           }
         }
         if (isAuthenticated && isTeacher) {
-          const adminOnly = {'/dashboard', '/master-data', '/admin/import', '/admin/onboard', '/marks/approval', '/fees', '/finance/growth', '/staff-board', '/payroll', '/certificates'};
+          const adminOnly = {'/dashboard', '/master-data', '/admin/import', '/admin/onboard', '/marks/approval', '/fees', '/finance/growth', '/staff-board', '/staff-leaves', '/payroll', '/certificates'};
           if (adminOnly.contains(loc)) {
             return '/teacher';
           }
@@ -186,7 +188,10 @@ class AppRouter {
             ),
             GoRoute(
               path: '/certificates',
-              builder: (context, state) => const CertificateManagementScreen(),
+              builder: (context, state) => CertificateManagementScreen(
+                initialStudentId: state.uri.queryParameters['studentId'],
+                initialType: state.uri.queryParameters['type'],
+              ),
             ),
             GoRoute(
               path: '/settings',
@@ -203,6 +208,16 @@ class AppRouter {
             GoRoute(
               path: '/leave',
               builder: (context, state) => const LeaveRequestsScreen(),
+            ),
+            GoRoute(
+              path: '/concerns',
+              builder: (context, state) => const ConcernsListScreen(),
+            ),
+            GoRoute(
+              path: '/concerns/:id',
+              builder: (context, state) => ConcernDetailScreen(
+                concernId: state.pathParameters['id'] ?? '',
+              ),
             ),
             GoRoute(
               path: '/fees',
@@ -231,6 +246,10 @@ class AppRouter {
             GoRoute(
               path: '/staff-board',
               builder: (context, state) => const PrincipalStaffBoardScreen(),
+            ),
+            GoRoute(
+              path: '/staff-leaves',
+              builder: (context, state) => const PrincipalStaffBoardScreen(initialTab: 2),
             ),
             GoRoute(
               path: '/payroll',

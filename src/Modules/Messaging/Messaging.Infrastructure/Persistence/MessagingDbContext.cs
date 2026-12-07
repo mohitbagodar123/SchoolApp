@@ -20,6 +20,8 @@ public class MessagingDbContext : DbContext, IMessagingDbContext
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Delivery> Deliveries => Set<Delivery>();
     public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
+    public DbSet<Concern> Concerns => Set<Concern>();
+    public DbSet<ConcernMessage> ConcernMessages => Set<ConcernMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -94,6 +96,72 @@ public class MessagingDbContext : DbContext, IMessagingDbContext
             b.HasIndex(t => new { t.TenantId, t.TemplateKey, t.Language });
 
             b.HasQueryFilter(t => t.TenantId == _tenantContext.TenantId);
+        });
+
+        var stringListComparer = new ValueComparer<List<string>>(
+            (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
+            c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
+            c => c.ToList());
+
+        // Concern
+        modelBuilder.Entity<Concern>(b =>
+        {
+            b.ToTable("concerns");
+            b.HasKey(c => c.Id);
+            b.Property(c => c.TicketNumber).HasMaxLength(24).IsRequired();
+            b.Property(c => c.RecipientType).HasConversion<int>().IsRequired();
+            b.Property(c => c.Category).HasConversion<int>().IsRequired();
+            b.Property(c => c.Priority).HasConversion<int>().IsRequired();
+            b.Property(c => c.Status).HasConversion<int>().IsRequired();
+            b.Property(c => c.Subject).HasMaxLength(160).IsRequired();
+            b.Property(c => c.Description).HasMaxLength(2000).IsRequired();
+            b.Property(c => c.EscalationReason).HasMaxLength(500);
+            b.Property(c => c.CallbackMode).HasConversion<int?>();
+            b.Property(c => c.PreferredCallbackSlot).HasMaxLength(64);
+            b.Property(c => c.CallbackNotes).HasMaxLength(300);
+            b.Property(c => c.AttachmentUrls)
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => string.IsNullOrWhiteSpace(v)
+                        ? new List<string>()
+                        : JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions?)null) ?? new List<string>())
+                .HasColumnType("jsonb")
+                .Metadata.SetValueComparer(stringListComparer);
+
+            b.HasIndex(c => new { c.TenantId, c.OperationId }).IsUnique();
+            b.HasIndex(c => new { c.TenantId, c.TicketNumber }).IsUnique();
+            b.HasIndex(c => new { c.TenantId, c.SubmittedByUserId, c.CreatedAt });
+            b.HasIndex(c => new { c.TenantId, c.Status, c.AssignedStaffUserId });
+
+            b.HasQueryFilter(c => c.TenantId == _tenantContext.TenantId);
+        });
+
+        // ConcernMessage
+        modelBuilder.Entity<ConcernMessage>(b =>
+        {
+            b.ToTable("concern_messages");
+            b.HasKey(m => m.Id);
+            b.Property(m => m.SenderRole).HasMaxLength(32).IsRequired();
+            b.Property(m => m.SenderDisplayName).HasMaxLength(120).IsRequired();
+            b.Property(m => m.Body).HasMaxLength(2000).IsRequired();
+            b.Property(m => m.AttachmentUrls)
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => string.IsNullOrWhiteSpace(v)
+                        ? new List<string>()
+                        : JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions?)null) ?? new List<string>())
+                .HasColumnType("jsonb")
+                .Metadata.SetValueComparer(stringListComparer);
+
+            b.HasOne(m => m.Concern)
+                .WithMany(c => c.Messages)
+                .HasForeignKey(m => m.ConcernId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasIndex(m => new { m.TenantId, m.OperationId }).IsUnique();
+            b.HasIndex(m => new { m.TenantId, m.ConcernId, m.CreatedAt });
+
+            b.HasQueryFilter(m => m.TenantId == _tenantContext.TenantId);
         });
 
         School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);

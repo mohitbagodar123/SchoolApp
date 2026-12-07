@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
+import '../../../core/widgets/workspace_sub_nav.dart';
 import '../../messaging/state/notification_providers.dart';
 import '../../search/presentation/omni_search_dialog.dart';
 
@@ -93,10 +94,10 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     });
 
     final routes = isParent
-        ? const ['/parent', '/homework', '/leave', '/fees', '/calendar', '/inbox', '/settings']
+        ? const ['/parent', '/homework', '/leave', '/concerns', '/fees', '/calendar', '/inbox', '/settings']
         : isTeacher
-            ? const ['/teacher', '/staff-attendance', '/attendance', '/marks/entry', '/homework', '/leave', '/timetable', '/calendar', '/session-closeout', '/inbox']
-            : const ['/dashboard', '/students', '/certificates', '/staff-board', '/payroll', '/session-closeout', '/master-data', '/timetable', '/calendar', '/marks/approval', '/fees', '/inbox', '/settings'];
+            ? const ['/teacher', '/attendance', '/marks/entry', '/homework', '/timetable', '/concerns', '/inbox']
+            : const ['/dashboard', '/students', '/timetable', '/staff-board', '/fees', '/concerns', '/inbox', '/master-data'];
 
     final destinations = isParent
         ? [
@@ -116,6 +117,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
               label: l10n.leaveTab,
             ),
             NavigationDestinationItem(
+              icon: Icons.support_agent_outlined,
+              selectedIcon: Icons.support_agent,
+              label: l10n.concernsTab,
+            ),
+            NavigationDestinationItem(
               icon: Icons.currency_rupee,
               selectedIcon: Icons.currency_rupee,
               label: l10n.feesTab,
@@ -123,7 +129,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
             NavigationDestinationItem(
               icon: Icons.calendar_month_outlined,
               selectedIcon: Icons.calendar_month,
-              label: 'Calendar',
+              label: isHindi ? 'कैलेंडर' : 'Calendar',
             ),
             NavigationDestinationItem(
               icon: Icons.inbox_outlined,
@@ -141,12 +147,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                 NavigationDestinationItem(
                   icon: Icons.class_outlined,
                   selectedIcon: Icons.class_,
-                  label: 'My Classes',
-                ),
-                NavigationDestinationItem(
-                  icon: Icons.location_on_outlined,
-                  selectedIcon: Icons.location_on,
-                  label: 'My Check-In',
+                  label: isHindi ? 'मेरी कक्षाएँ' : 'My Classes',
                 ),
                 NavigationDestinationItem(
                   icon: Icons.fact_check_outlined,
@@ -164,24 +165,14 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   label: l10n.homeworkTab,
                 ),
                 NavigationDestinationItem(
-                  icon: Icons.event_busy_outlined,
-                  selectedIcon: Icons.event_busy,
-                  label: l10n.leaveTab,
-                ),
-                NavigationDestinationItem(
                   icon: Icons.table_chart_outlined,
                   selectedIcon: Icons.table_chart,
-                  label: 'Timetable',
+                  label: isHindi ? 'समय सारणी' : 'Timetable',
                 ),
                 NavigationDestinationItem(
-                  icon: Icons.calendar_month_outlined,
-                  selectedIcon: Icons.calendar_month,
-                  label: 'Calendar',
-                ),
-                NavigationDestinationItem(
-                  icon: Icons.school_outlined,
-                  selectedIcon: Icons.school,
-                  label: 'Closeout',
+                  icon: Icons.support_agent_outlined,
+                  selectedIcon: Icons.support_agent,
+                  label: l10n.concernsTab,
                 ),
                 NavigationDestinationItem(
                   icon: Icons.inbox_outlined,
@@ -198,52 +189,27 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                 NavigationDestinationItem(
                   icon: Icons.people_alt_outlined,
                   selectedIcon: Icons.people_alt,
-                  label: 'Students',
-                ),
-                NavigationDestinationItem(
-                  icon: Icons.article_outlined,
-                  selectedIcon: Icons.article,
-                  label: isHindi ? 'प्रमाण पत्र' : 'Certificates',
-                ),
-                NavigationDestinationItem(
-                  icon: Icons.badge_outlined,
-                  selectedIcon: Icons.badge,
-                  label: 'Staff Board',
-                ),
-                NavigationDestinationItem(
-                  icon: Icons.payments_outlined,
-                  selectedIcon: Icons.payments,
-                  label: 'Payroll',
+                  label: isHindi ? 'विद्यार्थी' : 'Students',
                 ),
                 NavigationDestinationItem(
                   icon: Icons.school_outlined,
                   selectedIcon: Icons.school,
-                  label: 'Closeout',
+                  label: isHindi ? 'शैक्षणिक' : 'Academics',
                 ),
                 NavigationDestinationItem(
-                  icon: Icons.hub_outlined,
-                  selectedIcon: Icons.hub,
-                  label: 'Master Data',
-                ),
-                NavigationDestinationItem(
-                  icon: Icons.table_chart_outlined,
-                  selectedIcon: Icons.table_chart,
-                  label: 'Timetable',
-                ),
-                NavigationDestinationItem(
-                  icon: Icons.calendar_month_outlined,
-                  selectedIcon: Icons.calendar_month,
-                  label: 'Calendar',
-                ),
-                NavigationDestinationItem(
-                  icon: Icons.verified_outlined,
-                  selectedIcon: Icons.verified,
-                  label: 'Approvals',
+                  icon: Icons.badge_outlined,
+                  selectedIcon: Icons.badge,
+                  label: isHindi ? 'स्टाफ' : 'Staff',
                 ),
                 NavigationDestinationItem(
                   icon: Icons.currency_rupee,
                   selectedIcon: Icons.currency_rupee,
-                  label: l10n.feesTab,
+                  label: isHindi ? 'वित्त' : 'Finance',
+                ),
+                NavigationDestinationItem(
+                  icon: Icons.support_agent_outlined,
+                  selectedIcon: Icons.support_agent,
+                  label: l10n.concernsTab,
                 ),
                 NavigationDestinationItem(
                   icon: Icons.inbox_outlined,
@@ -251,21 +217,26 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   label: l10n.inboxTab,
                 ),
                 NavigationDestinationItem(
-                  icon: Icons.settings_outlined,
-                  selectedIcon: Icons.settings,
-                  label: l10n.settingsTab,
+                  icon: Icons.tune_outlined,
+                  selectedIcon: Icons.tune,
+                  label: isHindi ? 'सेटअप' : 'Setup',
                 ),
               ];
 
     final location = GoRouterState.of(context).matchedLocation;
-    int selectedIndex = 0;
-    for (int i = 0; i < routes.length; i++) {
-      final r = routes[i];
-      if (location == r || (r != '/' && location.startsWith(r))) {
-        selectedIndex = i;
-        break;
-      }
-    }
+    final selectedIndex = _resolveSelectedIndex(
+      location: location,
+      routes: routes,
+      isParent: isParent,
+      isTeacher: isTeacher,
+    );
+    final subNavItems = _resolveWorkspaceSubNav(
+      location: location,
+      isParent: isParent,
+      isTeacher: isTeacher,
+      isHindi: isHindi,
+      l10n: l10n,
+    );
 
     return CallbackShortcuts(
       bindings: {
@@ -337,14 +308,14 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: context.cardColor,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.divider),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.search, size: 18, color: AppColors.textSecondary),
+                          Icon(Icons.search, size: 18, color: context.textSecondaryColor),
                           const SizedBox(width: 6),
                           const Text(
                             'Search anything...',
@@ -354,13 +325,13 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                             decoration: BoxDecoration(
-                              color: AppColors.background,
+                              color: context.backgroundColor,
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: AppColors.border),
+                              border: Border.all(color: context.borderColor),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Ctrl+K',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: context.textSecondaryColor),
                             ),
                           ),
                         ],
@@ -379,6 +350,19 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   ref.read(localeProvider.notifier).setLanguageCode(isHindi ? 'en' : 'hi');
                 },
                 child: Text(isHindi ? 'EN' : 'हिं'),
+              ),
+              IconButton(
+                tooltip: context.isDarkMode
+                    ? (isHindi ? 'लाइट मोड' : 'Switch to Light Mode')
+                    : (isHindi ? 'डार्क मोड' : 'Switch to Dark Mode'),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
+                icon: Icon(
+                  context.isDarkMode ? LucideIcons.sun : LucideIcons.moon,
+                  size: 19,
+                ),
               ),
               IconButton(
                 tooltip: l10n.inboxTab,
@@ -428,10 +412,278 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
               ),
             ],
           ),
-          body: widget.child,
+          body: subNavItems.isEmpty
+              ? widget.child
+              : Column(
+                  children: [
+                    WorkspaceSubNav(
+                      items: subNavItems,
+                      activeRoute: location,
+                    ),
+                    Expanded(child: widget.child),
+                  ],
+                ),
         ),
       ),
     );
+  }
+
+  int _resolveSelectedIndex({
+    required String location,
+    required List<String> routes,
+    required bool isParent,
+    required bool isTeacher,
+  }) {
+    if (!isParent) {
+      if (isTeacher) {
+        if (location == '/staff-attendance' ||
+            location == '/leave' ||
+            location.startsWith('/attendance')) {
+          return 1;
+        }
+        if (location == '/session-closeout' || location.startsWith('/marks')) {
+          return 2;
+        }
+        if (location == '/calendar' || location == '/timetable') {
+          return 4;
+        }
+      } else {
+        if (location == '/students' ||
+            location == '/certificates' ||
+            location == '/session-closeout' ||
+            location == '/leave') {
+          return 1;
+        }
+        if (location == '/timetable' ||
+            location == '/marks/approval' ||
+            location == '/admit-cards' ||
+            location == '/calendar' ||
+            location == '/homework') {
+          return 2;
+        }
+        if (location == '/staff-board' ||
+            location == '/staff-leaves' ||
+            location == '/payroll') {
+          return 3;
+        }
+        if (location == '/fees' || location == '/finance/growth') {
+          return 4;
+        }
+        if (location == '/inbox' || location == '/compose') {
+          return 5;
+        }
+        if (location == '/master-data' ||
+            location == '/admin/import' ||
+            location == '/settings') {
+          return 6;
+        }
+      }
+    }
+
+    for (int i = 0; i < routes.length; i++) {
+      final r = routes[i];
+      if (location == r || (r != '/' && location.startsWith(r))) {
+        return i;
+      }
+    }
+    return 0;
+  }
+
+  List<WorkspaceSubNavItem> _resolveWorkspaceSubNav({
+    required String location,
+    required bool isParent,
+    required bool isTeacher,
+    required bool isHindi,
+    required VidyalayaLocalizations l10n,
+  }) {
+    if (isParent) return const [];
+
+    if (isTeacher) {
+      if (location == '/staff-attendance' ||
+          location == '/leave' ||
+          location.startsWith('/attendance')) {
+        return [
+          WorkspaceSubNavItem(
+            route: '/attendance',
+            label: isHindi ? 'कक्षा उपस्थिति' : 'Class Attendance',
+            icon: Icons.fact_check_outlined,
+          ),
+          WorkspaceSubNavItem(
+            route: '/staff-attendance',
+            label: isHindi ? 'मेरा चेक-इन' : 'My Check-In',
+            icon: Icons.location_on_outlined,
+          ),
+          WorkspaceSubNavItem(
+            route: '/leave',
+            label: l10n.studentLeavesTab,
+            icon: Icons.event_busy_outlined,
+          ),
+        ];
+      }
+      if (location == '/session-closeout' || location.startsWith('/marks')) {
+        return [
+          WorkspaceSubNavItem(
+            route: '/marks/entry',
+            label: isHindi ? 'अंक प्रविष्टि' : 'Marks Entry',
+            icon: Icons.edit_note_outlined,
+          ),
+          WorkspaceSubNavItem(
+            route: '/session-closeout',
+            label: isHindi ? 'सत्र समापन' : 'Session Closeout',
+            icon: Icons.school_outlined,
+          ),
+        ];
+      }
+      if (location == '/timetable' || location == '/calendar') {
+        return [
+          WorkspaceSubNavItem(
+            route: '/timetable',
+            label: isHindi ? 'समय सारणी' : 'Timetable',
+            icon: Icons.table_chart_outlined,
+          ),
+          WorkspaceSubNavItem(
+            route: '/calendar',
+            label: isHindi ? 'कैलेंडर' : 'Calendar',
+            icon: Icons.calendar_month_outlined,
+          ),
+        ];
+      }
+      return const [];
+    }
+
+    // Principal / Admin workspaces
+    if (location == '/students' ||
+        location == '/certificates' ||
+        location == '/session-closeout' ||
+        location == '/leave') {
+      return [
+        WorkspaceSubNavItem(
+          route: '/students',
+          label: isHindi ? 'विद्यार्थी निर्देशिका' : 'Directory',
+          icon: Icons.people_alt_outlined,
+        ),
+        WorkspaceSubNavItem(
+          route: '/certificates',
+          label: isHindi ? 'प्रमाण पत्र' : 'Certificates',
+          icon: Icons.article_outlined,
+        ),
+        WorkspaceSubNavItem(
+          route: '/session-closeout',
+          label: isHindi ? 'सत्र समापन' : 'Session Closeout',
+          icon: Icons.school_outlined,
+        ),
+        WorkspaceSubNavItem(
+          route: '/leave',
+          label: l10n.studentLeavesTab,
+          icon: Icons.event_busy_outlined,
+        ),
+      ];
+    }
+
+    if (location == '/timetable' ||
+        location == '/marks/approval' ||
+        location == '/admit-cards' ||
+        location == '/calendar' ||
+        location == '/homework') {
+      return [
+        WorkspaceSubNavItem(
+          route: '/timetable',
+          label: isHindi ? 'समय सारणी व प्रॉक्सी' : 'Timetable & Proxy',
+          icon: Icons.table_chart_outlined,
+        ),
+        WorkspaceSubNavItem(
+          route: '/marks/approval',
+          label: isHindi ? 'अंक अनुमोदन' : 'Marks Approval',
+          icon: Icons.verified_outlined,
+        ),
+        WorkspaceSubNavItem(
+          route: '/admit-cards',
+          label: isHindi ? 'कार्ड व रिपोर्ट' : 'Cards & Reports',
+          icon: Icons.badge_outlined,
+        ),
+        WorkspaceSubNavItem(
+          route: '/calendar',
+          label: isHindi ? 'कैलेंडर' : 'Calendar',
+          icon: Icons.calendar_month_outlined,
+        ),
+      ];
+    }
+
+    if (location == '/staff-board' ||
+        location == '/staff-leaves' ||
+        location == '/payroll') {
+      return [
+        WorkspaceSubNavItem(
+          route: '/staff-board',
+          label: isHindi ? 'स्टाफ उपस्थिति' : 'Staff Board',
+          icon: Icons.badge_outlined,
+        ),
+        WorkspaceSubNavItem(
+          route: '/staff-leaves',
+          label: l10n.staffLeavesTab,
+          icon: Icons.event_available_outlined,
+        ),
+        WorkspaceSubNavItem(
+          route: '/payroll',
+          label: isHindi ? 'वेतन' : 'Payroll',
+          icon: Icons.payments_outlined,
+        ),
+      ];
+    }
+
+    if (location == '/fees' || location == '/finance/growth') {
+      return [
+        WorkspaceSubNavItem(
+          route: '/fees',
+          label: isHindi ? 'शुल्क बहीखाता' : 'Fee Ledger & UPI',
+          icon: Icons.currency_rupee,
+        ),
+        WorkspaceSubNavItem(
+          route: '/finance/growth',
+          label: isHindi ? 'विकास व व्यय' : 'Growth & Expenses',
+          icon: Icons.trending_up,
+        ),
+      ];
+    }
+
+    if (location == '/inbox' || location == '/compose') {
+      return [
+        WorkspaceSubNavItem(
+          route: '/inbox',
+          label: l10n.inboxTab,
+          icon: Icons.inbox_outlined,
+        ),
+        WorkspaceSubNavItem(
+          route: '/compose',
+          label: isHindi ? 'सूचना भेजें' : 'Send Circular',
+          icon: Icons.campaign_outlined,
+        ),
+      ];
+    }
+
+    if (location == '/master-data' ||
+        location == '/admin/import' ||
+        location == '/settings') {
+      return [
+        WorkspaceSubNavItem(
+          route: '/master-data',
+          label: isHindi ? 'मास्टर डेटा' : 'Master Data',
+          icon: Icons.hub_outlined,
+        ),
+        WorkspaceSubNavItem(
+          route: '/admin/import',
+          label: isHindi ? 'CSV आयात' : 'CSV Import',
+          icon: Icons.cloud_upload_outlined,
+        ),
+        WorkspaceSubNavItem(
+          route: '/settings',
+          label: l10n.settingsTab,
+          icon: Icons.settings_outlined,
+        ),
+      ];
+    }
+
+    return const [];
   }
 
   Future<void> _showSwitchSchoolDialog(BuildContext context, AuthState auth) async {

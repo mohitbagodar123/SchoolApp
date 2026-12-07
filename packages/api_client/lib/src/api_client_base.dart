@@ -223,6 +223,7 @@ class VidyalayaApiClient {
     required String type,
     required String className,
     required String details,
+    required String operationId,
     String? academicYear,
     String language = 'en',
   }) async {
@@ -232,6 +233,7 @@ class VidyalayaApiClient {
         'type': type,
         'className': className,
         'details': details,
+        'opId': operationId,
         if (academicYear != null) 'academicYear': academicYear,
         'language': language,
       },
@@ -239,7 +241,8 @@ class VidyalayaApiClient {
     return response.data as Map<String, dynamic>;
   }
 
-  Future<List<dynamic>> getIssuedCertificates({String? studentId, String? type}) async {
+  Future<List<dynamic>> getIssuedCertificates(
+      {String? studentId, String? type}) async {
     final response = await dio.get(
       '/api/v1/records/certificates/',
       queryParameters: {
@@ -646,6 +649,13 @@ class VidyalayaApiClient {
       if (date != null) 'date': date,
     });
     return response.data as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getAttendanceTrend({int days = 6}) async {
+    final response = await dio.get('/api/v1/dashboard/attendance-trend', queryParameters: {
+      'days': days,
+    });
+    return response.data as List<dynamic>;
   }
 
   Future<Map<String, dynamic>> getSchoolSettings() async {
@@ -1621,5 +1631,98 @@ class VidyalayaApiClient {
 
   Future<void> deleteStaffSignature(String staffId) async {
     await dio.delete('/api/v1/staff/$staffId/signature');
+  }
+
+  // Parent Concerns & Grievance Workflow
+  Future<Map<String, dynamic>> createConcern(Map<String, dynamic> payload) async {
+    final response = await dio.post('/api/v1/concerns', data: payload);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> getMyConcerns({String? status}) async {
+    final response = await dio.get(
+      '/api/v1/concerns/mine',
+      queryParameters: {
+        if (status != null && status.isNotEmpty) 'status': status,
+      },
+    );
+    return (response.data as List<dynamic>)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getAssignedConcerns({
+    String? status,
+    String? category,
+    bool? escalatedOnly,
+    bool? callbackRequestedOnly,
+  }) async {
+    final response = await dio.get(
+      '/api/v1/concerns',
+      queryParameters: {
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (category != null && category.isNotEmpty) 'category': category,
+        if (escalatedOnly == true) 'escalatedOnly': true,
+        if (callbackRequestedOnly == true) 'callbackRequestedOnly': true,
+      },
+    );
+    return (response.data as List<dynamic>)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> getConcernDetail(String id) async {
+    final response = await dio.get('/api/v1/concerns/$id');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> addConcernMessage(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await dio.post('/api/v1/concerns/$id/messages', data: payload);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> escalateConcern(String id, String reason) async {
+    final response = await dio.post(
+      '/api/v1/concerns/$id/escalate',
+      data: {'reason': reason},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> updateConcernStatus(
+    String id,
+    String status, {
+    String? note,
+  }) async {
+    final response = await dio.patch(
+      '/api/v1/concerns/$id/status',
+      data: {
+        'status': status,
+        if (note != null && note.isNotEmpty) 'note': note,
+      },
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> scheduleConcernCallback(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await dio.post('/api/v1/concerns/$id/callback', data: payload);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> uploadConcernAttachment(
+    List<int> bytes,
+    String fileName,
+  ) async {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: fileName),
+    });
+    final response = await dio.post('/api/v1/concerns/attachments', data: formData);
+    return Map<String, dynamic>.from(response.data as Map);
   }
 }

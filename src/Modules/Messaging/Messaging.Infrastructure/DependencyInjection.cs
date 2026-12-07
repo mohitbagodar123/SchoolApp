@@ -44,12 +44,21 @@ public static class DependencyInjection
         services.AddSingleton<IEventPublisher, MessagingEventPublisher>();
         services.AddScoped<IAudienceResolver, AudienceResolver>();
         services.AddScoped<IMessagingService, MessagingService>();
+        services.AddScoped<IConcernSyncService, ConcernSyncService>();
 
         // Validators
         services.AddScoped<IValidator<SendNotificationCommand>, SendNotificationCommandValidator>();
+        services.AddScoped<IValidator<CreateConcernCommand>, CreateConcernCommandValidator>();
+        services.AddScoped<IValidator<AddConcernMessageCommand>, AddConcernMessageCommandValidator>();
+        services.AddScoped<IValidator<EscalateConcernCommand>, EscalateConcernCommandValidator>();
 
         // Command Handlers
         services.AddScoped<ICommandHandler<SendNotificationCommand, NotificationDto>, SendNotificationCommandHandler>();
+        services.AddScoped<ICommandHandler<CreateConcernCommand, ConcernDetailDto>, CreateConcernCommandHandler>();
+        services.AddScoped<ICommandHandler<AddConcernMessageCommand, ConcernMessageDto>, AddConcernMessageCommandHandler>();
+        services.AddScoped<ICommandHandler<EscalateConcernCommand, ConcernDetailDto>, EscalateConcernCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdateConcernStatusCommand, ConcernDetailDto>, UpdateConcernStatusCommandHandler>();
+        services.AddScoped<ICommandHandler<ScheduleCallbackCommand, ConcernDetailDto>, ScheduleCallbackCommandHandler>();
         services.AddScoped<ICommandHandler<AcknowledgeDeliveryCommand, bool>, AcknowledgeDeliveryCommandHandler>();
         services.AddScoped<ICommandHandler<ReadNotificationCommand, bool>, ReadNotificationCommandHandler>();
         services.AddScoped<ICommandHandler<MarkAllNotificationsReadCommand, int>, MarkAllNotificationsReadCommandHandler>();
@@ -64,6 +73,9 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetInboxQuery, List<InboxItemDto>>, GetInboxQueryHandler>();
         services.AddScoped<IQueryHandler<GetUnreadCountQuery, UnreadCountDto>, GetUnreadCountQueryHandler>();
         services.AddScoped<IQueryHandler<GetNotificationStatsQuery, NotificationStatsDto>, GetNotificationStatsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetMyConcernsQuery, List<ConcernSummaryDto>>, GetMyConcernsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetAssignedConcernsQuery, List<ConcernSummaryDto>>, GetAssignedConcernsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetConcernDetailQuery, ConcernDetailDto>, GetConcernDetailQueryHandler>();
 
         return services;
     }

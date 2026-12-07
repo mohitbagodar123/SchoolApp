@@ -5,6 +5,7 @@ using Npgsql;
 using School.Academics.Application.Commands;
 using School.Fees.Application.Commands;
 using School.Messaging.Application.Commands;
+using School.Messaging.Contracts;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 using School.Tenancy.Contracts;
@@ -22,6 +23,7 @@ public class DailyScheduledJobsWorker : BackgroundService
     private readonly ILogger<DailyScheduledJobsWorker> _logger;
     private readonly HashSet<(DateOnly Date, Guid TenantId)> _homeworkDigestRan = [];
     private readonly HashSet<(DateOnly Date, Guid TenantId)> _feeReminderRan = [];
+    private DateTimeOffset _lastConcernSlaRun = DateTimeOffset.MinValue;
 
     public DailyScheduledJobsWorker(IServiceProvider serviceProvider, ILogger<DailyScheduledJobsWorker> logger)
     {
@@ -46,6 +48,14 @@ public class DailyScheduledJobsWorker : BackgroundService
                 var timeIst = nowIst.TimeOfDay;
 
                 await RunDueJobsForActiveTenantsAsync(todayIst, timeIst, stoppingToken);
+
+                if (DateTimeOffset.UtcNow - _lastConcernSlaRun >= TimeSpan.FromHours(1))
+                {
+                    using var slaScope = _serviceProvider.CreateScope();
+                    var concernSync = slaScope.ServiceProvider.GetRequiredService<IConcernSyncService>();
+                    await concernSync.ProcessConcernSlaAsync(stoppingToken);
+                    _lastConcernSlaRun = DateTimeOffset.UtcNow;
+                }
             }
             catch (PostgresException pgEx) when (pgEx.SqlState == PostgresErrorCodes.UndefinedTable)
             {

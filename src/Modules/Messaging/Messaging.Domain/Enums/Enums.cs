@@ -13,7 +13,8 @@ public enum NotificationType
     LeaveUpdate = 9,
     FeeReminder = 10,
     FeeReceipt = 11,
-    HomeworkAssigned = 12
+    HomeworkAssigned = 12,
+    ConcernUpdate = 13
 }
 
 public enum NotificationPriority
