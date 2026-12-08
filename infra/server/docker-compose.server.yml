@@ -30,6 +30,7 @@ services:
       context: ../../apps/web
       dockerfile: Dockerfile
     image: vidyalaya-website:latest
+    pull_policy: build
     container_name: vidyalaya-website
     restart: always
 
@@ -40,6 +41,7 @@ services:
       args:
         API_BASE_URL: "https://${API_DOMAIN:?API_DOMAIN is required}"
     image: vidyalaya-flutter-web:latest
+    pull_policy: build
     container_name: vidyalaya-app-web
     restart: always
 
@@ -48,6 +50,7 @@ services:
       context: ../..
       dockerfile: Dockerfile
     image: vidyalaya-app:latest
+    pull_policy: build
     container_name: vidyalaya-api
     restart: always
     environment:
@@ -87,7 +90,11 @@ services:
       start_period: 10s
 
   worker:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
     image: vidyalaya-app:latest
+    pull_policy: build
     container_name: vidyalaya-worker
     restart: always
     environment:
