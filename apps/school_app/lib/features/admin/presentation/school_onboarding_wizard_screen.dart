@@ -1,9 +1,12 @@
 import 'package:api_client/api_client.dart';
+import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:l10n/l10n.dart';
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 
 class SchoolOnboardingWizardScreen extends ConsumerStatefulWidget {
@@ -14,6 +17,10 @@ class SchoolOnboardingWizardScreen extends ConsumerStatefulWidget {
 }
 
 class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingWizardScreen> {
+  final _step0FormKey = GlobalKey<FormState>();
+  bool _step0Submitted = false;
+  final _step1FormKey = GlobalKey<FormState>();
+  bool _step1Submitted = false;
   int _currentStep = 0;
   bool _isSaving = false;
 
@@ -139,11 +146,10 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to provision school.')),
-          backgroundColor: AppColors.error,
-        ),
+      ErrorPresenter.showSnackBar(
+        context,
+        e,
+        fallback: 'Unable to provision school. Please check the details and try again.',
       );
     }
   }
@@ -238,6 +244,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
 
   // STEP 0: School Profile
   Widget _buildProfileStep() {
+    final l10n = VidyalayaLocalizations.of(context);
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -246,183 +253,208 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('School Profile & Identification', style: AppTypography.titleMedium),
-            const SizedBox(height: 8),
-            Text(
-              'Enter the legal school information that will appear on official school records.',
-              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: TextField(
-                    controller: _schoolNameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Official School Name',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.school_outlined),
+        child: Form(
+          key: _step0FormKey,
+          autovalidateMode: _step0Submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('School Profile & Identification', style: AppTypography.titleMedium),
+              const SizedBox(height: 8),
+              Text(
+                'Enter the legal school information that will appear on official school records.',
+                style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextFormField(
+                      controller: _schoolNameCtrl,
+                      validator: AppValidators.required(l10n),
+                      decoration: const InputDecoration(
+                        labelText: 'Official School Name *',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.school_outlined),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 1,
-                  child: TextField(
-                    controller: _schoolCodeCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'School Code',
-                      border: OutlineInputBorder(),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 1,
+                    child: TextFormField(
+                      controller: _schoolCodeCtrl,
+                      inputFormatters: AppInputFormatters.code,
+                      validator: AppValidators.code(l10n),
+                      decoration: const InputDecoration(
+                        labelText: 'School Code *',
+                        border: OutlineInputBorder(),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _selectedBoard,
-                    decoration: const InputDecoration(
-                      labelText: 'Affiliation Board',
-                      border: OutlineInputBorder(),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _selectedBoard,
+                      decoration: const InputDecoration(
+                        labelText: 'Affiliation Board *',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'CBSE', child: Text('CBSE (Central Board)')),
+                        DropdownMenuItem(value: 'ICSE', child: Text('ICSE / CISCE')),
+                        DropdownMenuItem(value: 'StateBoard', child: Text('State Education Board')),
+                        DropdownMenuItem(value: 'IB', child: Text('International Baccalaureate (IB)')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) setState(() => _selectedBoard = val);
+                      },
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'CBSE', child: Text('CBSE (Central Board)')),
-                      DropdownMenuItem(value: 'ICSE', child: Text('ICSE / CISCE')),
-                      DropdownMenuItem(value: 'StateBoard', child: Text('State Education Board')),
-                      DropdownMenuItem(value: 'IB', child: Text('International Baccalaureate (IB)')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedBoard = val);
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _affiliationNoCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Affiliation / Registration No.',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _addressCtrl,
+                validator: AppValidators.required(l10n),
+                decoration: const InputDecoration(
+                  labelText: 'Campus Address & Postal Code *',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.place_outlined),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      validator: AppValidators.email(l10n),
+                      decoration: const InputDecoration(
+                        labelText: 'Official Email *',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.email_outlined),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      validator: AppValidators.indianMobile(l10n),
+                      decoration: const InputDecoration(
+                        labelText: 'Official Phone *',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.phone_outlined),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              const Divider(),
+              const SizedBox(height: 16),
+              const Text('Initial Principal Account (One-Time Handoff)', style: AppTypography.titleMedium),
+              const SizedBox(height: 6),
+              Text(
+                'Creates the Principal login for this school. Leave Temporary Password blank to auto-generate a secure one.',
+                style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _principalNameCtrl,
+                      validator: AppValidators.required(l10n),
+                      decoration: const InputDecoration(
+                        labelText: 'Principal Name *',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.person_outline),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _principalEmailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      validator: AppValidators.email(l10n, isRequired: false),
+                      decoration: const InputDecoration(
+                        labelText: 'Principal Login Email (defaults to Official Email)',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.alternate_email),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _principalMobileCtrl,
+                      keyboardType: TextInputType.phone,
+                      inputFormatters: AppInputFormatters.indianMobile,
+                      validator: AppValidators.indianMobile(l10n, isRequired: false),
+                      decoration: const InputDecoration(
+                        labelText: 'Principal Mobile (defaults to Official Phone)',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.phone_android),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _principalTempPasswordCtrl,
+                      validator: AppValidators.minLength(l10n, 8, isRequired: false),
+                      decoration: const InputDecoration(
+                        labelText: 'Temporary Password (optional)',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.password_outlined),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  FilledButton.icon(
+                    icon: const Icon(Icons.arrow_forward, size: 18),
+                    label: const Text('Next: Academic Calendar'),
+                    onPressed: () {
+                      if (!(_step0FormKey.currentState?.validate() ?? false)) {
+                        setState(() => _step0Submitted = true);
+                        return;
+                      }
+                      setState(() => _currentStep = 1);
                     },
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextField(
-                    controller: _affiliationNoCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Affiliation / Registration No.',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _addressCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Campus Address & Postal Code',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.place_outlined),
+                ],
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _emailCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Official Email',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.email_outlined),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextField(
-                    controller: _phoneCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Official Phone',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.phone_outlined),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 16),
-            const Text('Initial Principal Account (One-Time Handoff)', style: AppTypography.titleMedium),
-            const SizedBox(height: 6),
-            Text(
-              'Creates the Principal login for this school. Leave Temporary Password blank to auto-generate a secure one.',
-              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _principalNameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Principal Name',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.person_outline),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextField(
-                    controller: _principalEmailCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Principal Login Email (defaults to Official Email)',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.alternate_email),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _principalMobileCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Principal Mobile (defaults to Official Phone)',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.phone_android),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextField(
-                    controller: _principalTempPasswordCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Temporary Password (optional)',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.password_outlined),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 28),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                FilledButton.icon(
-                  icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: const Text('Next: Academic Calendar'),
-                  onPressed: () => setState(() => _currentStep = 1),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -430,6 +462,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
 
   // STEP 1: Academic Year
   Widget _buildAcademicYearStep() {
+    final l10n = VidyalayaLocalizations.of(context);
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -438,99 +471,122 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Academic Calendar & Terms', style: AppTypography.titleMedium),
-            const SizedBox(height: 8),
-            Text(
-              'Establish the active academic session, term weightages, and the daily attendance notification cut-off.',
-              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _academicYearCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Academic Year Name',
-                      hintText: 'e.g. 2026-2027',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.calendar_today_outlined),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextField(
-                    controller: _startDateCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Session Start Date',
-                      hintText: 'DD-MM-YYYY',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: TextField(
-                    controller: _endDateCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Session End Date',
-                      hintText: 'DD-MM-YYYY',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            const Text('Daily Attendance Absentee Cut-Off Time', style: AppTypography.titleSmall),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: context.backgroundColor,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: context.borderColor),
+        child: Form(
+          key: _step1FormKey,
+          autovalidateMode: _step1Submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Academic Calendar & Terms', style: AppTypography.titleMedium),
+              const SizedBox(height: 8),
+              Text(
+                'Establish the active academic session, term weightages, and the daily attendance notification cut-off.',
+                style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
               ),
-              child: Row(
+              const SizedBox(height: 20),
+              Row(
                 children: [
-                  const Icon(Icons.alarm, color: AppColors.primary),
-                  const SizedBox(width: 12),
-                  Text(
-                    _cutOffTime.format(context),
-                    style: AppTypography.titleMedium.copyWith(fontWeight: FontWeight.bold),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _academicYearCtrl,
+                      validator: AppValidators.required(l10n),
+                      decoration: const InputDecoration(
+                        labelText: 'Academic Year Name *',
+                        hintText: 'e.g. 2026-2027',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.calendar_today_outlined),
+                      ),
+                    ),
                   ),
-                  const Spacer(),
-                  OutlinedButton(
-                    onPressed: () async {
-                      final picked = await showTimePicker(context: context, initialTime: _cutOffTime);
-                      if (picked != null) setState(() => _cutOffTime = picked);
-                    },
-                    child: const Text('Change Cut-Off Time'),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _startDateCtrl,
+                      validator: AppValidators.ddMmYyyy(l10n),
+                      decoration: const InputDecoration(
+                        labelText: 'Session Start Date *',
+                        hintText: 'DD-MM-YYYY',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _endDateCtrl,
+                      validator: AppValidators.compose([
+                        AppValidators.ddMmYyyy(l10n),
+                        (v) {
+                          final start = InputValidators.parseDdMmYyyy(_startDateCtrl.text);
+                          final end = InputValidators.parseDdMmYyyy(v ?? '');
+                          if (start != null && end != null && end.isBefore(start)) {
+                            return l10n.valEndDateBeforeStart;
+                          }
+                          return null;
+                        },
+                      ]),
+                      decoration: const InputDecoration(
+                        labelText: 'Session End Date *',
+                        hintText: 'DD-MM-YYYY',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 28),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.arrow_back, size: 18),
-                  label: const Text('Back'),
-                  onPressed: () => setState(() => _currentStep = 0),
+              const SizedBox(height: 20),
+              const Text('Daily Attendance Absentee Cut-Off Time', style: AppTypography.titleSmall),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: context.backgroundColor,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: context.borderColor),
                 ),
-                FilledButton.icon(
-                  icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: const Text('Next: Classes & Sections'),
-                  onPressed: () => setState(() => _currentStep = 2),
+                child: Row(
+                  children: [
+                    const Icon(Icons.alarm, color: AppColors.primary),
+                    const SizedBox(width: 12),
+                    Text(
+                      _cutOffTime.format(context),
+                      style: AppTypography.titleMedium.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const Spacer(),
+                    OutlinedButton(
+                      onPressed: () async {
+                        final picked = await showTimePicker(context: context, initialTime: _cutOffTime);
+                        if (picked != null) setState(() => _cutOffTime = picked);
+                      },
+                      child: const Text('Change Cut-Off Time'),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: 28),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.arrow_back, size: 18),
+                    label: const Text('Back'),
+                    onPressed: () => setState(() => _currentStep = 0),
+                  ),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.arrow_forward, size: 18),
+                    label: const Text('Next: Classes & Sections'),
+                    onPressed: () {
+                      if (!(_step1FormKey.currentState?.validate() ?? false)) {
+                        setState(() => _step1Submitted = true);
+                        return;
+                      }
+                      setState(() => _currentStep = 2);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

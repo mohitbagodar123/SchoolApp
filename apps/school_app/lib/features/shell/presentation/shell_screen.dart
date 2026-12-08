@@ -750,65 +750,70 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     final currentCtrl = TextEditingController();
     final newCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
-    final sixDigits = RegExp(r'^\d{6}$');
 
     await showDialog<void>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Change 6-Digit PIN'),
-        content: SizedBox(
-          width: 340,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: currentCtrl,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 6,
-                decoration: const InputDecoration(labelText: 'Current 6-digit PIN'),
+      builder: (dialogCtx) {
+        final l10n = VidyalayaLocalizations.of(dialogCtx);
+        final formKey = GlobalKey<FormState>();
+        var submitted = false;
+        return StatefulBuilder(
+          builder: (dialogCtx, setDlgState) => AlertDialog(
+            title: const Text('Change 6-Digit PIN'),
+            content: SizedBox(
+              width: 340,
+              child: Form(
+                key: formKey,
+                autovalidateMode: submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: currentCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: AppInputFormatters.pin6,
+                      obscureText: true,
+                      maxLength: 6,
+                      validator: AppValidators.pin6(l10n),
+                      decoration: const InputDecoration(labelText: 'Current 6-digit PIN *'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: newCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: AppInputFormatters.pin6,
+                      obscureText: true,
+                      maxLength: 6,
+                      validator: AppValidators.pin6(l10n),
+                      decoration: const InputDecoration(labelText: 'New 6-digit PIN *'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: confirmCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: AppInputFormatters.pin6,
+                      obscureText: true,
+                      maxLength: 6,
+                      validator: AppValidators.matchesController(l10n, newCtrl),
+                      decoration: const InputDecoration(labelText: 'Confirm New PIN *'),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: newCtrl,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 6,
-                decoration: const InputDecoration(labelText: 'New 6-digit PIN'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                child: const Text('Cancel'),
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: confirmCtrl,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 6,
-                decoration: const InputDecoration(labelText: 'Confirm New PIN'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final cur = currentCtrl.text.trim();
-              final nxt = newCtrl.text.trim();
-              final conf = confirmCtrl.text.trim();
-              if (!sixDigits.hasMatch(cur) || !sixDigits.hasMatch(nxt)) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Both PINs must be 6 digits.'), backgroundColor: AppColors.error),
-                );
-                return;
-              }
-              if (nxt != conf) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('New PINs do not match.'), backgroundColor: AppColors.error),
-                );
-                return;
-              }
+              ElevatedButton(
+                onPressed: () async {
+                  if (!(formKey.currentState?.validate() ?? false)) {
+                    setDlgState(() => submitted = true);
+                    return;
+                  }
+                  final cur = currentCtrl.text.trim();
+                  final nxt = newCtrl.text.trim();
               final ok = await ref.read(authProvider.notifier).changePin(cur, nxt);
               if (!context.mounted) return;
               if (ok) {
@@ -827,6 +832,8 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
           ),
         ],
       ),
+    );
+      },
     );
 
     currentCtrl.dispose();

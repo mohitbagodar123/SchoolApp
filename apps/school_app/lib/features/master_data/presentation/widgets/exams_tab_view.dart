@@ -118,6 +118,9 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
     var startDate = DateTime.now().add(const Duration(days: 7));
     var endDate = DateTime.now().add(const Duration(days: 14));
 
+    final l10n = VidyalayaLocalizations.of(context);
+    final formKey = GlobalKey<FormState>();
+    var submitted = false;
     final created = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -125,85 +128,101 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
           title: const Text('Create School Exam'),
           content: SizedBox(
             width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: selectedYearId,
-                  decoration: const InputDecoration(
-                    labelText: 'Academic Year',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: _academicYears
-                      .map((y) => DropdownMenuItem(
-                            value: y['id'].toString(),
-                            child: Text(y['name']?.toString() ?? 'Academic Year'),
-                          ))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => selectedYearId = v);
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Exam Name (e.g., Half Yearly Exam)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: codeCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Exam Code (e.g., HY-2026)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.date_range, size: 16),
-                        label: Text('Start: ${formatIsoDate(startDate)}'),
-                        onPressed: () async {
-                          final picked = await showDatePicker(
-                            context: ctx,
-                            initialDate: startDate,
-                            firstDate: DateTime(2024),
-                            lastDate: DateTime(2030),
-                          );
-                          if (picked != null) setDialogState(() => startDate = picked);
-                        },
-                      ),
+            child: Form(
+              key: formKey,
+              autovalidateMode: submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedYearId,
+                    validator: AppValidators.requiredSelection<String>(l10n),
+                    decoration: const InputDecoration(
+                      labelText: 'Academic Year *',
+                      border: OutlineInputBorder(),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.date_range, size: 16),
-                        label: Text('End: ${formatIsoDate(endDate)}'),
-                        onPressed: () async {
-                          final picked = await showDatePicker(
-                            context: ctx,
-                            initialDate: endDate.isBefore(startDate) ? startDate : endDate,
-                            firstDate: startDate,
-                            lastDate: DateTime(2030),
-                          );
-                          if (picked != null) setDialogState(() => endDate = picked);
-                        },
-                      ),
+                    items: _academicYears
+                        .map((y) => DropdownMenuItem(
+                              value: y['id'].toString(),
+                              child: Text(y['name']?.toString() ?? 'Academic Year'),
+                            ))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setDialogState(() => selectedYearId = v);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: nameCtrl,
+                    validator: AppValidators.required(l10n),
+                    decoration: const InputDecoration(
+                      labelText: 'Exam Name (e.g., Half Yearly Exam) *',
+                      border: OutlineInputBorder(),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: codeCtrl,
+                    inputFormatters: AppInputFormatters.code,
+                    validator: AppValidators.code(l10n),
+                    decoration: const InputDecoration(
+                      labelText: 'Exam Code (e.g., HY-2026) *',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.date_range, size: 16),
+                          label: Text('Start: ${formatIsoDate(startDate)}'),
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: startDate,
+                              firstDate: DateTime(2024),
+                              lastDate: DateTime(2030),
+                            );
+                            if (picked != null) {
+                              setDialogState(() {
+                                startDate = picked;
+                                if (endDate.isBefore(startDate)) endDate = startDate;
+                              });
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.date_range, size: 16),
+                          label: Text('End: ${formatIsoDate(endDate)}'),
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: endDate.isBefore(startDate) ? startDate : endDate,
+                              firstDate: startDate,
+                              lastDate: DateTime(2030),
+                            );
+                            if (picked != null) setDialogState(() => endDate = picked);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
             FilledButton(
               onPressed: () {
-                if (nameCtrl.text.trim().isEmpty || codeCtrl.text.trim().isEmpty) return;
+                if (!(formKey.currentState?.validate() ?? false)) {
+                  setDialogState(() => submitted = true);
+                  return;
+                }
                 Navigator.pop(ctx, true);
               },
               child: const Text('Create'),

@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
 import '../../../../core/state/app_providers.dart';
 
 class AddClassDialog extends ConsumerStatefulWidget {
@@ -117,7 +118,7 @@ class _AddClassDialogState extends ConsumerState<AddClassDialog> {
                     hintText: 'e.g. Class 11 or Grade 11',
                     prefixIcon: Icon(Icons.class_outlined),
                   ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  validator: AppValidators.required(VidyalayaLocalizations.of(context)),
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -125,6 +126,7 @@ class _AddClassDialogState extends ConsumerState<AddClassDialog> {
                     Expanded(
                       child: TextFormField(
                         controller: _codeController,
+                        inputFormatters: AppInputFormatters.code,
                         decoration: const InputDecoration(
                           labelText: 'Code',
                           hintText: 'e.g. C11',
@@ -137,16 +139,13 @@ class _AddClassDialogState extends ConsumerState<AddClassDialog> {
                       child: TextFormField(
                         controller: _displayOrderController,
                         keyboardType: TextInputType.number,
+                        inputFormatters: AppInputFormatters.digitsOnly(maxLength: 3),
                         decoration: const InputDecoration(
                           labelText: 'Display Order *',
                           hintText: 'e.g. 11',
                           prefixIcon: Icon(Icons.sort),
                         ),
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) return 'Required';
-                          if (int.tryParse(v.trim()) == null) return 'Must be a number';
-                          return null;
-                        },
+                        validator: AppValidators.numberRange(VidyalayaLocalizations.of(context), 1, 999),
                       ),
                     ),
                   ],

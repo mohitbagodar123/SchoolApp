@@ -369,9 +369,10 @@ class _ExamScheduleDialogState extends State<ExamScheduleDialog> {
                   Expanded(
                     child: TextField(
                       controller: _maxCtrl,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: AppInputFormatters.decimal(),
                       decoration: InputDecoration(
-                        labelText: l10n.maxMarks,
+                        labelText: '${l10n.maxMarks} *',
                         border: const OutlineInputBorder(),
                       ),
                     ),
@@ -380,9 +381,10 @@ class _ExamScheduleDialogState extends State<ExamScheduleDialog> {
                   Expanded(
                     child: TextField(
                       controller: _passCtrl,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: AppInputFormatters.decimal(),
                       decoration: InputDecoration(
-                        labelText: l10n.passMarks,
+                        labelText: '${l10n.passMarks} *',
                         border: const OutlineInputBorder(),
                       ),
                     ),
@@ -391,9 +393,10 @@ class _ExamScheduleDialogState extends State<ExamScheduleDialog> {
                   Expanded(
                     child: TextField(
                       controller: _weightCtrl,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: AppInputFormatters.decimal(),
                       decoration: InputDecoration(
-                        labelText: l10n.weightage,
+                        labelText: '${l10n.weightage} *',
                         border: const OutlineInputBorder(),
                       ),
                     ),

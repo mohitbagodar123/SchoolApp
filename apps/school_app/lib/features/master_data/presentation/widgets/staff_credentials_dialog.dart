@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:l10n/l10n.dart';
 
 /// Displays a one-time copyable dialog with the issued staff login credentials.
 Future<void> showIssuedStaffCredentialsDialog(
@@ -153,10 +154,7 @@ Future<String?> showResetStaffCredentialsDialog(
                     ),
                     validator: (v) {
                       if (!useCustom) return null;
-                      if (v == null || v.trim().length < 8) {
-                        return 'Must be at least 8 characters';
-                      }
-                      return null;
+                      return AppValidators.minLength(VidyalayaLocalizations.of(ctx), 8)(v);
                     },
                   ),
                 ],

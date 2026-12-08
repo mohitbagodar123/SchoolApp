@@ -10,6 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  core:
+    path: ../core
   l10n:
     path: ../l10n
   skeletonizer: ^2.1.0+1

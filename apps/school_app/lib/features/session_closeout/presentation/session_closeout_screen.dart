@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 
@@ -107,83 +108,101 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
 
     final created = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Create Target Academic Year'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Session Name *',
-                  hintText: 'e.g. 2027-28',
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
+      builder: (ctx) {
+        final l10n = VidyalayaLocalizations.of(ctx);
+        final formKey = GlobalKey<FormState>();
+        var submitted = false;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: const Text('Create Target Academic Year'),
+            content: Form(
+              key: formKey,
+              autovalidateMode: submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: ctx,
-                          initialDate: startDate,
-                          firstDate: DateTime(2024),
-                          lastDate: DateTime(2035),
-                        );
-                        if (picked != null) setDialogState(() => startDate = picked);
-                      },
-                      icon: const Icon(Icons.calendar_today, size: 16),
-                      label: Text('Start: ${startDate.toIso8601String().split('T').first}'),
+                  TextFormField(
+                    controller: nameController,
+                    validator: AppValidators.required(l10n),
+                    decoration: const InputDecoration(
+                      labelText: 'Session Name *',
+                      hintText: 'e.g. 2027-28',
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: ctx,
-                          initialDate: endDate,
-                          firstDate: DateTime(2024),
-                          lastDate: DateTime(2035),
-                        );
-                        if (picked != null) setDialogState(() => endDate = picked);
-                      },
-                      icon: const Icon(Icons.calendar_today, size: 16),
-                      label: Text('End: ${endDate.toIso8601String().split('T').first}'),
-                    ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: startDate,
+                              firstDate: DateTime(2024),
+                              lastDate: DateTime(2035),
+                            );
+                            if (picked != null) {
+                              setDialogState(() {
+                                startDate = picked;
+                                if (endDate.isBefore(startDate)) endDate = startDate;
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.calendar_today, size: 16),
+                          label: Text('Start: ${startDate.toIso8601String().split('T').first}'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: endDate.isBefore(startDate) ? startDate : endDate,
+                              firstDate: startDate,
+                              lastDate: DateTime(2035),
+                            );
+                            if (picked != null) setDialogState(() => endDate = picked);
+                          },
+                          icon: const Icon(Icons.calendar_today, size: 16),
+                          label: Text('End: ${endDate.toIso8601String().split('T').first}'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: () async {
+                  if (!(formKey.currentState?.validate() ?? false)) {
+                    setDialogState(() => submitted = true);
+                    return;
+                  }
+                  final name = nameController.text.trim();
+                  try {
+                    final res = await ref.read(apiClientProvider).createAcademicYear({
+                      'name': name,
+                      'startDate': startDate.toIso8601String().split('T').first,
+                      'endDate': endDate.toIso8601String().split('T').first,
+                      'setAsCurrent': false,
+                    });
+                    _targetYearId = res['id']?.toString();
+                    if (ctx.mounted) Navigator.of(ctx).pop(true);
+                  } catch (e) {
+                    if (ctx.mounted) {
+                      ErrorPresenter.showSnackBar(ctx, e);
+                    }
+                  }
+                },
+                child: const Text('Create'),
+              ),
             ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                final name = nameController.text.trim();
-                if (name.isEmpty) return;
-                try {
-                  final res = await ref.read(apiClientProvider).createAcademicYear({
-                    'name': name,
-                    'startDate': startDate.toIso8601String().split('T').first,
-                    'endDate': endDate.toIso8601String().split('T').first,
-                    'setAsCurrent': false,
-                  });
-                  _targetYearId = res['id']?.toString();
-                  if (ctx.mounted) Navigator.of(ctx).pop(true);
-                } catch (e) {
-                  if (ctx.mounted) {
-                    ErrorPresenter.showSnackBar(ctx, e);
-                  }
-                }
-              },
-              child: const Text('Create'),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
     nameController.dispose();
 

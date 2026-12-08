@@ -3,6 +3,7 @@ import 'package:design_system/design_system.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
 import '../../../../core/state/app_providers.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import '../../../master_data/models/class_item.dart';
@@ -319,12 +320,13 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
                       Expanded(
                         child: TextFormField(
                           controller: _admNumberController,
+                          inputFormatters: AppInputFormatters.code,
                           decoration: const InputDecoration(
                             labelText: 'Admission No *',
                             hintText: 'ADM-2026-004',
                             prefixIcon: Icon(Icons.badge_outlined),
                           ),
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                          validator: AppValidators.code(VidyalayaLocalizations.of(context)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -332,6 +334,7 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
                         child: TextFormField(
                           controller: _rollNumberController,
                           keyboardType: TextInputType.number,
+                          inputFormatters: AppInputFormatters.digitsOnly(maxLength: 5),
                           decoration: const InputDecoration(
                             labelText: 'Roll Number',
                             hintText: 'e.g. 15',
@@ -351,7 +354,7 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
                             labelText: 'First Name *',
                             prefixIcon: Icon(Icons.person_outline),
                           ),
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                          validator: AppValidators.required(VidyalayaLocalizations.of(context)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -362,7 +365,7 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
                             labelText: 'Last Name *',
                             prefixIcon: Icon(Icons.person_outline),
                           ),
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                          validator: AppValidators.required(VidyalayaLocalizations.of(context)),
                         ),
                       ),
                     ],
@@ -502,18 +505,13 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
                         child: TextFormField(
                           controller: _guardianMobileController,
                           keyboardType: TextInputType.phone,
+                          inputFormatters: AppInputFormatters.indianMobile,
                           decoration: const InputDecoration(
                             labelText: 'Guardian Mobile *',
                             hintText: '10-digit mobile number',
                             prefixIcon: Icon(Icons.phone_outlined),
                           ),
-                          validator: (v) {
-                            if (v != null && v.isNotEmpty) {
-                              final digits = v.replaceAll(RegExp(r'\D'), '');
-                              if (digits.length < 10) return 'Must be 10 digits';
-                            }
-                            return null;
-                          },
+                          validator: AppValidators.indianMobile(VidyalayaLocalizations.of(context)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -521,6 +519,7 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
                         child: TextFormField(
                           controller: _guardianEmailController,
                           keyboardType: TextInputType.emailAddress,
+                          validator: AppValidators.email(VidyalayaLocalizations.of(context), isRequired: false),
                           decoration: const InputDecoration(
                             labelText: 'Guardian Email',
                             prefixIcon: Icon(Icons.email_outlined),

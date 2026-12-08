@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:l10n/l10n.dart';
 import '../../../master_data/models/class_item.dart';
 
 class FeeHeadCategoryOption {
@@ -132,6 +133,7 @@ class FeeStructureEditorDialog extends StatefulWidget {
 
 class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
   final _formKey = GlobalKey<FormState>();
+  bool _submitted = false;
   late String _selectedYearId;
   late String _selectedClassId;
   late TextEditingController _termController;
@@ -244,7 +246,10 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
   }
 
   void _submit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      setState(() => _submitted = true);
+      return;
+    }
     if (_selectedClassId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select a class.'), backgroundColor: AppColors.error),
@@ -316,6 +321,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
             Expanded(
               child: Form(
                 key: _formKey,
+                autovalidateMode: _submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
@@ -338,7 +344,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                                 : (v) {
                                     if (v != null) setState(() => _selectedClassId = v);
                                   },
-                            validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+                            validator: AppValidators.requiredSelection<String>(VidyalayaLocalizations.of(context)),
                           ),
                         ),
                         if (widget.academicYears.isNotEmpty) ...[
@@ -392,7 +398,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                                     .toList(),
                               ),
                             ),
-                            validator: (v) => (v == null || v.trim().isEmpty) ? 'Term is required' : null,
+                            validator: AppValidators.required(VidyalayaLocalizations.of(context)),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -507,7 +513,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                                       fillColor: context.surfaceColor,
                                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
-                                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                                    validator: AppValidators.required(VidyalayaLocalizations.of(context)),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -540,7 +546,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                                   child: TextFormField(
                                     controller: head.amountController,
                                     keyboardType: TextInputType.number,
-                                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                                    inputFormatters: AppInputFormatters.decimal(),
                                     decoration: InputDecoration(
                                       labelText: 'Amount (₹) *',
                                       isDense: true,
@@ -549,11 +555,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
                                     onChanged: (_) => setState(() {}),
-                                    validator: (v) {
-                                      final numVal = double.tryParse(v?.trim() ?? '');
-                                      if (numVal == null || numVal <= 0) return '> 0';
-                                      return null;
-                                    },
+                                    validator: AppValidators.positiveNumber(VidyalayaLocalizations.of(context)),
                                   ),
                                 ),
                                 IconButton(

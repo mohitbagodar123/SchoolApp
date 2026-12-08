@@ -133,88 +133,101 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
 
     final submit = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(VidyalayaLocalizations.of(context).applyLeave),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  value: category,
-                  decoration: const InputDecoration(labelText: 'Leave Category', border: OutlineInputBorder()),
-                  items: const [
-                    DropdownMenuItem(value: 'Medical', child: Text('Medical / Health')),
-                    DropdownMenuItem(value: 'FamilyEvent', child: Text('Family Event')),
-                    DropdownMenuItem(value: 'Other', child: Text('Other')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => category = v);
-                  },
-                ),
-                const SizedBox(height: 12),
-                Row(
+      builder: (ctx) {
+        final l10n = VidyalayaLocalizations.of(ctx);
+        final formKey = GlobalKey<FormState>();
+        var submitted = false;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text(l10n.applyLeave),
+            content: SizedBox(
+              width: 420,
+              child: Form(
+                key: formKey,
+                autovalidateMode: submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.date_range, size: 16),
-                        label: Text('From: ${startDate.toIso8601String().split('T').first}'),
-                        onPressed: () async {
-                          final picked = await showDatePicker(
-                            context: ctx,
-                            initialDate: startDate,
-                            firstDate: DateTime.now(),
-                            lastDate: DateTime.now().add(const Duration(days: 60)),
-                          );
-                          if (picked != null) {
-                            setDialogState(() {
-                              startDate = picked;
-                              if (endDate.isBefore(startDate)) endDate = startDate;
-                            });
-                          }
-                        },
-                      ),
+                    DropdownButtonFormField<String>(
+                      value: category,
+                      decoration: const InputDecoration(labelText: 'Leave Category *', border: OutlineInputBorder()),
+                      items: const [
+                        DropdownMenuItem(value: 'Medical', child: Text('Medical / Health')),
+                        DropdownMenuItem(value: 'FamilyEvent', child: Text('Family Event')),
+                        DropdownMenuItem(value: 'Other', child: Text('Other')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => category = v);
+                      },
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.date_range, size: 16),
-                        label: Text('To: ${endDate.toIso8601String().split('T').first}'),
-                        onPressed: () async {
-                          final picked = await showDatePicker(
-                            context: ctx,
-                            initialDate: endDate,
-                            firstDate: startDate,
-                            lastDate: DateTime.now().add(const Duration(days: 60)),
-                          );
-                          if (picked != null) setDialogState(() => endDate = picked);
-                        },
-                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.date_range, size: 16),
+                            label: Text('From: ${startDate.toIso8601String().split('T').first}'),
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: ctx,
+                                initialDate: startDate,
+                                firstDate: DateTime.now(),
+                                lastDate: DateTime.now().add(const Duration(days: 60)),
+                              );
+                              if (picked != null) {
+                                setDialogState(() {
+                                  startDate = picked;
+                                  if (endDate.isBefore(startDate)) endDate = startDate;
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.date_range, size: 16),
+                            label: Text('To: ${endDate.toIso8601String().split('T').first}'),
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: ctx,
+                                initialDate: endDate,
+                                firstDate: startDate,
+                                lastDate: DateTime.now().add(const Duration(days: 60)),
+                              );
+                              if (picked != null) setDialogState(() => endDate = picked);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: reasonCtrl,
+                      maxLines: 3,
+                      validator: AppValidators.minLength(l10n, 5),
+                      decoration: const InputDecoration(labelText: 'Reason / Note *', border: OutlineInputBorder()),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: reasonCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Reason / Note', border: OutlineInputBorder()),
-                ),
-              ],
+              ),
             ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: () {
+                  if (!(formKey.currentState?.validate() ?? false)) {
+                    setDialogState(() => submitted = true);
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                child: const Text('Submit'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () {
-                if (reasonCtrl.text.trim().isEmpty) return;
-                Navigator.pop(ctx, true);
-              },
-              child: const Text('Submit'),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
 
     if (submit != true) return;

@@ -223,6 +223,9 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
     Uint8List? pickedBytes;
     String? pickError;
 
+    final l10n = VidyalayaLocalizations.of(context);
+    final formKey = GlobalKey<FormState>();
+    var formSubmitted = false;
     final submitted = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -231,39 +234,44 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_sections.isNotEmpty) ...[
-                    DropdownButtonFormField<String>(
-                      initialValue: _sections.any((s) => s['id'] == targetSectionId)
-                          ? targetSectionId
-                          : _sections.first['id'],
-                      decoration: const InputDecoration(labelText: 'Class & Section', border: OutlineInputBorder()),
-                      items: _sections
-                          .map((s) => DropdownMenuItem(value: s['id'], child: Text(s['label'] ?? '')))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setDialogState(() => targetSectionId = v);
-                      },
+              child: Form(
+                key: formKey,
+                autovalidateMode: formSubmitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_sections.isNotEmpty) ...[
+                      DropdownButtonFormField<String>(
+                        initialValue: _sections.any((s) => s['id'] == targetSectionId)
+                            ? targetSectionId
+                            : _sections.first['id'],
+                        decoration: const InputDecoration(labelText: 'Class & Section *', border: OutlineInputBorder()),
+                        items: _sections
+                            .map((s) => DropdownMenuItem(value: s['id'], child: Text(s['label'] ?? '')))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setDialogState(() => targetSectionId = v);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    TextFormField(
+                      controller: subjectCtrl,
+                      validator: AppValidators.required(l10n),
+                      decoration: const InputDecoration(labelText: 'Subject *', border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 12),
-                  ],
-                  TextField(
-                    controller: subjectCtrl,
-                    decoration: const InputDecoration(labelText: 'Subject', border: OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: titleCtrl,
-                    decoration: const InputDecoration(labelText: 'Homework Title', border: OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: instructionsCtrl,
-                    maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Instructions / Page numbers', border: OutlineInputBorder()),
-                  ),
+                    TextFormField(
+                      controller: titleCtrl,
+                      validator: AppValidators.required(l10n),
+                      decoration: const InputDecoration(labelText: 'Homework Title *', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: instructionsCtrl,
+                      maxLines: 3,
+                      decoration: const InputDecoration(labelText: 'Instructions / Page numbers', border: OutlineInputBorder()),
+                    ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -346,13 +354,17 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                   ),
                 ],
               ),
+              ),
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
             FilledButton(
               onPressed: () {
-                if (titleCtrl.text.trim().isEmpty) return;
+                if (!(formKey.currentState?.validate() ?? false)) {
+                  setDialogState(() => formSubmitted = true);
+                  return;
+                }
                 Navigator.pop(ctx, true);
               },
               child: const Text('Publish'),

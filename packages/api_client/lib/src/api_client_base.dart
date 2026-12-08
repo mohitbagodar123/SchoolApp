@@ -1353,6 +1353,41 @@ class VidyalayaApiClient {
     return response.data ?? <int>[];
   }
 
+  Future<Map<String, dynamic>> uploadCsvImport({
+    required String type,
+    required String fileName,
+    required List<int> bytes,
+    bool isDryRun = true,
+    String? targetSchoolId,
+  }) async {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: fileName),
+    });
+    final basePath = (targetSchoolId != null && targetSchoolId.isNotEmpty)
+        ? '/api/v1/platform/schools/$targetSchoolId/imports'
+        : '/api/v1/schools/current/imports';
+    final response = await dio.post(
+      '$basePath/upload',
+      queryParameters: {
+        'type': type,
+        'isDryRun': isDryRun,
+      },
+      data: formData,
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> commitCsvImport(
+    String importJobId, {
+    String? targetSchoolId,
+  }) async {
+    final basePath = (targetSchoolId != null && targetSchoolId.isNotEmpty)
+        ? '/api/v1/platform/schools/$targetSchoolId/imports'
+        : '/api/v1/schools/current/imports';
+    final response = await dio.post('$basePath/$importJobId/commit');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   // Session-End Closeout, Promotions & Rollover
   Future<Map<String, dynamic>> getSessionReadiness(
       String academicYearId) async {

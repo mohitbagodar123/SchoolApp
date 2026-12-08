@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
 
 class ChangePasswordScreen extends ConsumerStatefulWidget {
@@ -11,6 +12,8 @@ class ChangePasswordScreen extends ConsumerStatefulWidget {
 }
 
 class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
+  final _formKey = GlobalKey<FormState>();
+  bool _submitted = false;
   final _currentCtrl = TextEditingController();
   final _newCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
@@ -25,21 +28,15 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   }
 
   Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      setState(() => _submitted = true);
+      return;
+    }
     final isParent = ref.read(authProvider).role == 'Parent';
     final current = _currentCtrl.text.trim();
     final next = _newCtrl.text.trim();
-    final confirm = _confirmCtrl.text.trim();
 
     if (isParent) {
-      final sixDigits = RegExp(r'^\d{6}$');
-      if (!sixDigits.hasMatch(current) || !sixDigits.hasMatch(next)) {
-        _showMsg('Both current and new PIN must be 6 digits.', isError: true);
-        return;
-      }
-      if (next != confirm) {
-        _showMsg('New PINs do not match.', isError: true);
-        return;
-      }
       final ok = await ref.read(authProvider.notifier).changePin(current, next);
       if (!mounted) return;
       if (ok) {
@@ -48,15 +45,6 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         final err = ref.read(authProvider).errorMessage ?? 'Unable to update PIN.';
         _showMsg(err, isError: true);
       }
-      return;
-    }
-
-    if (current.isEmpty || next.length < 8) {
-      _showMsg('New password must be at least 8 characters.', isError: true);
-      return;
-    }
-    if (next != confirm) {
-      _showMsg('New passwords do not match.', isError: true);
       return;
     }
 
@@ -81,6 +69,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = VidyalayaLocalizations.of(context);
     final isLoading = ref.watch(authProvider.select((s) => s.isLoading));
     final isParent = ref.watch(authProvider.select((s) => s.role == 'Parent'));
 
@@ -93,76 +82,86 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Icon(Icons.lock_reset, color: AppColors.primary, size: 40),
-                    const SizedBox(height: 16),
-                    Text(
-                      isParent ? 'Set Your New 6-Digit PIN' : 'Set Your New Password',
-                      style: AppTypography.displayLarge,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      isParent
-                          ? 'Please replace the temporary onboarding PIN provided by your school before continuing.'
-                          : 'For security, please replace your temporary onboarding password before continuing.',
-                      style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    TextField(
-                      controller: _currentCtrl,
-                      obscureText: _obscure,
-                      keyboardType: isParent ? TextInputType.number : TextInputType.text,
-                      maxLength: isParent ? 6 : null,
-                      decoration: InputDecoration(
-                        labelText: isParent ? 'Current / Onboarding 6-digit PIN' : 'Temporary / Current Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
+                child: Form(
+                  key: _formKey,
+                  autovalidateMode: _submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Icon(Icons.lock_reset, color: AppColors.primary, size: 40),
+                      const SizedBox(height: 16),
+                      Text(
+                        isParent ? 'Set Your New 6-Digit PIN' : 'Set Your New Password',
+                        style: AppTypography.displayLarge,
+                        textAlign: TextAlign.center,
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _newCtrl,
-                      obscureText: _obscure,
-                      keyboardType: isParent ? TextInputType.number : TextInputType.text,
-                      maxLength: isParent ? 6 : null,
-                      decoration: InputDecoration(
-                        labelText: isParent ? 'New 6-digit PIN' : 'New Password (min 8 chars)',
-                        prefixIcon: const Icon(Icons.key_outlined),
-                        suffixIcon: IconButton(
-                          icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
-                          onPressed: () => setState(() => _obscure = !_obscure),
+                      const SizedBox(height: 8),
+                      Text(
+                        isParent
+                            ? 'Please replace the temporary onboarding PIN provided by your school before continuing.'
+                            : 'For security, please replace your temporary onboarding password before continuing.',
+                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
+                      TextFormField(
+                        controller: _currentCtrl,
+                        obscureText: _obscure,
+                        keyboardType: isParent ? TextInputType.number : TextInputType.text,
+                        inputFormatters: isParent ? AppInputFormatters.pin6 : null,
+                        maxLength: isParent ? 6 : null,
+                        validator: isParent ? AppValidators.pin6(l10n) : AppValidators.required(l10n),
+                        decoration: InputDecoration(
+                          labelText: isParent ? 'Current / Onboarding 6-digit PIN *' : 'Temporary / Current Password *',
+                          prefixIcon: const Icon(Icons.lock_outline),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _confirmCtrl,
-                      obscureText: _obscure,
-                      keyboardType: isParent ? TextInputType.number : TextInputType.text,
-                      maxLength: isParent ? 6 : null,
-                      onSubmitted: (_) => isLoading ? null : _submit(),
-                      decoration: InputDecoration(
-                        labelText: isParent ? 'Confirm New 6-digit PIN' : 'Confirm New Password',
-                        prefixIcon: const Icon(Icons.check_circle_outline),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _newCtrl,
+                        obscureText: _obscure,
+                        keyboardType: isParent ? TextInputType.number : TextInputType.text,
+                        inputFormatters: isParent ? AppInputFormatters.pin6 : null,
+                        maxLength: isParent ? 6 : null,
+                        validator: isParent ? AppValidators.pin6(l10n) : AppValidators.minLength(l10n, 8),
+                        decoration: InputDecoration(
+                          labelText: isParent ? 'New 6-digit PIN *' : 'New Password (min 8 chars) *',
+                          prefixIcon: const Icon(Icons.key_outlined),
+                          suffixIcon: IconButton(
+                            icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
+                            onPressed: () => setState(() => _obscure = !_obscure),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton(
-                      onPressed: isLoading ? null : _submit,
-                      child: isLoading
-                          ? const AppLoader.inline(color: Colors.white, size: 20)
-                          : Text(isParent ? 'Update PIN & Continue' : 'Update Password & Continue'),
-                    ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: isLoading ? null : () => ref.read(authProvider.notifier).logout(),
-                      child: const Text('Sign Out'),
-                    ),
-                  ],
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _confirmCtrl,
+                        obscureText: _obscure,
+                        keyboardType: isParent ? TextInputType.number : TextInputType.text,
+                        inputFormatters: isParent ? AppInputFormatters.pin6 : null,
+                        maxLength: isParent ? 6 : null,
+                        validator: AppValidators.matchesController(l10n, _newCtrl),
+                        onFieldSubmitted: (_) => isLoading ? null : _submit(),
+                        decoration: InputDecoration(
+                          labelText: isParent ? 'Confirm New 6-digit PIN *' : 'Confirm New Password *',
+                          prefixIcon: const Icon(Icons.check_circle_outline),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      ElevatedButton(
+                        onPressed: isLoading ? null : _submit,
+                        child: isLoading
+                            ? const AppLoader.inline(color: Colors.white, size: 20)
+                            : Text(isParent ? 'Update PIN & Continue' : 'Update Password & Continue'),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: isLoading ? null : () => ref.read(authProvider.notifier).logout(),
+                        child: const Text('Sign Out'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

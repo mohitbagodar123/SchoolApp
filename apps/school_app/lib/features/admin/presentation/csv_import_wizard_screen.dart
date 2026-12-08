@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:design_system/design_system.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +11,9 @@ import '../../../core/state/app_providers.dart';
 import '../../../core/utils/file_download_helper.dart';
 
 class CsvImportWizardScreen extends ConsumerStatefulWidget {
-  const CsvImportWizardScreen({super.key});
+  final String? initialSchoolId;
+
+  const CsvImportWizardScreen({super.key, this.initialSchoolId});
 
   @override
   ConsumerState<CsvImportWizardScreen> createState() =>
@@ -24,43 +28,108 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
   bool _isCommitting = false;
   bool _hasCommitted = false;
   bool _isDownloadingTemplate = false;
+  bool _isLoadingSchools = false;
 
-  // Selected sample file state
-  String _selectedFileName = 'dps_students_batch_2026.csv';
-  int _fileSizeBytes = 48512;
-  bool _hasFileSelected = true;
+  // SuperAdmin target school selection
+  List<Map<String, dynamic>> _schools = [];
+  String? _selectedSchoolId;
 
-  // Simulated validation results
-  int _totalRows = 150;
-  int _validRows = 147;
-  int _errorRows = 3;
+  // Selected file state
+  String? _selectedFileName;
+  Uint8List? _selectedFileBytes;
+  int _fileSizeBytes = 0;
 
-  final List<Map<String, dynamic>> _sampleErrors = [
-    {
-      'rowNumber': 4,
-      'columnName': 'GuardianPhone',
-      'errorCode': 'INVALID_PHONE_FORMAT',
-      'errorMessage':
-          'Must be a 10-digit Indian mobile number starting with 6-9',
-      'rawValue': '98765',
-    },
-    {
-      'rowNumber': 12,
-      'columnName': 'DateOfBirth',
-      'errorCode': 'INVALID_DATE',
-      'errorMessage':
-          "Invalid date value '31-02-2012'. February 31st does not exist",
-      'rawValue': '31-02-2012',
-    },
-    {
-      'rowNumber': 45,
-      'columnName': 'AdmissionNumber',
-      'errorCode': 'DUPLICATE_KEY',
-      'errorMessage':
-          "Admission number 'ADM-2026-045' already exists in school records",
-      'rawValue': 'ADM-2026-045',
-    },
-  ];
+  // Backend job & validation results
+  String? _importJobId;
+  int _totalRows = 0;
+  int _validRows = 0;
+  int _errorRows = 0;
+  int _createdCount = 0;
+  int _updatedCount = 0;
+  List<Map<String, dynamic>> _validationErrors = [];
+  List<Map<String, dynamic>> _provisionedCredentials = [];
+
+  bool get _hasFileSelected =>
+      _selectedFileName != null &&
+      _selectedFileBytes != null &&
+      _selectedFileBytes!.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedSchoolId = widget.initialSchoolId;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ref.read(authProvider).isSuperAdmin) {
+        _loadSchools();
+      }
+    });
+  }
+
+  Future<void> _loadSchools() async {
+    setState(() => _isLoadingSchools = true);
+    try {
+      final list = await ref.read(apiClientProvider).getPlatformSchoolsSummary();
+      if (!mounted) return;
+      final schools = list.cast<Map<String, dynamic>>();
+      setState(() {
+        _schools = schools;
+        if (_selectedSchoolId == null && schools.isNotEmpty) {
+          _selectedSchoolId =
+              (schools.first['schoolId'] ?? schools.first['id'])?.toString();
+        }
+        _isLoadingSchools = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isLoadingSchools = false);
+      ErrorPresenter.showSnackBar(
+        context,
+        error,
+        fallback: 'Could not load the schools list.',
+      );
+    }
+  }
+
+  Future<void> _pickCsvFile() async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['csv'],
+      );
+      if (files.isEmpty) return;
+
+      final file = files.first;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('The selected CSV file is empty or unreadable.'),
+            backgroundColor: AppColors.warning,
+          ),
+        );
+        return;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _selectedFileName = file.name;
+        _selectedFileBytes = bytes;
+        _fileSizeBytes = bytes.length;
+        _importJobId = null;
+        _validationErrors = [];
+        _provisionedCredentials = [];
+      });
+    } catch (error) {
+      if (mounted) {
+        ErrorPresenter.showSnackBar(
+          context,
+          error,
+          fallback: 'Could not open the selected CSV file.',
+        );
+      }
+    }
+  }
 
   Future<void> _downloadTemplate() async {
     setState(() => _isDownloadingTemplate = true);
@@ -85,41 +154,201 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
         ),
       );
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ErrorPresenter.showSnackBar(context, error,
             fallback: 'Could not download the CSV template.');
+      }
     } finally {
       if (mounted) setState(() => _isDownloadingTemplate = false);
     }
   }
 
   Future<void> _runValidation() async {
+    if (!_hasFileSelected) return;
+    final isSuperAdmin = ref.read(authProvider).isSuperAdmin;
+    if (isSuperAdmin &&
+        (_selectedSchoolId == null || _selectedSchoolId!.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a target school before importing.'),
+          backgroundColor: AppColors.warning,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isValidating = true);
-    await Future.delayed(const Duration(milliseconds: 900));
-    if (!mounted) return;
-    setState(() {
-      _isValidating = false;
-      _currentStep = 1;
-    });
+    try {
+      final res = await ref.read(apiClientProvider).uploadCsvImport(
+            type: _selectedType,
+            fileName: _selectedFileName!,
+            bytes: _selectedFileBytes!,
+            isDryRun: _isDryRun,
+            targetSchoolId: isSuperAdmin ? _selectedSchoolId : null,
+          );
+      if (!mounted) return;
+
+      final errors = (res['errors'] as List<dynamic>? ?? const [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      final creds =
+          (res['provisionedCredentials'] as List<dynamic>? ?? const [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+      final totalRows = (res['totalRows'] as num?)?.toInt() ?? 0;
+      final successRows = (res['successRows'] as num?)?.toInt() ?? 0;
+      final errorRows = (res['errorRows'] as num?)?.toInt() ?? errors.length;
+
+      setState(() {
+        _importJobId = res['id']?.toString();
+        _totalRows = totalRows;
+        _validRows = successRows;
+        _errorRows = errorRows;
+        _validationErrors = errors;
+        _provisionedCredentials = creds;
+        _isValidating = false;
+        if (!_isDryRun && errorRows == 0) {
+          _createdCount = successRows;
+          _updatedCount = 0;
+          _hasCommitted = true;
+          _currentStep = 2;
+        } else {
+          _currentStep = 1;
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isValidating = false);
+      ErrorPresenter.showSnackBar(
+        context,
+        error,
+        fallback: 'Could not validate the CSV file. Please check the format and try again.',
+      );
+    }
   }
 
   Future<void> _commitImport() async {
-    setState(() => _isCommitting = true);
-    await Future.delayed(const Duration(milliseconds: 1200));
-    if (!mounted) return;
-    setState(() {
-      _isCommitting = false;
-      _hasCommitted = true;
-      _currentStep = 2;
-    });
+    if (_importJobId == null || _importJobId!.isEmpty) return;
+    final isSuperAdmin = ref.read(authProvider).isSuperAdmin;
 
+    setState(() => _isCommitting = true);
+    try {
+      final res = await ref.read(apiClientProvider).commitCsvImport(
+            _importJobId!,
+            targetSchoolId: isSuperAdmin ? _selectedSchoolId : null,
+          );
+      if (!mounted) return;
+
+      final creds =
+          (res['provisionedCredentials'] as List<dynamic>? ?? const [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+      final created = (res['createdCount'] as num?)?.toInt() ?? _validRows;
+      final updated = (res['updatedCount'] as num?)?.toInt() ?? 0;
+
+      setState(() {
+        _isCommitting = false;
+        _hasCommitted = true;
+        _createdCount = created;
+        _updatedCount = updated;
+        _provisionedCredentials = creds;
+        _currentStep = 2;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Import committed: $created created, $updated updated.',
+          ),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isCommitting = false);
+      ErrorPresenter.showSnackBar(
+        context,
+        error,
+        fallback: 'Could not commit the CSV import.',
+      );
+    }
+  }
+
+  String _escapeCsv(String? value) {
+    final v = value ?? '';
+    if (v.contains(',') || v.contains('"') || v.contains('\n')) {
+      return '"${v.replaceAll('"', '""')}"';
+    }
+    return v;
+  }
+
+  Future<void> _exportErrorReport() async {
+    if (_validationErrors.isEmpty) return;
+    final buffer = StringBuffer('RowNumber,ColumnName,ErrorCode,ErrorMessage,RawValue\n');
+    for (final err in _validationErrors) {
+      buffer.writeln([
+        err['rowNumber']?.toString() ?? '',
+        _escapeCsv(err['columnName']?.toString()),
+        _escapeCsv(err['errorCode']?.toString()),
+        _escapeCsv(err['errorMessage']?.toString()),
+        _escapeCsv(err['rawValue']?.toString()),
+      ].join(','));
+    }
+    final bytes = Uint8List.fromList(utf8.encode(buffer.toString()));
+    final saved = await saveDownloadedBytes('import_errors.csv', bytes);
+    if (!mounted || saved == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text(
-            'Atomic import committed! 147 student records created in database.'),
+        content: Text('Error report saved as import_errors.csv.'),
         backgroundColor: AppColors.success,
       ),
     );
+  }
+
+  Future<void> _downloadCredentialsCsv() async {
+    if (_provisionedCredentials.isEmpty) return;
+    final buffer = StringBuffer('Role,Name,LoginIdentifier,TemporaryPasswordOrPin,MustChangeOnFirstLogin\n');
+    for (final c in _provisionedCredentials) {
+      buffer.writeln([
+        _escapeCsv(c['role']?.toString()),
+        _escapeCsv(c['name']?.toString()),
+        _escapeCsv(c['identifier']?.toString()),
+        _escapeCsv(c['temporarySecret']?.toString()),
+        c['mustChangeOnFirstLogin']?.toString() ?? 'true',
+      ].join(','));
+    }
+    final bytes = Uint8List.fromList(utf8.encode(buffer.toString()));
+    final saved = await saveDownloadedBytes(
+      '${_selectedType.toLowerCase()}_login_credentials.csv',
+      bytes,
+    );
+    if (!mounted || saved == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Login credentials CSV saved. Share securely with users.'),
+        backgroundColor: AppColors.success,
+      ),
+    );
+  }
+
+  String _selectedSchoolName() {
+    if (_selectedSchoolId == null) return 'Current School';
+    for (final s in _schools) {
+      final id = (s['schoolId'] ?? s['id'])?.toString();
+      if (id == _selectedSchoolId) {
+        return (s['schoolName'] ?? s['name'] ?? 'Selected School').toString();
+      }
+    }
+    return 'Selected School';
+  }
+
+  void _exitWizard() {
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    final isSuperAdmin = ref.read(authProvider).isSuperAdmin;
+    context.go(isSuperAdmin ? '/platform/schools' : '/dashboard');
   }
 
   @override
@@ -134,7 +363,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
             if (_currentStep > 0 && !_hasCommitted) {
               setState(() => _currentStep--);
             } else {
-              context.go('/dashboard');
+              _exitWizard();
             }
           },
         ),
@@ -260,6 +489,40 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (ref.watch(authProvider).isSuperAdmin) ...[
+              const Text('0. Select Target School',
+                  style: AppTypography.titleMedium),
+              const SizedBox(height: 8),
+              if (_isLoadingSchools)
+                const LinearProgressIndicator()
+              else if (_schools.isEmpty)
+                Text(
+                  'No schools found. Onboard a school first before importing records.',
+                  style: AppTypography.bodySmall
+                      .copyWith(color: AppColors.warning),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  value: _selectedSchoolId,
+                  decoration: const InputDecoration(
+                    labelText: 'Target School',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.account_balance_outlined),
+                  ),
+                  items: _schools.map((s) {
+                    final id = (s['schoolId'] ?? s['id']).toString();
+                    final name =
+                        (s['schoolName'] ?? s['name'] ?? 'School').toString();
+                    final code = (s['code'] ?? '').toString();
+                    return DropdownMenuItem<String>(
+                      value: id,
+                      child: Text(code.isNotEmpty ? '$name ($code)' : name),
+                    );
+                  }).toList(),
+                  onChanged: (val) => setState(() => _selectedSchoolId = val),
+                ),
+              const SizedBox(height: 24),
+            ],
             const Text('1. Select Data Entity to Import',
                 style: AppTypography.titleMedium),
             const SizedBox(height: 8),
@@ -327,7 +590,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                   ),
                   const SizedBox(height: 12),
                   if (_hasFileSelected) ...[
-                    Text(_selectedFileName,
+                    Text(_selectedFileName ?? '',
                         style: AppTypography.titleMedium
                             .copyWith(color: AppColors.primary)),
                     const SizedBox(height: 4),
@@ -337,30 +600,25 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                           .copyWith(color: context.textSecondaryColor),
                     ),
                     const SizedBox(height: 16),
-                    OutlinedButton(
-                      onPressed: () {
-                        setState(() {
-                          _selectedFileName =
-                              'dps_students_corrected_batch.csv';
-                          _errorRows = 0;
-                          _validRows = 150;
-                        });
-                      },
-                      child: const Text('Replace With Clean File'),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.swap_horiz, size: 18),
+                      onPressed: _pickCsvFile,
+                      label: const Text('Choose Different File'),
                     ),
                   ] else ...[
-                    const Text('Drag & drop your CSV file here, or browse',
+                    const Text('Select your CSV file to upload and validate',
                         style: AppTypography.bodyMedium),
                     const SizedBox(height: 6),
                     Text(
-                      'Supported format: .csv (Max 10 MB, up to 5,000 rows per batch)',
+                      'Supported format: .csv (Max 5 MB per batch)',
                       style: AppTypography.bodySmall
                           .copyWith(color: AppColors.textMuted),
                     ),
                     const SizedBox(height: 16),
-                    FilledButton.tonal(
-                      onPressed: () => setState(() => _hasFileSelected = true),
-                      child: const Text('Browse Files'),
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.folder_open_outlined, size: 18),
+                      onPressed: _pickCsvFile,
+                      label: const Text('Browse CSV File'),
                     ),
                   ],
                 ],
@@ -388,7 +646,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 OutlinedButton(
-                  onPressed: () => context.go('/dashboard'),
+                  onPressed: _exitWizard,
                   child: const Text('Cancel'),
                 ),
                 const SizedBox(width: 12),
@@ -507,19 +765,10 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                 ),
               ),
               if (hasBlockingErrors)
-                FilledButton.tonal(
-                  onPressed: () {
-                    setState(() {
-                      _errorRows = 0;
-                      _validRows = 150;
-                    });
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text(
-                              'Simulated file correction: 0 errors remaining.')),
-                    );
-                  },
-                  child: const Text('Fix Sample Errors'),
+                FilledButton.tonalIcon(
+                  icon: const Icon(Icons.upload_file, size: 18),
+                  onPressed: () => setState(() => _currentStep = 0),
+                  label: const Text('Re-upload Corrected CSV'),
                 ),
             ],
           ),
@@ -548,13 +797,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                       OutlinedButton.icon(
                         icon: const Icon(Icons.download, size: 16),
                         label: const Text('Export Error Report (CSV)'),
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content:
-                                    Text('Exporting import_errors.csv...')),
-                          );
-                        },
+                        onPressed: _exportErrorReport,
                       ),
                     ],
                   ),
@@ -581,20 +824,22 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                             label: Text('Raw Value',
                                 style: TextStyle(fontWeight: FontWeight.bold))),
                       ],
-                      rows: _sampleErrors.map((err) {
+                      rows: _validationErrors.map((err) {
                         return DataRow(cells: [
-                          DataCell(Text('Row ${err['rowNumber']}',
+                          DataCell(Text('Row ${err['rowNumber'] ?? ''}',
                               style: const TextStyle(
                                   fontWeight: FontWeight.w600))),
                           DataCell(Chip(
-                            label: Text(err['columnName'] as String,
+                            label: Text(
+                                (err['columnName'] ?? '-').toString(),
                                 style: const TextStyle(fontSize: 12)),
                             visualDensity: VisualDensity.compact,
                           )),
-                          DataCell(Text(err['errorCode'] as String,
+                          DataCell(Text((err['errorCode'] ?? '').toString(),
                               style: const TextStyle(
                                   color: AppColors.error, fontSize: 13))),
-                          DataCell(Text(err['errorMessage'] as String,
+                          DataCell(Text(
+                              (err['errorMessage'] ?? '').toString(),
                               style: const TextStyle(fontSize: 13))),
                           DataCell(Container(
                             padding: const EdgeInsets.symmetric(
@@ -605,7 +850,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                               border: Border.all(color: context.borderColor),
                             ),
                             child: Text(
-                              err['rawValue'] as String,
+                              (err['rawValue'] ?? '').toString(),
                               style: const TextStyle(
                                   fontFamily: 'monospace', fontSize: 12),
                             ),
@@ -676,7 +921,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                 style: AppTypography.displayLarge),
             const SizedBox(height: 8),
             Text(
-              '$_validRows student records, parent links, and user credentials have been created in the database.',
+              '$_createdCount created and $_updatedCount updated in the database.',
               textAlign: TextAlign.center,
               style: AppTypography.bodyMedium
                   .copyWith(color: context.textSecondaryColor),
@@ -693,22 +938,64 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
               ),
               child: Column(
                 children: [
-                  _SummaryRow(
-                      label: 'Target School', value: 'Delhi Public School'),
-                  const Divider(height: 20),
-                  _SummaryRow(label: 'Academic Year', value: '2026-2027'),
-                  const Divider(height: 20),
+                  if (ref.watch(authProvider).isSuperAdmin) ...[
+                    _SummaryRow(
+                        label: 'Target School', value: _selectedSchoolName()),
+                    const Divider(height: 20),
+                  ],
                   _SummaryRow(label: 'Entity Type', value: _selectedType),
                   const Divider(height: 20),
                   _SummaryRow(
-                      label: 'Total Enrolled', value: '$_validRows Students'),
+                      label: 'Records Processed',
+                      value: '$_createdCount created, $_updatedCount updated'),
                   const Divider(height: 20),
                   _SummaryRow(
-                      label: 'Guardian Logins Created',
-                      value: '$_validRows accounts (share the PIN securely)'),
+                      label: 'New Login Accounts',
+                      value: _provisionedCredentials.isEmpty
+                          ? '0 new accounts (existing logins kept)'
+                          : '${_provisionedCredentials.length} accounts (must change on first login)'),
                 ],
               ),
             ),
+            if (_provisionedCredentials.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.key_outlined, color: AppColors.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('One-Time Login Credentials Ready',
+                              style: AppTypography.titleSmall),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Download this CSV now and share credentials securely. Passwords/PINs are not stored in plaintext.',
+                            style: AppTypography.bodySmall
+                                .copyWith(color: context.textSecondaryColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    FilledButton.icon(
+                      icon: const Icon(Icons.download, size: 18),
+                      label: const Text('Download Credentials CSV'),
+                      onPressed: _downloadCredentialsCsv,
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 32),
 
             // Action Buttons
@@ -724,14 +1011,21 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                     setState(() {
                       _currentStep = 0;
                       _hasCommitted = false;
-                      _selectedFileName = 'dps_students_batch_2.csv';
+                      _selectedFileName = null;
+                      _selectedFileBytes = null;
+                      _fileSizeBytes = 0;
+                      _importJobId = null;
+                      _validationErrors = [];
+                      _provisionedCredentials = [];
                     });
                   },
                 ),
                 FilledButton.icon(
                   icon: const Icon(Icons.dashboard),
-                  label: const Text('Return to Admin Dashboard'),
-                  onPressed: () => context.go('/dashboard'),
+                  label: Text(ref.watch(authProvider).isSuperAdmin
+                      ? 'Return to Schools Console'
+                      : 'Return to Admin Dashboard'),
+                  onPressed: _exitWizard,
                 ),
               ],
             ),

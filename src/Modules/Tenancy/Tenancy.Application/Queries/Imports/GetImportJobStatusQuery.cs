@@ -7,24 +7,33 @@ using School.Tenancy.Contracts.DTOs;
 
 namespace School.Tenancy.Application.Queries.Imports;
 
-public record GetImportJobStatusQuery(Guid ImportJobId) : IQuery<ImportJobDto>;
+public record GetImportJobStatusQuery(Guid ImportJobId, Guid? TargetSchoolId = null) : IQuery<ImportJobDto>;
 
 public class GetImportJobStatusQueryHandler : IQueryHandler<GetImportJobStatusQuery, ImportJobDto>
 {
     private readonly ITenancyDbContext _db;
     private readonly ITenantContext _tenantContext;
+    private readonly ISystemScope? _systemScope;
 
-    public GetImportJobStatusQueryHandler(ITenancyDbContext db, ITenantContext tenantContext)
+    public GetImportJobStatusQueryHandler(
+        ITenancyDbContext db,
+        ITenantContext tenantContext,
+        ISystemScope? systemScope = null)
     {
         _db = db;
         _tenantContext = tenantContext;
+        _systemScope = systemScope;
     }
 
     public async Task<Result<ImportJobDto>> HandleAsync(GetImportJobStatusQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var tenantId = _tenantContext.TenantId;
+        using var scope = query.TargetSchoolId.HasValue
+            ? _systemScope?.Begin("Platform SuperAdmin CSV import status check")
+            : null;
+
+        var tenantId = query.TargetSchoolId ?? _tenantContext.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return Result<ImportJobDto>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context is required."));

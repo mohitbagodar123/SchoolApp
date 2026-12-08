@@ -86,34 +86,59 @@ class StudentMarkCard extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             // Marks input field
-            SizedBox(
-              width: 76,
-              height: 44,
-              child: TextField(
-                controller: row.controller,
-                enabled: !isReadOnly && !row.isAbsent && !row.isExempt,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                textAlign: TextAlign.center,
-                style: AppTypography.titleSmall.copyWith(fontWeight: FontWeight.bold),
-                decoration: InputDecoration(
-                  hintText: '0-${maxMarks.toInt()}',
-                  hintStyle: const TextStyle(fontSize: 12),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                ],
-                onChanged: (val) {
-                  final numVal = double.tryParse(val);
-                  if (numVal != null && numVal <= maxMarks && numVal >= 0) {
-                    row.marksObtained = numVal;
-                  } else if (val.isEmpty) {
-                    row.marksObtained = null;
-                  }
-                  onStateChanged();
-                },
-              ),
+            Builder(
+              builder: (context) {
+                final rawText = row.controller.text.trim();
+                final parsedVal = double.tryParse(rawText);
+                final isOutOfRange = rawText.isNotEmpty &&
+                    !row.isAbsent &&
+                    !row.isExempt &&
+                    (parsedVal == null || parsedVal < 0 || parsedVal > maxMarks);
+                return SizedBox(
+                  width: 76,
+                  height: 44,
+                  child: TextField(
+                    controller: row.controller,
+                    enabled: !isReadOnly && !row.isAbsent && !row.isExempt,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    textAlign: TextAlign.center,
+                    style: AppTypography.titleSmall.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: isOutOfRange ? AppColors.error : null,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: '0-${maxMarks.toInt()}',
+                      hintStyle: const TextStyle(fontSize: 12),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: isOutOfRange ? AppColors.error : AppColors.border,
+                          width: isOutOfRange ? 2 : 1,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: isOutOfRange ? AppColors.error : AppColors.primary,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    inputFormatters: AppInputFormatters.decimal(),
+                    onChanged: (val) {
+                      final numVal = double.tryParse(val);
+                      if (numVal != null && numVal <= maxMarks && numVal >= 0) {
+                        row.marksObtained = numVal;
+                      } else if (val.isEmpty) {
+                        row.marksObtained = null;
+                      }
+                      onStateChanged();
+                    },
+                  ),
+                );
+              },
             ),
             const SizedBox(width: 10),
             // Live grade chip

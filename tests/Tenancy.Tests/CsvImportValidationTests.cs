@@ -2,9 +2,11 @@ using System.Text;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using School.Identity.Contracts;
 using School.Records.Contracts;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Outbox;
+using School.SharedKernel.Primitives;
 using School.Tenancy.Application.Commands.Imports;
 using School.Tenancy.Domain.Entities;
 using School.Tenancy.Domain.Events;
@@ -259,16 +261,109 @@ public class CsvImportValidationTests
         (await db.Sections.CountAsync()).Should().Be(1);
     }
 
+    [Fact]
+    public async Task Commit_WithTargetSchoolId_ProvisionsNewCredentials_AndSkipsExisting()
+    {
+        // Arrange: SuperAdmin has no TenantContext, passes TargetSchoolId
+        var (db, targetSchoolId) = CreateDbContext();
+        var unsetTenantContext = new TenantContext();
+        var outbox = new FakeOutboxWriter();
+        var parser = new CsvImportParser(NullLogger<CsvImportParser>.Instance);
+        var fakeSystemScope = new FakeSystemScope();
+        var fakeRecordsImport = new FakeRecordsImportService
+        {
+            GuardiansToReturn =
+            [
+                new ImportedGuardianInfo(Guid.NewGuid(), "Vikram Sharma", "+919876543210", null),
+                new ImportedGuardianInfo(Guid.NewGuid(), "Existing Parent", "+919876543299", null),
+            ]
+        };
+        var fakeProvisioning = new FakeUserProvisioningService(existingMobiles: ["+919876543299"]);
+
+        var csv = """
+                  AdmissionNumber,FirstName,LastName,RollNumber,Class,Section,DateOfBirth,Gender,GuardianName,GuardianRelationship,GuardianMobile,Address
+                  ADM-001,Aarav,Sharma,1,Class 10,A,2010-08-15,Male,Vikram Sharma,Father,+919876543210,Bokaro
+                  ADM-002,Riya,Verma,2,Class 10,A,2010-09-10,Female,Existing Parent,Mother,+919876543299,Bokaro
+                  """;
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+        var uploadHandler = new UploadImportFileCommandHandler(
+            db, unsetTenantContext, parser, NullLogger<UploadImportFileCommandHandler>.Instance,
+            fakeRecordsImport, fakeSystemScope, fakeProvisioning);
+        var uploadResult = await uploadHandler.HandleAsync(
+            new UploadImportFileCommand("Students", "students.csv", stream, IsDryRun: true, TargetSchoolId: targetSchoolId));
+        uploadResult.IsSuccess.Should().BeTrue();
+
+        var commitHandler = new CommitImportCommandHandler(
+            db, unsetTenantContext, outbox, NullLogger<CommitImportCommandHandler>.Instance,
+            fakeRecordsImport, fakeSystemScope, fakeProvisioning);
+
+        // Act
+        var commitResult = await commitHandler.HandleAsync(
+            new CommitImportCommand(uploadResult.Value.Id, TargetSchoolId: targetSchoolId));
+
+        // Assert
+        commitResult.IsSuccess.Should().BeTrue();
+        commitResult.Value.ProvisionedCredentials.Should().HaveCount(1);
+        commitResult.Value.ProvisionedCredentials[0].Identifier.Should().Be("+919876543210");
+        commitResult.Value.ProvisionedCredentials[0].Role.Should().Be("Parent");
+        commitResult.Value.ProvisionedCredentials[0].TemporarySecret.Should().Be("654321");
+        fakeSystemScope.BeginCount.Should().BeGreaterThanOrEqualTo(2);
+    }
+
+    private sealed class FakeSystemScope : ISystemScope
+    {
+        public bool IsActive { get; private set; }
+        public string Reason { get; private set; } = string.Empty;
+        public int BeginCount { get; private set; }
+
+        public IDisposable Begin(string reason)
+        {
+            IsActive = true;
+            Reason = reason;
+            BeginCount++;
+            return this;
+        }
+
+        public void Dispose() => IsActive = false;
+    }
+
+    private sealed class FakeUserProvisioningService(IEnumerable<string>? existingMobiles = null) : IUserProvisioningService
+    {
+        private readonly HashSet<string> _existingMobiles = new(existingMobiles ?? [], StringComparer.OrdinalIgnoreCase);
+
+        public Task<Result<ProvisionedPrincipalDto>> ProvisionSchoolPrincipalAsync(Guid tenantId, string email, string mobile, string? temporaryPassword = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<ProvisionedPrincipalDto>> ResetSchoolPrincipalPasswordAsync(Guid tenantId, string? temporaryPassword = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<ProvisionStaffAccountResult>> ProvisionOrResetStaffAsync(ProvisionStaffAccountRequest request, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<ProvisionStaffAccountResult>.Success(
+                new ProvisionStaffAccountResult(Guid.NewGuid(), Guid.NewGuid(), request.Email, "TempPass123!", true, false)));
+
+        public Task<Result<ProvisionParentAccountResult>> ProvisionOrResetParentAsync(ProvisionParentAccountRequest request, CancellationToken cancellationToken = default)
+        {
+            var isExisting = _existingMobiles.Contains(request.Mobile);
+            return Task.FromResult(Result<ProvisionParentAccountResult>.Success(
+                new ProvisionParentAccountResult(Guid.NewGuid(), Guid.NewGuid(), request.Mobile, isExisting ? null : "654321", true, isExisting)));
+        }
+
+        public Task SuspendStaffMembershipAsync(Guid tenantId, Guid staffId, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+    }
+
     private sealed class FakeRecordsImportService : IRecordsImportService
     {
         public List<StudentImportRowDto> ImportedStudents { get; } = [];
         public List<StaffImportRowDto> ImportedStaff { get; } = [];
         public List<GuardianImportRowDto> ImportedGuardians { get; } = [];
+        public List<ImportedGuardianInfo>? GuardiansToReturn { get; init; }
 
         public Task<ImportApplyResultDto> ImportStudentsAsync(Guid tenantId, IReadOnlyList<StudentImportRowDto> rows, CancellationToken cancellationToken = default)
         {
             ImportedStudents.AddRange(rows);
-            return Task.FromResult(new ImportApplyResultDto(rows.Count, 0));
+            return Task.FromResult(new ImportApplyResultDto(rows.Count, 0, Guardians: GuardiansToReturn));
         }
 
         public Task<ImportApplyResultDto> ImportStaffAsync(Guid tenantId, IReadOnlyList<StaffImportRowDto> rows, CancellationToken cancellationToken = default)
