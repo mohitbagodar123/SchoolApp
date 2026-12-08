@@ -11,6 +11,7 @@ services:
       - "443:443"
     environment:
       WEB_DOMAIN: ${WEB_DOMAIN:?WEB_DOMAIN is required}
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
       API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -21,6 +22,8 @@ services:
         condition: service_healthy
       website:
         condition: service_started
+      app:
+        condition: service_started
 
   website:
     build:
@@ -28,6 +31,16 @@ services:
       dockerfile: Dockerfile
     image: vidyalaya-website:latest
     container_name: vidyalaya-website
+    restart: always
+
+  app:
+    build:
+      context: ../..
+      dockerfile: apps/school_app/Dockerfile.web
+      args:
+        API_BASE_URL: "https://${API_DOMAIN:?API_DOMAIN is required}"
+    image: vidyalaya-flutter-web:latest
+    container_name: vidyalaya-app-web
     restart: always
 
   api:
@@ -48,6 +61,7 @@ services:
       Firebase__ServiceAccountJsonPath: /run/secrets/firebase-service-account.json
       Cors__AllowedOrigins__0: "https://${WEB_DOMAIN:?WEB_DOMAIN is required}"
       Cors__AllowedOrigins__1: "https://www.${WEB_DOMAIN:?WEB_DOMAIN is required}"
+      Cors__AllowedOrigins__2: "https://${APP_DOMAIN:?APP_DOMAIN is required}"
       Fees__WebhookSecret: "${FEES_WEBHOOK_SECRET:?FEES_WEBHOOK_SECRET is required}"
       Security__EncryptionKey: "${DATA_ENCRYPTION_KEY:?DATA_ENCRYPTION_KEY is required}"
       Storage__LocalUploadsPath: /var/lib/vidyalaya/uploads

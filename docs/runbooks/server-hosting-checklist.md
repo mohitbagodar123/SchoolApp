@@ -13,25 +13,25 @@ Step-by-step checklist for hosting the **Public Website**, **Flutter Web / Mobil
 ---
 
 ## Step 2: Prepare the Server (Ubuntu 24.04 / Debian 12)
-- [ ] Install Docker & Docker Compose plugin (`curl -fsSL https://get.docker.com | sh` and `sudo usermod -aG docker $USER`)
-- [ ] Open firewall ports `22`, `80`, `443` (`sudo ufw allow 22,80,443/tcp && sudo ufw enable`)
-- [ ] Clone the repository to `/opt/vidyalaya`
+- [x] Install Docker & Docker Compose plugin (`curl -fsSL https://get.docker.com | sh` and `sudo usermod -aG docker $USER`)
+- [x] Open firewall ports `22`, `80`, `443` (`sudo ufw allow 22,80,443/tcp && sudo ufw enable`)
+- [x] Clone the repository to `/opt/vidyalaya`
 
 ---
 
 ## Step 3: Configure Secrets & Environment (`.env`)
-- [ ] Copy `infra/server/.env.example` to `infra/server/.env`
-- [ ] Set strong database passwords (`DB_POSTGRES_PASSWORD`, `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD`, `DB_BYPASS_PASSWORD`)
-- [ ] Set `JWT_SIGNING_KEY`, `FEES_WEBHOOK_SECRET`, and `DATA_ENCRYPTION_KEY` (each `openssl rand -base64 32`)
-- [ ] Set `WEB_DOMAIN`, `API_DOMAIN`, `APP_DOMAIN`, `JWT_ISSUER`, and `JWT_AUDIENCE`
-- [ ] Configure `SuperAdmin__Email`, `SuperAdmin__Password`, `SuperAdmin__MasterPin`, and `SuperAdmin__Mobile`
-- [ ] Place Firebase service account JSON at `FIREBASE_SERVICE_ACCOUNT_FILE` (or `{}` placeholder if not using FCM yet)
+- [x] Copy `infra/server/.env.example` to `infra/server/.env`
+- [x] Set strong database passwords (`DB_POSTGRES_PASSWORD`, `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD`, `DB_BYPASS_PASSWORD`)
+- [x] Set `JWT_SIGNING_KEY`, `FEES_WEBHOOK_SECRET`, and `DATA_ENCRYPTION_KEY` (each `openssl rand -base64 32`)
+- [x] Set `WEB_DOMAIN`, `API_DOMAIN`, `APP_DOMAIN`, `JWT_ISSUER`, and `JWT_AUDIENCE`
+- [x] Configure `SuperAdmin__Email`, `SuperAdmin__Password`, `SuperAdmin__MasterPin`, and `SuperAdmin__Mobile`
+- [x] Place Firebase service account JSON at `FIREBASE_SERVICE_ACCOUNT_FILE` (or `{}` placeholder if not using FCM yet)
 
 ---
 
 ## Step 4: Configure & Build Flutter Web (`app.yourdomain.com`)
-- [ ] Update `infra/server/docker-compose.server.yml` and `infra/server/Caddyfile` to serve `APP_DOMAIN` and allow its CORS origin
-- [ ] Build Flutter Web with `--dart-define=API_BASE_URL=https://api.yourdomain.com` and place output in `infra/server/flutter_web/`
+- [x] Update `infra/server/docker-compose.server.yml` and `infra/server/Caddyfile` to serve `APP_DOMAIN` and allow its CORS origin
+- [x] Add `apps/school_app/Dockerfile.web` so Docker builds and serves Flutter Web automatically with `API_BASE_URL=https://${API_DOMAIN}`
 
 ---
 
