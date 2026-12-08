@@ -15,16 +15,19 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -v owner_pw="$DB_OWNER_PASSWORD" \
   -v app_pw="$DB_APP_PASSWORD" \
   -v bypass_pw="$DB_BYPASS_PASSWORD" <<'EOSQL'
+SELECT set_config('init.owner_pw', :'owner_pw', false);
+SELECT set_config('init.app_pw', :'app_pw', false);
+SELECT set_config('init.bypass_pw', :'bypass_pw', false);
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'school_owner') THEN
-    EXECUTE format('CREATE ROLE school_owner WITH LOGIN PASSWORD %L', :'owner_pw');
+    EXECUTE format('CREATE ROLE school_owner WITH LOGIN PASSWORD %L', current_setting('init.owner_pw'));
   END IF;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'school_app') THEN
-    EXECUTE format('CREATE ROLE school_app WITH LOGIN PASSWORD %L NOBYPASSRLS', :'app_pw');
+    EXECUTE format('CREATE ROLE school_app WITH LOGIN PASSWORD %L NOBYPASSRLS', current_setting('init.app_pw'));
   END IF;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'school_admin_bypass') THEN
-    EXECUTE format('CREATE ROLE school_admin_bypass WITH LOGIN PASSWORD %L BYPASSRLS', :'bypass_pw');
+    EXECUTE format('CREATE ROLE school_admin_bypass WITH LOGIN PASSWORD %L BYPASSRLS', current_setting('init.bypass_pw'));
   END IF;
 END $$;
 EOSQL
