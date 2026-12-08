@@ -98,7 +98,7 @@ jobs:
         working-directory: apps/school_app
         run: |
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --dart-define=API_BASE_URL=https://${{ vars.API_DOMAIN || 'api.vidyalayaa.com' }}
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
@@ -138,7 +138,7 @@ jobs:
           CMAKE_POLICY_VERSION_MINIMUM: '3.5'
         run: |
           flutter pub get
-          flutter build windows --release
+          flutter build windows --release --dart-define=API_BASE_URL=https://${{ vars.API_DOMAIN || 'api.vidyalayaa.com' }}
 
       - name: Package Windows Release bundle
         working-directory: apps/school_app
