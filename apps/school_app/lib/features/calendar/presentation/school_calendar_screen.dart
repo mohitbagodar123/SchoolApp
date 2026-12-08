@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
 import '../../../core/state/app_providers.dart';
 
 class SchoolCalendarScreen extends ConsumerStatefulWidget {
@@ -142,26 +143,34 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          title: const Text('Add School Event'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: titleCtrl,
-                    autofocus: true,
-                    decoration: const InputDecoration(labelText: 'Event Title', border: OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: descCtrl,
-                    maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'Description (optional)', border: OutlineInputBorder()),
-                  ),
+      builder: (ctx) {
+        final l10n = VidyalayaLocalizations.of(ctx);
+        final formKey = GlobalKey<FormState>();
+        var submitted = false;
+        return StatefulBuilder(
+          builder: (ctx, setDlgState) => AlertDialog(
+            title: const Text('Add School Event'),
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  autovalidateMode: submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextFormField(
+                        controller: titleCtrl,
+                        autofocus: true,
+                        validator: AppValidators.required(l10n),
+                        decoration: const InputDecoration(labelText: 'Event Title *', border: OutlineInputBorder()),
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: descCtrl,
+                        maxLines: 2,
+                        decoration: const InputDecoration(labelText: 'Description (optional)', border: OutlineInputBorder()),
+                      ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -232,6 +241,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                     ],
                   ),
                 ],
+                ),
               ),
             ),
           ),
@@ -239,14 +249,18 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
             TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
             FilledButton(
               onPressed: () {
-                if (titleCtrl.text.trim().isEmpty) return;
+                if (!(formKey.currentState?.validate() ?? false)) {
+                  setDlgState(() => submitted = true);
+                  return;
+                }
                 Navigator.of(ctx).pop(true);
               },
               child: const Text('Save Event'),
             ),
           ],
         ),
-      ),
+        );
+      },
     );
 
     final title = titleCtrl.text.trim();

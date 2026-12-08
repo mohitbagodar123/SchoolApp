@@ -168,10 +168,27 @@ class ApiErrorMapper {
     );
   }
 
+  static const _genericProblemTitles = <String>{
+    'bad request',
+    'not found',
+    'conflict',
+    'unprocessable entity',
+    'one or more validation errors occurred.',
+    'an error occurred while processing your request.',
+  };
+
   static String? _extractSafeMessage(dynamic data) {
     if (data is Map) {
       final raw = (data['detail'] ?? data['message'] ?? data['title'])?.toString().trim();
-      if (raw != null && raw.isNotEmpty && !raw.contains('Exception') && raw.length <= 180) {
+      if (raw != null &&
+          raw.isNotEmpty &&
+          raw.length <= 180 &&
+          !_genericProblemTitles.contains(raw.toLowerCase()) &&
+          !raw.contains('Exception') &&
+          !raw.contains('Npgsql') &&
+          !raw.contains('Microsoft.') &&
+          !raw.contains('System.') &&
+          !raw.contains(' at ')) {
         return raw;
       }
     }

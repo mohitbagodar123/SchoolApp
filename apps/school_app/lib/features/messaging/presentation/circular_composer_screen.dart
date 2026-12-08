@@ -47,6 +47,8 @@ class CircularComposerScreen extends ConsumerStatefulWidget {
 }
 
 class _CircularComposerScreenState extends ConsumerState<CircularComposerScreen> {
+  final _formKey = GlobalKey<FormState>();
+  bool _submitted = false;
   final _titleController = TextEditingController();
   final _bodyController = TextEditingController();
 
@@ -227,16 +229,12 @@ class _CircularComposerScreenState extends ConsumerState<CircularComposerScreen>
   }
 
   Future<void> _sendBroadcast() async {
-    final title = _titleController.text.trim();
-    final body = _bodyController.text.trim();
-    if (title.isEmpty || body.isEmpty) {
-      AppToast.warning(
-        context,
-        title: 'Missing details',
-        description: 'Please enter both title and message body.',
-      );
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      setState(() => _submitted = true);
       return;
     }
+    final title = _titleController.text.trim();
+    final body = _bodyController.text.trim();
 
     String audienceType = 'School';
     String? targetRole;
@@ -380,32 +378,38 @@ class _CircularComposerScreenState extends ConsumerState<CircularComposerScreen>
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Title (max 80 chars)', style: AppTypography.titleSmall),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _titleController,
-                      maxLength: 80,
-                      decoration: InputDecoration(
-                        hintText: 'e.g., Holiday Notice / PTM Reminder',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                child: Form(
+                  key: _formKey,
+                  autovalidateMode: _submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Title * (max 80 chars)', style: AppTypography.titleSmall),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _titleController,
+                        maxLength: 80,
+                        validator: AppValidators.required(l10n),
+                        decoration: InputDecoration(
+                          hintText: 'e.g., Holiday Notice / PTM Reminder',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text('Message Body (max 500 chars)', style: AppTypography.titleSmall),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _bodyController,
-                      maxLines: 5,
-                      maxLength: 500,
-                      decoration: InputDecoration(
-                        hintText: 'Enter announcement details...',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      const SizedBox(height: 12),
+                      const Text('Message Body * (max 500 chars)', style: AppTypography.titleSmall),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _bodyController,
+                        maxLines: 5,
+                        maxLength: 500,
+                        validator: AppValidators.required(l10n),
+                        decoration: InputDecoration(
+                          hintText: 'Enter announcement details...',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

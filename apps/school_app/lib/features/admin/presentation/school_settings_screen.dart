@@ -23,6 +23,8 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
   bool _isFetchingLocation = false;
   bool _requireStaffCheckOut = false;
 
+  final _geofenceFormKey = GlobalKey<FormState>();
+  bool _geofenceSubmitted = false;
   final _latCtrl = TextEditingController();
   final _lngCtrl = TextEditingController();
   final _radiusCtrl = TextEditingController(text: '200');
@@ -233,6 +235,10 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
   }
 
   Future<void> _saveSettings() async {
+    if (!(_geofenceFormKey.currentState?.validate() ?? true)) {
+      setState(() => _geofenceSubmitted = true);
+      return;
+    }
     final latText = _latCtrl.text.trim();
     final lngText = _lngCtrl.text.trim();
     final hasLat = latText.isNotEmpty;
@@ -459,44 +465,66 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                         style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                       ),
                       const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _latCtrl,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                              decoration: const InputDecoration(
-                                labelText: 'Campus Latitude',
-                                hintText: 'e.g. 28.613939',
-                                border: OutlineInputBorder(),
+                      Form(
+                        key: _geofenceFormKey,
+                        autovalidateMode:
+                            _geofenceSubmitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _latCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                                validator: (v) {
+                                  final text = v?.trim() ?? '';
+                                  final hasLng = _lngCtrl.text.trim().isNotEmpty;
+                                  if (text.isEmpty && hasLng) return l10n.valRequired;
+                                  if (text.isEmpty) return null;
+                                  return AppValidators.numberRange(l10n, -90, 90, isRequired: false)(text);
+                                },
+                                decoration: const InputDecoration(
+                                  labelText: 'Campus Latitude',
+                                  hintText: 'e.g. 28.613939',
+                                  border: OutlineInputBorder(),
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _lngCtrl,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                              decoration: const InputDecoration(
-                                labelText: 'Campus Longitude',
-                                hintText: 'e.g. 77.209021',
-                                border: OutlineInputBorder(),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _lngCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                                validator: (v) {
+                                  final text = v?.trim() ?? '';
+                                  final hasLat = _latCtrl.text.trim().isNotEmpty;
+                                  if (text.isEmpty && hasLat) return l10n.valRequired;
+                                  if (text.isEmpty) return null;
+                                  return AppValidators.numberRange(l10n, -180, 180, isRequired: false)(text);
+                                },
+                                decoration: const InputDecoration(
+                                  labelText: 'Campus Longitude',
+                                  hintText: 'e.g. 77.209021',
+                                  border: OutlineInputBorder(),
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          SizedBox(
-                            width: 140,
-                            child: TextField(
-                              controller: _radiusCtrl,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Radius (m)',
-                                border: OutlineInputBorder(),
+                            const SizedBox(width: 10),
+                            SizedBox(
+                              width: 140,
+                              child: TextFormField(
+                                controller: _radiusCtrl,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: AppInputFormatters.digitsOnly(maxLength: 4),
+                                validator: AppValidators.numberRange(l10n, 20, 5000),
+                                decoration: const InputDecoration(
+                                  labelText: 'Radius (m) *',
+                                  border: OutlineInputBorder(),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 8),
                       SwitchListTile(

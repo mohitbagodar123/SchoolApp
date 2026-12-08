@@ -272,10 +272,10 @@ class _RaiseConcernSheetState extends ConsumerState<RaiseConcernSheet> {
                   controller: _subjectCtrl,
                   maxLength: 160,
                   decoration: InputDecoration(
-                    labelText: l10n.concernSubject,
+                    labelText: '${l10n.concernSubject} *',
                     border: const OutlineInputBorder(),
                   ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Subject is required' : null,
+                  validator: AppValidators.required(l10n),
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
@@ -283,11 +283,11 @@ class _RaiseConcernSheetState extends ConsumerState<RaiseConcernSheet> {
                   maxLines: 4,
                   maxLength: 2000,
                   decoration: InputDecoration(
-                    labelText: l10n.concernDescription,
+                    labelText: '${l10n.concernDescription} *',
                     border: const OutlineInputBorder(),
                     alignLabelWithHint: true,
                   ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Description is required' : null,
+                  validator: AppValidators.required(l10n),
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile.adaptive(

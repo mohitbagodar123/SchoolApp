@@ -1,9 +1,10 @@
-import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:l10n/l10n.dart';
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 
 class PlatformSchoolsScreen extends ConsumerStatefulWidget {
@@ -92,45 +93,58 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
         await _loadData();
         _showSnack('Reactivated $name.', isError: false);
       } catch (e) {
-        _showSnack(ApiErrorMapper.toUserMessage(e, fallback: 'Failed to reactivate school.'), isError: true);
+        if (mounted) ErrorPresenter.showSnackBar(context, e, fallback: 'Failed to reactivate school.');
       }
       return;
     }
 
+    final l10n = VidyalayaLocalizations.of(context);
     final reasonCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    var submitted = false;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Suspend $name?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Users of a suspended school will be blocked from normal operations until reactivated.'),
-            const SizedBox(height: 16),
-            TextField(
-              controller: reasonCtrl,
-              maxLines: 2,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Suspension Reason',
-                hintText: 'e.g., Subscription overdue / Administrative hold',
-                border: OutlineInputBorder(),
-              ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text('Suspend $name?'),
+          content: Form(
+            key: formKey,
+            autovalidateMode: submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Users of a suspended school will be blocked from normal operations until reactivated.'),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: reasonCtrl,
+                  maxLines: 2,
+                  autofocus: true,
+                  validator: AppValidators.minLength(l10n, 5),
+                  decoration: const InputDecoration(
+                    labelText: 'Suspension Reason *',
+                    hintText: 'e.g., Subscription overdue / Administrative hold',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+              onPressed: () {
+                if (!(formKey.currentState?.validate() ?? false)) {
+                  setDlgState(() => submitted = true);
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Suspend School'),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () {
-              if (reasonCtrl.text.trim().isEmpty) return;
-              Navigator.pop(ctx, true);
-            },
-            child: const Text('Suspend School'),
-          ),
-        ],
       ),
     );
 
@@ -143,7 +157,7 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
       await _loadData();
       _showSnack('Suspended $name.', isError: false);
     } catch (e) {
-      _showSnack(ApiErrorMapper.toUserMessage(e, fallback: 'Failed to suspend school.'), isError: true);
+      if (mounted) ErrorPresenter.showSnackBar(context, e, fallback: 'Failed to suspend school.');
     }
   }
 
@@ -152,33 +166,50 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
     final name = (school['schoolName'] ?? school['name'] ?? 'School').toString();
     if (id.isEmpty) return;
 
+    final l10n = VidyalayaLocalizations.of(context);
     final maxStudentsCtrl = TextEditingController(text: (school['maxStudents'] ?? 1500).toString());
+    final formKey = GlobalKey<FormState>();
+    var submitted = false;
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Edit Limits — $name'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: maxStudentsCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Max Students',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.groups_outlined),
-              ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text('Edit Limits — $name'),
+          content: Form(
+            key: formKey,
+            autovalidateMode: submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: maxStudentsCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: AppInputFormatters.digitsOnly(maxLength: 6),
+                  validator: AppValidators.numberRange(l10n, 10, 50000),
+                  decoration: const InputDecoration(
+                    labelText: 'Max Students *',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.groups_outlined),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                if (!(formKey.currentState?.validate() ?? false)) {
+                  setDlgState(() => submitted = true);
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Save Limits'),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Save Limits'),
-          ),
-        ],
       ),
     );
 
@@ -195,7 +226,7 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
       await _loadData();
       _showSnack('Updated limits for $name.', isError: false);
     } catch (e) {
-      _showSnack(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to update limits.'), isError: true);
+      if (mounted) ErrorPresenter.showSnackBar(context, e, fallback: 'Unable to update limits.');
     }
   }
 
@@ -204,36 +235,52 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
     final name = (school['schoolName'] ?? school['name'] ?? 'School').toString();
     if (id.isEmpty) return;
 
+    final l10n = VidyalayaLocalizations.of(context);
     final customPassCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    var submitted = false;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Reset Principal Password — $name'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Generates a new temporary password and forces the Principal to set a new password on their next login.',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text('Reset Principal Password — $name'),
+          content: Form(
+            key: formKey,
+            autovalidateMode: submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Generates a new temporary password and forces the Principal to set a new password on their next login.',
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: customPassCtrl,
+                  validator: AppValidators.minLength(l10n, 8, isRequired: false),
+                  decoration: const InputDecoration(
+                    labelText: 'Custom Temporary Password (optional)',
+                    hintText: 'Leave blank to auto-generate',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: customPassCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Custom Temporary Password (optional)',
-                hintText: 'Leave blank to auto-generate',
-                border: OutlineInputBorder(),
-              ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                if (!(formKey.currentState?.validate() ?? false)) {
+                  setDlgState(() => submitted = true);
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Reset Password'),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Reset Password'),
-          ),
-        ],
       ),
     );
 
@@ -285,7 +332,7 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
         ),
       );
     } catch (e) {
-      _showSnack(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to reset Principal password.'), isError: true);
+      if (mounted) ErrorPresenter.showSnackBar(context, e, fallback: 'Unable to reset Principal password.');
     }
   }
 

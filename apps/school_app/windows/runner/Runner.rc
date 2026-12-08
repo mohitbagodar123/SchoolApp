@@ -92,9 +92,9 @@ BEGIN
             VALUE "CompanyName", "com.vidyalaya" "\0"
             VALUE "FileDescription", "Vidyalaya School Management" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "school_app" "\0"
+            VALUE "InternalName", "Vidyalaya" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.vidyalaya. All rights reserved." "\0"
-            VALUE "OriginalFilename", "school_app.exe" "\0"
+            VALUE "OriginalFilename", "Vidyalaya.exe" "\0"
             VALUE "ProductName", "Vidyalaya" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

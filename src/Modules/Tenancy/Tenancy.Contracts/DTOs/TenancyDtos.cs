@@ -69,6 +69,19 @@ public record ImportRowErrorDto(
     string ErrorMessage,
     string? RawValue);
 
+public record ProvisionedCredentialDto(
+    string Role,
+    string Name,
+    string Identifier,
+    string TemporarySecret,
+    bool MustChangeOnFirstLogin);
+
+public record CommitImportResultDto(
+    Guid ImportJobId,
+    int CreatedCount,
+    int UpdatedCount,
+    List<ProvisionedCredentialDto> ProvisionedCredentials);
+
 public record ImportJobDto(
     Guid Id,
     string Type,
@@ -81,7 +94,8 @@ public record ImportJobDto(
     bool IsDryRun,
     DateTimeOffset CreatedAt,
     DateTimeOffset? CompletedAt,
-    List<ImportRowErrorDto> Errors);
+    List<ImportRowErrorDto> Errors,
+    List<ProvisionedCredentialDto>? ProvisionedCredentials = null);
 
 public record StaffAttendanceSettingsDto(
     Guid TenantId,

@@ -74,7 +74,7 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<UpdateSchoolSettingsCommand, SchoolSettingsDto>, UpdateSchoolSettingsCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateStaffAttendanceSettingsCommand, StaffAttendanceSettingsDto>, UpdateStaffAttendanceSettingsCommandHandler>();
         services.AddScoped<ICommandHandler<UploadImportFileCommand, ImportJobDto>, UploadImportFileCommandHandler>();
-        services.AddScoped<ICommandHandler<CommitImportCommand, bool>, CommitImportCommandHandler>();
+        services.AddScoped<ICommandHandler<CommitImportCommand, CommitImportResultDto>, CommitImportCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<GetSchoolsListQuery, List<SchoolDto>>, GetSchoolsListQueryHandler>();

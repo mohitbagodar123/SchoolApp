@@ -23,6 +23,7 @@ class _FakeTransport implements SyncTransport {
 
 class _InMemoryQueueStore implements SyncQueueStore {
   List<SyncOperation> stored = [];
+  String cursor = '0';
 
   @override
   Future<List<SyncOperation>> load() async => List.of(stored);
@@ -30,6 +31,14 @@ class _InMemoryQueueStore implements SyncQueueStore {
   @override
   Future<void> save(List<SyncOperation> operations) async {
     stored = List.of(operations);
+  }
+
+  @override
+  Future<String> loadCursor() async => cursor;
+
+  @override
+  Future<void> saveCursor(String cursor) async {
+    this.cursor = cursor;
   }
 }
 

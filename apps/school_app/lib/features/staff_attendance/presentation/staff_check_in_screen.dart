@@ -2,6 +2,7 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:l10n/l10n.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
@@ -253,82 +254,101 @@ class _StaffCheckInScreenState extends ConsumerState<StaffCheckInScreen>
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Apply for Staff Leave'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  value: leaveType,
-                  decoration: const InputDecoration(labelText: 'Leave Type'),
-                  items: const [
-                    DropdownMenuItem(value: 'Casual', child: Text('Casual Leave (CL)')),
-                    DropdownMenuItem(value: 'Sick', child: Text('Sick Leave (SL)')),
-                    DropdownMenuItem(value: 'Earned', child: Text('Earned Leave (EL)')),
-                    DropdownMenuItem(value: 'UnpaidLop', child: Text('Unpaid Leave (LOP)')),
+      builder: (ctx) {
+        final l10n = VidyalayaLocalizations.of(ctx);
+        final formKey = GlobalKey<FormState>();
+        var submitted = false;
+        return StatefulBuilder(
+          builder: (ctx, setDlg) => AlertDialog(
+            title: const Text('Apply for Staff Leave'),
+            content: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                autovalidateMode: submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      value: leaveType,
+                      decoration: const InputDecoration(labelText: 'Leave Type *'),
+                      items: const [
+                        DropdownMenuItem(value: 'Casual', child: Text('Casual Leave (CL)')),
+                        DropdownMenuItem(value: 'Sick', child: Text('Sick Leave (SL)')),
+                        DropdownMenuItem(value: 'Earned', child: Text('Earned Leave (EL)')),
+                        DropdownMenuItem(value: 'UnpaidLop', child: Text('Unpaid Leave (LOP)')),
+                      ],
+                      onChanged: (v) => setDlg(() => leaveType = v ?? 'Casual'),
+                    ),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Half Day'),
+                      value: isHalfDay,
+                      onChanged: (v) => setDlg(() {
+                        isHalfDay = v;
+                        if (v) endDate = startDate;
+                      }),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('From: ${startDate.toLocal().toString().split(' ').first}'),
+                      trailing: const Icon(Icons.calendar_today),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: ctx,
+                          initialDate: startDate,
+                          firstDate: DateTime.now().subtract(const Duration(days: 7)),
+                          lastDate: DateTime.now().add(const Duration(days: 90)),
+                        );
+                        if (picked != null) {
+                          setDlg(() {
+                            startDate = picked;
+                            if (endDate.isBefore(startDate) || isHalfDay) endDate = startDate;
+                          });
+                        }
+                      },
+                    ),
+                    if (!isHalfDay)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('To: ${endDate.toLocal().toString().split(' ').first}'),
+                        trailing: const Icon(Icons.calendar_today),
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: endDate,
+                            firstDate: startDate,
+                            lastDate: DateTime.now().add(const Duration(days: 90)),
+                          );
+                          if (picked != null) setDlg(() => endDate = picked);
+                        },
+                      ),
+                    TextFormField(
+                      controller: reasonCtrl,
+                      maxLines: 2,
+                      validator: AppValidators.minLength(l10n, 5),
+                      decoration: const InputDecoration(labelText: 'Reason *'),
+                    ),
                   ],
-                  onChanged: (v) => setDlg(() => leaveType = v ?? 'Casual'),
                 ),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Half Day'),
-                  value: isHalfDay,
-                  onChanged: (v) => setDlg(() {
-                    isHalfDay = v;
-                    if (v) endDate = startDate;
-                  }),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('From: ${startDate.toLocal().toString().split(' ').first}'),
-                  trailing: const Icon(Icons.calendar_today),
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: ctx,
-                      initialDate: startDate,
-                      firstDate: DateTime.now().subtract(const Duration(days: 7)),
-                      lastDate: DateTime.now().add(const Duration(days: 90)),
-                    );
-                    if (picked != null) {
-                      setDlg(() {
-                        startDate = picked;
-                        if (endDate.isBefore(startDate) || isHalfDay) endDate = startDate;
-                      });
-                    }
-                  },
-                ),
-                if (!isHalfDay)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text('To: ${endDate.toLocal().toString().split(' ').first}'),
-                    trailing: const Icon(Icons.calendar_today),
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: ctx,
-                        initialDate: endDate,
-                        firstDate: startDate,
-                        lastDate: DateTime.now().add(const Duration(days: 90)),
-                      );
-                      if (picked != null) setDlg(() => endDate = picked);
-                    },
-                  ),
-                TextField(
-                  controller: reasonCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Reason'),
-                ),
-              ],
+              ),
             ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: () {
+                  if (!(formKey.currentState?.validate() ?? false)) {
+                    setDlg(() => submitted = true);
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                child: const Text('Submit'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit')),
-          ],
-        ),
-      ),
+        );
+      },
     );
 
     if (confirmed != true || reasonCtrl.text.trim().isEmpty) return;

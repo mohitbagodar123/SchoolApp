@@ -128,7 +128,9 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
     final reasonCtrl = TextEditingController(
       text: item['adjustmentReason']?.toString() ?? (isDeduction ? 'Salary advance recovery' : ''),
     );
+    final l10n = VidyalayaLocalizations.of(context);
     final formKey = GlobalKey<FormState>();
+    var submitted = false;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -139,6 +141,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
             width: 400,
             child: Form(
               key: formKey,
+              autovalidateMode: submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,24 +175,21 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
                   TextFormField(
                     controller: amountCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: AppInputFormatters.decimal(),
                     decoration: const InputDecoration(
-                      labelText: 'Amount (₹)',
+                      labelText: 'Amount (₹) *',
                       prefixIcon: Icon(Icons.currency_rupee),
                     ),
-                    validator: (v) {
-                      final parsed = double.tryParse((v ?? '').trim());
-                      if (parsed == null || parsed <= 0) return 'Enter a valid positive amount';
-                      return null;
-                    },
+                    validator: AppValidators.positiveNumber(l10n),
                   ),
                   const SizedBox(height: 10),
                   TextFormField(
                     controller: reasonCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Reason / Note',
+                      labelText: 'Reason / Note *',
                       hintText: 'e.g. Salary advance recovery (Oct)',
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Reason is required' : null,
+                    validator: AppValidators.required(l10n),
                   ),
                 ],
               ),
@@ -199,7 +199,10 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
             FilledButton(
               onPressed: () {
-                if (!formKey.currentState!.validate()) return;
+                if (!formKey.currentState!.validate()) {
+                  setDlg(() => submitted = true);
+                  return;
+                }
                 Navigator.pop(ctx, true);
               },
               child: const Text('Apply'),
@@ -292,6 +295,9 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
     final bankCtrl = TextEditingController(text: existing?['bankAccountLast4']?.toString() ?? '');
     final ifscCtrl = TextEditingController(text: existing?['ifscCode']?.toString() ?? '');
 
+    final l10n = VidyalayaLocalizations.of(context);
+    final salaryFormKey = GlobalKey<FormState>();
+    var salarySubmitted = false;
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -300,79 +306,115 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen>
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (existing == null)
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedStaffId,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Staff Member'),
-                      items: _staffList.map((s) {
-                        final m = s as Map<String, dynamic>;
-                        return DropdownMenuItem<String>(
-                          value: m['id'].toString(),
-                          child: Text(
-                            '${m['fullName']} (${m['employeeCode']} • ${m['role']})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (v) => setDlg(() => selectedStaffId = v),
+              child: Form(
+                key: salaryFormKey,
+                autovalidateMode:
+                    salarySubmitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (existing == null)
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedStaffId,
+                        isExpanded: true,
+                        validator: AppValidators.requiredSelection<String>(l10n),
+                        decoration: const InputDecoration(labelText: 'Staff Member *'),
+                        items: _staffList.map((s) {
+                          final m = s as Map<String, dynamic>;
+                          return DropdownMenuItem<String>(
+                            value: m['id'].toString(),
+                            child: Text(
+                              '${m['fullName']} (${m['employeeCode']} • ${m['role']})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (v) => setDlg(() => selectedStaffId = v),
+                      ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: basicCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: AppInputFormatters.decimal(),
+                      validator: AppValidators.positiveNumber(l10n),
+                      decoration: const InputDecoration(labelText: 'Basic Salary (₹) *'),
                     ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: basicCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Basic Salary (₹)'),
-                  ),
-                  TextField(
-                    controller: hraCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'HRA (₹)'),
-                  ),
-                  TextField(
-                    controller: otherAllowCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Other Allowances (₹)'),
-                  ),
-                  const Divider(height: 20),
-                  TextField(
-                    controller: pfCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'PF Deduction (₹)'),
-                  ),
-                  TextField(
-                    controller: ptCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Professional Tax (₹)'),
-                  ),
-                  TextField(
-                    controller: tdsCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'TDS (₹)'),
-                  ),
-                  TextField(
-                    controller: otherDedCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Other Deductions (₹)'),
-                  ),
-                  const Divider(height: 20),
-                  TextField(
-                    controller: bankCtrl,
-                    decoration: const InputDecoration(labelText: 'Bank Account Last 4 (optional)'),
-                  ),
-                  TextField(
-                    controller: ifscCtrl,
-                    decoration: const InputDecoration(labelText: 'IFSC Code (optional)'),
-                  ),
-                ],
+                    TextFormField(
+                      controller: hraCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: AppInputFormatters.decimal(),
+                      validator: AppValidators.nonNegativeNumber(l10n),
+                      decoration: const InputDecoration(labelText: 'HRA (₹) *'),
+                    ),
+                    TextFormField(
+                      controller: otherAllowCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: AppInputFormatters.decimal(),
+                      validator: AppValidators.nonNegativeNumber(l10n),
+                      decoration: const InputDecoration(labelText: 'Other Allowances (₹) *'),
+                    ),
+                    const Divider(height: 20),
+                    TextFormField(
+                      controller: pfCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: AppInputFormatters.decimal(),
+                      validator: AppValidators.nonNegativeNumber(l10n),
+                      decoration: const InputDecoration(labelText: 'PF Deduction (₹) *'),
+                    ),
+                    TextFormField(
+                      controller: ptCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: AppInputFormatters.decimal(),
+                      validator: AppValidators.nonNegativeNumber(l10n),
+                      decoration: const InputDecoration(labelText: 'Professional Tax (₹) *'),
+                    ),
+                    TextFormField(
+                      controller: tdsCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: AppInputFormatters.decimal(),
+                      validator: AppValidators.nonNegativeNumber(l10n),
+                      decoration: const InputDecoration(labelText: 'TDS (₹) *'),
+                    ),
+                    TextFormField(
+                      controller: otherDedCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: AppInputFormatters.decimal(),
+                      validator: AppValidators.nonNegativeNumber(l10n),
+                      decoration: const InputDecoration(labelText: 'Other Deductions (₹) *'),
+                    ),
+                    const Divider(height: 20),
+                    TextFormField(
+                      controller: bankCtrl,
+                      inputFormatters: AppInputFormatters.digitsOnly(maxLength: 4),
+                      validator: (v) {
+                        final t = v?.trim() ?? '';
+                        if (t.isEmpty) return null;
+                        return t.length == 4 ? null : l10n.valMinLength(4);
+                      },
+                      decoration: const InputDecoration(labelText: 'Bank Account Last 4 (optional)'),
+                    ),
+                    TextFormField(
+                      controller: ifscCtrl,
+                      inputFormatters: AppInputFormatters.code,
+                      decoration: const InputDecoration(labelText: 'IFSC Code (optional)'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+            ElevatedButton(
+              onPressed: () {
+                if (!(salaryFormKey.currentState?.validate() ?? false)) {
+                  setDlg(() => salarySubmitted = true);
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Save'),
+            ),
           ],
         ),
       ),

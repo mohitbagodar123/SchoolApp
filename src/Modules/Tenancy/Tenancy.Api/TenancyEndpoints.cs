@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using School.Identity.Contracts;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 using School.Tenancy.Application.Commands.Academic;
@@ -65,6 +66,19 @@ public static class TenancyEndpoints
                 ? Results.NoContent()
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).WithName("ReactivateSchool");
+
+        platform.MapPost("/{schoolId:guid}/imports/upload", (Guid schoolId, IFormFile file, string type, bool? isDryRun, ICommandDispatcher dispatcher, CancellationToken ct) =>
+            HandleImportUploadAsync(file, type, isDryRun, schoolId, dispatcher, ct))
+            .DisableAntiforgery()
+            .WithName("PlatformUploadImport");
+
+        platform.MapPost("/{schoolId:guid}/imports/{id:guid}/commit", (Guid schoolId, Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
+            HandleImportCommitAsync(id, schoolId, dispatcher, ct))
+            .WithName("PlatformCommitImport");
+
+        platform.MapGet("/{schoolId:guid}/imports/{id:guid}", (Guid schoolId, Guid id, IQueryDispatcher dispatcher, CancellationToken ct) =>
+            HandleImportStatusAsync(id, schoolId, dispatcher, ct))
+            .WithName("PlatformGetImportStatus");
 
         // Current School & Settings
         var school = endpoints.MapGroup("/api/v1/schools/current")
@@ -265,43 +279,28 @@ public static class TenancyEndpoints
             .WithTags("School - CSV Imports")
             .RequireAuthorization("perm:import.run");
 
-        imports.MapPost("/upload", async (IFormFile file, string type, bool? isDryRun, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        imports.MapPost("/upload", (IFormFile file, string type, bool? isDryRun, ICommandDispatcher dispatcher, CancellationToken ct) =>
+            HandleImportUploadAsync(file, type, isDryRun, null, dispatcher, ct))
+            .DisableAntiforgery()
+            .WithName("UploadImport");
+
+        imports.MapPost("/{id:guid}/commit", (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
+            HandleImportCommitAsync(id, null, dispatcher, ct))
+            .WithName("CommitImport");
+
+        imports.MapGet("/{id:guid}", (Guid id, IQueryDispatcher dispatcher, CancellationToken ct) =>
+            HandleImportStatusAsync(id, null, dispatcher, ct))
+            .WithName("GetImportStatus");
+
+        // INT-010: Download CSV import templates (allowed for both SchoolAdmin and SuperAdmin)
+        endpoints.MapGet("/api/v1/schools/current/imports/templates/{type}", (string type, IPermissionChecker permissionChecker) =>
         {
-            const long maxCsvBytes = 5 * 1024 * 1024; // 5 MB limit
-            if (file is null || file.Length == 0 || file.Length > maxCsvBytes)
+            if (!permissionChecker.HasPermission(Permissions.ImportRun) &&
+                !permissionChecker.HasPermission(Permissions.PlatformSchoolsManage))
             {
-                return Results.BadRequest(new { error = "A valid CSV file (<= 5 MB) must be provided." });
+                return Results.Forbid();
             }
 
-            var safeFileName = Path.GetFileName(file.FileName);
-            await using var stream = file.OpenReadStream();
-            var command = new UploadImportFileCommand(type, safeFileName, stream, isDryRun ?? true);
-            var result = await dispatcher.SendAsync(command, ct);
-
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).DisableAntiforgery().WithName("UploadImport");
-
-        imports.MapPost("/{id:guid}/commit", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
-        {
-            var result = await dispatcher.SendAsync(new CommitImportCommand(id), ct);
-            return result.IsSuccess
-                ? Results.NoContent()
-                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("CommitImport");
-
-        imports.MapGet("/{id:guid}", async (Guid id, IQueryDispatcher dispatcher, CancellationToken ct) =>
-        {
-            var result = await dispatcher.QueryAsync(new GetImportJobStatusQuery(id), ct);
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
-        }).WithName("GetImportStatus");
-
-        // INT-010: Download CSV import templates
-        imports.MapGet("/templates/{type}", (string type) =>
-        {
             var (fileName, content) = type.ToLowerInvariant() switch
             {
                 "students" => ("students_import_template.csv", "AdmissionNumber,FirstName,LastName,RollNumber,Class,Section,DateOfBirth,Gender,GuardianName,GuardianRelationship,GuardianMobile,Address\nADM-2026-001,Aarav,Sharma,1,Class 10,A,2010-08-15,Male,Vikram Sharma,Father,+919876543210,Sector 4 Bokaro\n"),
@@ -316,9 +315,60 @@ public static class TenancyEndpoints
             }
 
             return Results.File(System.Text.Encoding.UTF8.GetBytes(content), "text/csv", fileName);
-        }).WithName("DownloadImportTemplate");
+        })
+        .WithTags("School - CSV Imports")
+        .RequireAuthorization()
+        .WithName("DownloadImportTemplate");
 
         return endpoints;
+    }
+
+    private static async Task<IResult> HandleImportUploadAsync(
+        IFormFile file,
+        string type,
+        bool? isDryRun,
+        Guid? targetSchoolId,
+        ICommandDispatcher dispatcher,
+        CancellationToken ct)
+    {
+        const long maxCsvBytes = 5 * 1024 * 1024; // 5 MB limit
+        if (file is null || file.Length == 0 || file.Length > maxCsvBytes)
+        {
+            return Results.BadRequest(new { error = "A valid CSV file (<= 5 MB) must be provided." });
+        }
+
+        var safeFileName = Path.GetFileName(file.FileName);
+        await using var stream = file.OpenReadStream();
+        var command = new UploadImportFileCommand(type, safeFileName, stream, isDryRun ?? true, targetSchoolId);
+        var result = await dispatcher.SendAsync(command, ct);
+
+        return result.IsSuccess
+            ? Results.Ok(result.Value)
+            : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+    }
+
+    private static async Task<IResult> HandleImportCommitAsync(
+        Guid id,
+        Guid? targetSchoolId,
+        ICommandDispatcher dispatcher,
+        CancellationToken ct)
+    {
+        var result = await dispatcher.SendAsync(new CommitImportCommand(id, targetSchoolId), ct);
+        return result.IsSuccess
+            ? Results.Ok(result.Value)
+            : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+    }
+
+    private static async Task<IResult> HandleImportStatusAsync(
+        Guid id,
+        Guid? targetSchoolId,
+        IQueryDispatcher dispatcher,
+        CancellationToken ct)
+    {
+        var result = await dispatcher.QueryAsync(new GetImportJobStatusQuery(id, targetSchoolId), ct);
+        return result.IsSuccess
+            ? Results.Ok(result.Value)
+            : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
     }
 
     private static int GetStatusCode(School.SharedKernel.Primitives.ErrorType type) => type switch

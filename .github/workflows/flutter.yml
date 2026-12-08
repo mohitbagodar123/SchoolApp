@@ -86,7 +86,7 @@ jobs:
         working-directory: apps/school_app
         run: |
           if [ ! -d "android" ]; then
-            flutter create --platforms=android --project-name school_app --org com.vidyalaya .
+            flutter create --platforms=android --project-name school_app --org com.vidyalayaa .
           fi
           if [ -f "android/app/build.gradle.kts" ]; then
             sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/g' android/app/build.gradle.kts
@@ -98,7 +98,7 @@ jobs:
         working-directory: apps/school_app
         run: |
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --dart-define=API_BASE_URL=https://${{ vars.API_DOMAIN || 'api.vidyalayaa.com' }}
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
@@ -128,15 +128,17 @@ jobs:
         run: |
           flutter config --enable-windows-desktop
           if (-not (Test-Path "windows")) {
-            flutter create --platforms=windows --project-name school_app --org com.vidyalaya .
+            flutter create --platforms=windows --project-name school_app --org com.vidyalayaa .
           }
 
       - name: Build Windows Release executable
         working-directory: apps/school_app
         shell: pwsh
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: '3.5'
         run: |
           flutter pub get
-          flutter build windows --release
+          flutter build windows --release --dart-define=API_BASE_URL=https://${{ vars.API_DOMAIN || 'api.vidyalayaa.com' }}
 
       - name: Package Windows Release bundle
         working-directory: apps/school_app

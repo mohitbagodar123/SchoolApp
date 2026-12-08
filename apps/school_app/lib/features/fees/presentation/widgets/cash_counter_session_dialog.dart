@@ -1,6 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:l10n/l10n.dart';
 
 class CashCounterSessionDialog extends StatefulWidget {
   final VidyalayaApiClient api;
@@ -17,6 +18,8 @@ class CashCounterSessionDialog extends StatefulWidget {
 }
 
 class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
+  final _formKey = GlobalKey<FormState>();
+  bool _submitted = false;
   final _amountController = TextEditingController();
   final _notesController = TextEditingController();
   bool _loading = true;
@@ -173,6 +176,7 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = VidyalayaLocalizations.of(context);
     final active = _activeSession;
     return AlertDialog(
       title: const Text('Cash Counter Shift'),
@@ -181,42 +185,49 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
         child: _loading
             ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
             : SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (active != null) ...[
-                      _buildActiveSummary(active),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _amountController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                child: Form(
+                  key: _formKey,
+                  autovalidateMode: _submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (active != null) ...[
+                        _buildActiveSummary(active),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _amountController,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          inputFormatters: AppInputFormatters.decimal(),
+                          validator: AppValidators.nonNegativeNumber(l10n),
+                          decoration: const InputDecoration(
+                            labelText: 'Declared Cash in Drawer (₹) *',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ] else ...[
+                        Text('No active shift open.', style: AppTypography.bodyMedium.copyWith(color: context.textSecondaryColor)),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _amountController,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          inputFormatters: AppInputFormatters.decimal(),
+                          validator: AppValidators.nonNegativeNumber(l10n),
+                          decoration: const InputDecoration(
+                            labelText: 'Opening Cash Float (₹) *',
+                            hintText: '0',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: _notesController,
                         decoration: const InputDecoration(
-                          labelText: 'Declared Cash in Drawer (₹)',
+                          labelText: 'Shift Notes (optional)',
                           border: OutlineInputBorder(),
                         ),
                       ),
-                    ] else ...[
-                      Text('No active shift open.', style: AppTypography.bodyMedium.copyWith(color: context.textSecondaryColor)),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _amountController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(
-                          labelText: 'Opening Cash Float (₹)',
-                          hintText: '0',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _notesController,
-                      decoration: const InputDecoration(
-                        labelText: 'Shift Notes (optional)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
                     if (_history.isNotEmpty) ...[
                       const SizedBox(height: 16),
                       Text('Recent Shifts', style: AppTypography.labelLarge.copyWith(fontWeight: FontWeight.w600)),
@@ -246,6 +257,7 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
                   ],
                 ),
               ),
+              ),
       ),
       actions: [
         TextButton(
@@ -253,7 +265,19 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
           child: const Text('Close'),
         ),
         FilledButton(
-          onPressed: _submitting || _loading ? null : (active != null ? _closeSession : _openSession),
+          onPressed: _submitting || _loading
+              ? null
+              : () {
+                  if (!(_formKey.currentState?.validate() ?? false)) {
+                    setState(() => _submitted = true);
+                    return;
+                  }
+                  if (active != null) {
+                    _closeSession();
+                  } else {
+                    _openSession();
+                  }
+                },
           child: Text(active != null ? 'Close & Reconcile' : 'Open Shift'),
         ),
       ],

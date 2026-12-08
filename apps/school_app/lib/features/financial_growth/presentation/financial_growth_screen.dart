@@ -141,6 +141,9 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
     String selectedMode = _paymentModes.first;
     DateTime selectedDate = DateTime.now();
 
+    final l10n = VidyalayaLocalizations.of(context);
+    final formKey = GlobalKey<FormState>();
+    var submitted = false;
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
@@ -149,48 +152,54 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: titleCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Expense Title *',
-                      hintText: 'e.g. Electricity Bill, Bus Fuel',
-                      border: OutlineInputBorder(),
+              child: Form(
+                key: formKey,
+                autovalidateMode: submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: titleCtrl,
+                      validator: AppValidators.required(l10n),
+                      decoration: const InputDecoration(
+                        labelText: 'Expense Title *',
+                        hintText: 'e.g. Electricity Bill, Bus Fuel',
+                        border: OutlineInputBorder(),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          value: selectedCategory,
-                          decoration: const InputDecoration(
-                            labelText: 'Category',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: _categories
-                              .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                              .toList(),
-                          onChanged: (v) {
-                            if (v != null) setDialogState(() => selectedCategory = v);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: amountCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(
-                            labelText: 'Amount (₹) *',
-                            border: OutlineInputBorder(),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: selectedCategory,
+                            decoration: const InputDecoration(
+                              labelText: 'Category',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: _categories
+                                .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) setDialogState(() => selectedCategory = v);
+                            },
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextFormField(
+                            controller: amountCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            inputFormatters: AppInputFormatters.decimal(),
+                            validator: AppValidators.positiveNumber(l10n),
+                            decoration: const InputDecoration(
+                              labelText: 'Amount (₹) *',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -248,7 +257,7 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  TextFormField(
                     controller: notesCtrl,
                     maxLines: 2,
                     decoration: const InputDecoration(
@@ -257,6 +266,7 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
                     ),
                   ),
                 ],
+                ),
               ),
             ),
           ),
@@ -267,17 +277,12 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
             ),
             FilledButton(
               onPressed: () async {
-                final title = titleCtrl.text.trim();
-                final amount = double.tryParse(amountCtrl.text.trim());
-                if (title.isEmpty || amount == null || amount <= 0) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(
-                      content: Text('Enter a valid title and positive amount.'),
-                      backgroundColor: AppColors.error,
-                    ),
-                  );
+                if (!(formKey.currentState?.validate() ?? false)) {
+                  setDialogState(() => submitted = true);
                   return;
                 }
+                final title = titleCtrl.text.trim();
+                final amount = double.parse(amountCtrl.text.trim());
 
                 final dateStr =
                     '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';

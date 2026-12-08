@@ -27,6 +27,8 @@ class _CertificateManagementScreenState
     extends ConsumerState<CertificateManagementScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
+  final _formKey = GlobalKey<FormState>();
+  bool _submitted = false;
   final _searchController = TextEditingController();
   final _classController = TextEditingController();
   final _detailsController = TextEditingController();
@@ -148,6 +150,9 @@ class _CertificateManagementScreenState
   }
 
   Future<void> _issueCertificate() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      setState(() => _submitted = true);
+    }
     final student = _selectedStudent;
     if (student == null ||
         _classController.text.trim().isEmpty ||
@@ -409,35 +414,45 @@ class _CertificateManagementScreenState
                           ),
                         ]),
                         const SizedBox(height: 12),
-                        TextField(
-                          controller: _classController,
-                          decoration: InputDecoration(
-                            labelText: _text('Class / last class attended',
-                                'कक्षा / अंतिम कक्षा'),
-                            border: const OutlineInputBorder(),
-                          ),
-                        ),
-                        if (isBonafide) ...[
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _academicYearController,
-                            decoration: InputDecoration(
-                              labelText:
-                                  _text('Academic year', 'शैक्षणिक वर्ष'),
-                              border: const OutlineInputBorder(),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _detailsController,
-                          maxLength: 300,
-                          decoration: InputDecoration(
-                            labelText: isBonafide
-                                ? _text('Purpose', 'उद्देश्य')
-                                : _text('Reason for leaving',
-                                    'विद्यालय छोड़ने का कारण'),
-                            border: const OutlineInputBorder(),
+                        Form(
+                          key: _formKey,
+                          autovalidateMode: _submitted
+                              ? AutovalidateMode.onUserInteraction
+                              : AutovalidateMode.disabled,
+                          child: Column(
+                            children: [
+                              TextFormField(
+                                controller: _classController,
+                                validator: AppValidators.required(VidyalayaLocalizations.of(context)),
+                                decoration: InputDecoration(
+                                  labelText: '${_text('Class / last class attended', 'कक्षा / अंतिम कक्षा')} *',
+                                  border: const OutlineInputBorder(),
+                                ),
+                              ),
+                              if (isBonafide) ...[
+                                const SizedBox(height: 12),
+                                TextFormField(
+                                  controller: _academicYearController,
+                                  validator: AppValidators.required(VidyalayaLocalizations.of(context)),
+                                  decoration: InputDecoration(
+                                    labelText: '${_text('Academic year', 'शैक्षणिक वर्ष')} *',
+                                    border: const OutlineInputBorder(),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _detailsController,
+                                maxLength: 300,
+                                validator: AppValidators.required(VidyalayaLocalizations.of(context)),
+                                decoration: InputDecoration(
+                                  labelText: isBonafide
+                                      ? '${_text('Purpose', 'उद्देश्य')} *'
+                                      : '${_text('Reason for leaving', 'विद्यालय छोड़ने का कारण')} *',
+                                  border: const OutlineInputBorder(),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 8),

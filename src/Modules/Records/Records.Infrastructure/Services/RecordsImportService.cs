@@ -25,6 +25,7 @@ public class RecordsImportService : IRecordsImportService
         var created = 0;
         var updated = 0;
         var now = DateTimeOffset.UtcNow;
+        var touchedGuardians = new Dictionary<Guid, ImportedGuardianInfo>();
 
         foreach (var row in rows)
         {
@@ -114,11 +115,17 @@ public class RecordsImportService : IRecordsImportService
                         UpdatedAt = now
                     });
                 }
+
+                touchedGuardians[guardian.Id] = new ImportedGuardianInfo(
+                    guardian.Id,
+                    $"{guardian.FirstName} {guardian.LastName}".Trim(),
+                    guardian.Mobile,
+                    guardian.Email);
             }
         }
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new ImportApplyResultDto(created, updated);
+        return new ImportApplyResultDto(created, updated, Guardians: touchedGuardians.Values.ToList());
     }
 
     public async Task<ImportApplyResultDto> ImportStaffAsync(
@@ -131,6 +138,7 @@ public class RecordsImportService : IRecordsImportService
         var created = 0;
         var updated = 0;
         var now = DateTimeOffset.UtcNow;
+        var touchedStaff = new Dictionary<Guid, ImportedStaffInfo>();
 
         foreach (var row in rows)
         {
@@ -170,10 +178,17 @@ public class RecordsImportService : IRecordsImportService
                 staff.UpdatedAt = now;
                 updated++;
             }
+
+            touchedStaff[staff.Id] = new ImportedStaffInfo(
+                staff.Id,
+                $"{staff.FirstName} {staff.LastName}".Trim(),
+                staff.Email,
+                staff.Mobile,
+                staff.Role);
         }
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new ImportApplyResultDto(created, updated);
+        return new ImportApplyResultDto(created, updated, Staff: touchedStaff.Values.ToList());
     }
 
     public async Task<ImportApplyResultDto> ImportGuardiansAsync(
@@ -186,6 +201,7 @@ public class RecordsImportService : IRecordsImportService
         var created = 0;
         var updated = 0;
         var now = DateTimeOffset.UtcNow;
+        var touchedGuardians = new Dictionary<Guid, ImportedGuardianInfo>();
 
         foreach (var row in rows)
         {
@@ -221,10 +237,15 @@ public class RecordsImportService : IRecordsImportService
                 guardian.UpdatedAt = now;
                 updated++;
             }
+            touchedGuardians[guardian.Id] = new ImportedGuardianInfo(
+                guardian.Id,
+                $"{guardian.FirstName} {guardian.LastName}".Trim(),
+                guardian.Mobile,
+                guardian.Email);
         }
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new ImportApplyResultDto(created, updated);
+        return new ImportApplyResultDto(created, updated, Guardians: touchedGuardians.Values.ToList());
     }
 
     private static readonly HashSet<string> AllowedStaffRoles = new(StringComparer.OrdinalIgnoreCase)

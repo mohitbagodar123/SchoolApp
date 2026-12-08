@@ -20,11 +20,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   late Animation<Offset> _slideAnimation;
 
   // Parent Mobile + PIN state
+  final _parentFormKey = GlobalKey<FormState>();
+  bool _parentSubmitted = false;
   final _mobileController = TextEditingController();
   final _pinController = TextEditingController();
   bool _obscurePin = true;
 
   // Staff Password state
+  final _staffFormKey = GlobalKey<FormState>();
+  bool _staffSubmitted = false;
+  final _mfaFormKey = GlobalKey<FormState>();
+  bool _mfaSubmitted = false;
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _masterPinController = TextEditingController();
@@ -66,12 +72,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Future<void> _parentLogin() async {
-    final mobile = _mobileController.text.trim();
-    final pin = _pinController.text.trim();
-    if (mobile.isEmpty || pin.length != 6) {
-      _showError('Enter your registered mobile number and 6-digit PIN.');
+    if (!(_parentFormKey.currentState?.validate() ?? false)) {
+      setState(() => _parentSubmitted = true);
       return;
     }
+    final mobile = _mobileController.text.trim();
+    final pin = _pinController.text.trim();
 
     final ok = await ref.read(authProvider.notifier).parentLogin(mobile, pin);
     if (!mounted || ok) return;
@@ -81,9 +87,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Future<void> _staffLogin() async {
+    if (!(_staffFormKey.currentState?.validate() ?? false)) {
+      setState(() => _staffSubmitted = true);
+      return;
+    }
     final email = _emailController.text.trim();
     final password = _passwordController.text;
-    if (email.isEmpty || password.isEmpty) return;
 
     final ok = await ref.read(authProvider.notifier).staffLogin(email, password);
     if (!mounted || ok) return;
@@ -96,8 +105,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Future<void> _verifyMfa() async {
+    if (!(_mfaFormKey.currentState?.validate() ?? false)) {
+      setState(() => _mfaSubmitted = true);
+      return;
+    }
     final pin = _masterPinController.text.trim();
-    if (pin.isEmpty) return;
 
     final ok = await ref.read(authProvider.notifier).verifySuperAdminMfa(pin);
     if (!mounted || ok) return;
@@ -180,153 +192,172 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Widget _buildParentTab(VidyalayaLocalizations l10n, bool isLoading, bool isHindi) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        TextField(
-          controller: _mobileController,
-          keyboardType: TextInputType.phone,
-          decoration: InputDecoration(
-            labelText: l10n.mobileNumberLabel,
-            prefixText: '+91 ',
-            prefixIcon: const Icon(Icons.phone_android),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        TextField(
-          controller: _pinController,
-          keyboardType: TextInputType.number,
-          obscureText: _obscurePin,
-          maxLength: 6,
-          onSubmitted: (_) => isLoading ? null : _parentLogin(),
-          decoration: InputDecoration(
-            labelText: isHindi ? '6-अंकीय पिन (PIN)' : '6-digit PIN',
-            helperText: isHindi
-                ? 'स्कूल से प्राप्त 6-अंकीय पिन दर्ज करें'
-                : 'Use the 6-digit PIN provided by your school',
-            prefixIcon: const Icon(Icons.pin_outlined),
-            suffixIcon: IconButton(
-              icon: Icon(_obscurePin ? Icons.visibility_off : Icons.visibility),
-              onPressed: () => setState(() => _obscurePin = !_obscurePin),
+    return Form(
+      key: _parentFormKey,
+      autovalidateMode: _parentSubmitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            controller: _mobileController,
+            keyboardType: TextInputType.phone,
+            inputFormatters: AppInputFormatters.indianMobile,
+            validator: AppValidators.indianMobile(l10n),
+            decoration: InputDecoration(
+              labelText: '${l10n.mobileNumberLabel} *',
+              prefixText: '+91 ',
+              prefixIcon: const Icon(Icons.phone_android),
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        ElevatedButton(
-          onPressed: isLoading ? null : _parentLogin,
-          child: isLoading
-              ? const AppLoader.inline(color: Colors.white, size: 20)
-              : Text(isHindi ? 'साइन इन करें' : 'Sign In'),
-        ),
-      ],
+          const SizedBox(height: AppSpacing.lg),
+          TextFormField(
+            controller: _pinController,
+            keyboardType: TextInputType.number,
+            inputFormatters: AppInputFormatters.pin6,
+            obscureText: _obscurePin,
+            maxLength: 6,
+            validator: AppValidators.pin6(l10n),
+            onFieldSubmitted: (_) => isLoading ? null : _parentLogin(),
+            decoration: InputDecoration(
+              labelText: isHindi ? '6-अंकीय पिन (PIN) *' : '6-digit PIN *',
+              helperText: isHindi
+                  ? 'स्कूल से प्राप्त 6-अंकीय पिन दर्ज करें'
+                  : 'Use the 6-digit PIN provided by your school',
+              prefixIcon: const Icon(Icons.pin_outlined),
+              suffixIcon: IconButton(
+                icon: Icon(_obscurePin ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setState(() => _obscurePin = !_obscurePin),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          ElevatedButton(
+            onPressed: isLoading ? null : _parentLogin,
+            child: isLoading
+                ? const AppLoader.inline(color: Colors.white, size: 20)
+                : Text(isHindi ? 'साइन इन करें' : 'Sign In'),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildStaffTab(VidyalayaLocalizations l10n, bool isLoading) {
     final authState = ref.watch(authProvider);
     if (authState.requiresMfa) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+      return Form(
+        key: _mfaFormKey,
+        autovalidateMode: _mfaSubmitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.security, color: AppColors.primary, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Platform Operator verification required for ${authState.pendingMfaEmail ?? 'SuperAdmin'}.',
+                      style: AppTypography.bodySmall.copyWith(color: context.textPrimaryColor),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
+            const SizedBox(height: AppSpacing.lg),
+            TextFormField(
+              controller: _masterPinController,
+              obscureText: _obscureMasterPin,
+              autofocus: true,
+              validator: AppValidators.required(l10n),
+              onFieldSubmitted: (_) => isLoading ? null : _verifyMfa(),
+              decoration: InputDecoration(
+                labelText: 'Platform Master PIN / Passphrase *',
+                prefixIcon: const Icon(Icons.vpn_key_outlined),
+                suffixIcon: IconButton(
+                  icon: Icon(_obscureMasterPin ? Icons.visibility_off : Icons.visibility),
+                  onPressed: () => setState(() => _obscureMasterPin = !_obscureMasterPin),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
               children: [
-                const Icon(Icons.security, color: AppColors.primary, size: 20),
-                const SizedBox(width: 10),
+                TextButton(
+                  onPressed: isLoading
+                      ? null
+                      : () {
+                          _masterPinController.clear();
+                          ref.read(authProvider.notifier).cancelMfaChallenge();
+                        },
+                  child: const Text('Back'),
+                ),
+                const Spacer(),
                 Expanded(
-                  child: Text(
-                    'Platform Operator verification required for ${authState.pendingMfaEmail ?? 'SuperAdmin'}.',
-                    style: AppTypography.bodySmall.copyWith(color: context.textPrimaryColor),
+                  flex: 2,
+                  child: ElevatedButton(
+                    onPressed: isLoading ? null : _verifyMfa,
+                    child: isLoading
+                        ? const AppLoader.inline(color: Colors.white, size: 20)
+                        : const Text('Verify & Sign In'),
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          TextField(
-            controller: _masterPinController,
-            obscureText: _obscureMasterPin,
-            autofocus: true,
-            onSubmitted: (_) => isLoading ? null : _verifyMfa(),
-            decoration: InputDecoration(
-              labelText: 'Platform Master PIN / Passphrase',
-              prefixIcon: const Icon(Icons.vpn_key_outlined),
-              suffixIcon: IconButton(
-                icon: Icon(_obscureMasterPin ? Icons.visibility_off : Icons.visibility),
-                onPressed: () => setState(() => _obscureMasterPin = !_obscureMasterPin),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              TextButton(
-                onPressed: isLoading
-                    ? null
-                    : () {
-                        _masterPinController.clear();
-                        ref.read(authProvider.notifier).cancelMfaChallenge();
-                      },
-                child: const Text('Back'),
-              ),
-              const Spacer(),
-              Expanded(
-                flex: 2,
-                child: ElevatedButton(
-                  onPressed: isLoading ? null : _verifyMfa,
-                  child: isLoading
-                      ? const AppLoader.inline(color: Colors.white, size: 20)
-                      : const Text('Verify & Sign In'),
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        TextField(
-          controller: _emailController,
-          keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(
-            labelText: 'Email Address',
-            prefixIcon: Icon(Icons.email_outlined),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        TextField(
-          controller: _passwordController,
-          obscureText: _obscurePassword,
-          onSubmitted: (_) => isLoading ? null : _staffLogin(),
-          decoration: InputDecoration(
-            labelText: 'Password',
-            prefixIcon: const Icon(Icons.lock_outline),
-            suffixIcon: IconButton(
-              icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
-              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+    return Form(
+      key: _staffFormKey,
+      autovalidateMode: _staffSubmitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            controller: _emailController,
+            keyboardType: TextInputType.emailAddress,
+            validator: AppValidators.email(l10n),
+            decoration: const InputDecoration(
+              labelText: 'Email Address *',
+              prefixIcon: Icon(Icons.email_outlined),
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        ElevatedButton(
-          onPressed: isLoading ? null : _staffLogin,
-          child: isLoading
-              ? const AppLoader.inline(color: Colors.white, size: 20)
-              : Text(l10n.loginTitle),
-        ),
-      ],
+          const SizedBox(height: AppSpacing.lg),
+          TextFormField(
+            controller: _passwordController,
+            obscureText: _obscurePassword,
+            validator: AppValidators.required(l10n),
+            onFieldSubmitted: (_) => isLoading ? null : _staffLogin(),
+            decoration: InputDecoration(
+              labelText: 'Password *',
+              prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(
+                icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          ElevatedButton(
+            onPressed: isLoading ? null : _staffLogin,
+            child: isLoading
+                ? const AppLoader.inline(color: Colors.white, size: 20)
+                : Text(l10n.loginTitle),
+          ),
+        ],
+      ),
     );
   }
 

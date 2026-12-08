@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/widgets/profile_avatar.dart';
@@ -103,36 +104,57 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
   Future<void> _manualMarkDialog(Map<String, dynamic> staff) async {
     String status = 'Present';
     final reasonCtrl = TextEditingController();
+    final manualMarkFormKey = GlobalKey<FormState>();
+    var manualMarkSubmitted = false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
           title: Text('Manual Mark: ${staff['fullName']}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                value: status,
-                isExpanded: true,
-                items: const [
-                  DropdownMenuItem(value: 'Present', child: Text('Present')),
-                  DropdownMenuItem(value: 'Late', child: Text('Late')),
-                  DropdownMenuItem(value: 'HalfDay', child: Text('Half-Day')),
-                  DropdownMenuItem(value: 'OnDuty', child: Text('On-Duty (OD)')),
-                  DropdownMenuItem(value: 'Absent', child: Text('Absent')),
-                ],
-                onChanged: (v) => setDlg(() => status = v ?? 'Present'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: reasonCtrl,
-                decoration: const InputDecoration(labelText: 'Audit Reason'),
-              ),
-            ],
+          content: Builder(
+            builder: (ctx) {
+              final l10n = VidyalayaLocalizations.of(ctx);
+              return Form(
+                key: manualMarkFormKey,
+                autovalidateMode: manualMarkSubmitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      value: status,
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem(value: 'Present', child: Text('Present')),
+                        DropdownMenuItem(value: 'Late', child: Text('Late')),
+                        DropdownMenuItem(value: 'HalfDay', child: Text('Half-Day')),
+                        DropdownMenuItem(value: 'OnDuty', child: Text('On-Duty (OD)')),
+                        DropdownMenuItem(value: 'Absent', child: Text('Absent')),
+                      ],
+                      onChanged: (v) => setDlg(() => status = v ?? 'Present'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: reasonCtrl,
+                      validator: AppValidators.minLength(l10n, 3),
+                      decoration: const InputDecoration(labelText: 'Audit Reason *'),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+            ElevatedButton(
+              onPressed: () {
+                if (!(manualMarkFormKey.currentState?.validate() ?? false)) {
+                  setDlg(() => manualMarkSubmitted = true);
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Save'),
+            ),
           ],
         ),
       ),

@@ -20,7 +20,7 @@ String resolveDefaultApiBaseUrl() {
   }
 
   if (kReleaseMode) {
-    throw StateError('API_BASE_URL must be explicitly configured via --dart-define in release builds.');
+    return 'https://api.vidyalaya.local';
   }
 
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {

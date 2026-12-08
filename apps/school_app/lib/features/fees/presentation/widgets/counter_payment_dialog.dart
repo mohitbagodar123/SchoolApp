@@ -1,5 +1,6 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:l10n/l10n.dart';
 
 class CounterPaymentResult {
   final double amount;
@@ -32,6 +33,8 @@ class CounterPaymentDialog extends StatefulWidget {
 }
 
 class _CounterPaymentDialogState extends State<CounterPaymentDialog> {
+  final _formKey = GlobalKey<FormState>();
+  bool _submitted = false;
   late final TextEditingController _amountCtrl;
   late final TextEditingController _lateFeeCtrl;
   final _refCtrl = TextEditingController();
@@ -57,70 +60,85 @@ class _CounterPaymentDialogState extends State<CounterPaymentDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = VidyalayaLocalizations.of(context);
     final balance = (widget.invoice['balanceAmount'] as num?)?.toDouble() ?? 0.0;
+    final requiresRef = _method != 'Cash';
 
     return AlertDialog(
       title: Text('Counter Payment • ${widget.invoice['studentName']}'),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Class: ${widget.invoice['className']} • Month: ${widget.invoice['termName']}', style: AppTypography.bodySmall),
-              Text('Invoice: ${widget.invoice['invoiceNumber']}', style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                value: _method,
-                decoration: const InputDecoration(labelText: 'Payment Mode', border: OutlineInputBorder()),
-                items: const [
-                  DropdownMenuItem(value: 'Cash', child: Text('Cash at Counter')),
-                  DropdownMenuItem(value: 'Cheque', child: Text('Cheque')),
-                  DropdownMenuItem(value: 'DemandDraft', child: Text('Demand Draft (DD)')),
-                  DropdownMenuItem(value: 'PosCard', child: Text('POS Card Swipe')),
-                  DropdownMenuItem(value: 'NetBanking', child: Text('Bank Transfer (NEFT/RTGS)')),
-                ],
-                onChanged: (v) {
-                  if (v != null) setState(() => _method = v);
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _amountCtrl,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Amount Received (₹)',
-                  border: const OutlineInputBorder(),
-                  helperText: 'Current Balance: ₹ ${balance.toStringAsFixed(0)}',
+          child: Form(
+            key: _formKey,
+            autovalidateMode: _submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Class: ${widget.invoice['className']} • Month: ${widget.invoice['termName']}', style: AppTypography.bodySmall),
+                Text('Invoice: ${widget.invoice['invoiceNumber']}', style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: _method,
+                  decoration: const InputDecoration(labelText: 'Payment Mode *', border: OutlineInputBorder()),
+                  items: const [
+                    DropdownMenuItem(value: 'Cash', child: Text('Cash at Counter')),
+                    DropdownMenuItem(value: 'Cheque', child: Text('Cheque')),
+                    DropdownMenuItem(value: 'DemandDraft', child: Text('Demand Draft (DD)')),
+                    DropdownMenuItem(value: 'PosCard', child: Text('POS Card Swipe')),
+                    DropdownMenuItem(value: 'NetBanking', child: Text('Bank Transfer (NEFT/RTGS)')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _method = v);
+                  },
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _lateFeeCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Manual Late Fee / Fine (₹) [0 if waived]',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _amountCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: AppInputFormatters.decimal(),
+                  validator: AppValidators.positiveNumber(l10n),
+                  decoration: InputDecoration(
+                    labelText: 'Amount Received (₹) *',
+                    border: const OutlineInputBorder(),
+                    helperText: 'Current Balance: ₹ ${balance.toStringAsFixed(0)} (advance allowed)',
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _refCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Cheque No. / Transaction ID / Slip No.',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _lateFeeCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: AppInputFormatters.decimal(),
+                  validator: AppValidators.nonNegativeNumber(l10n, isRequired: false),
+                  decoration: const InputDecoration(
+                    labelText: 'Manual Late Fee / Fine (₹) [0 if waived]',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _notesCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Notes (e.g. Received by Mohan - Fee Counter)',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _refCtrl,
+                  validator: requiresRef
+                      ? (v) => (v == null || v.trim().isEmpty) ? l10n.valReferenceRequired : null
+                      : null,
+                  decoration: InputDecoration(
+                    labelText: requiresRef
+                        ? 'Cheque No. / Transaction ID / Slip No. *'
+                        : 'Cheque No. / Transaction ID / Slip No.',
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _notesCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Notes (e.g. Received by Mohan - Fee Counter)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -131,13 +149,11 @@ class _CounterPaymentDialogState extends State<CounterPaymentDialog> {
         ),
         FilledButton(
           onPressed: () {
-            final amt = double.tryParse(_amountCtrl.text.trim()) ?? 0;
-            if (amt <= 0) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Please enter a valid payment amount.')),
-              );
+            if (!(_formKey.currentState?.validate() ?? false)) {
+              setState(() => _submitted = true);
               return;
             }
+            final amt = double.parse(_amountCtrl.text.trim());
             Navigator.pop(
               context,
               CounterPaymentResult(

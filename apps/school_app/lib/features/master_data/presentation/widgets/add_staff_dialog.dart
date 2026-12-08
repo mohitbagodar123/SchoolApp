@@ -3,6 +3,7 @@ import 'package:design_system/design_system.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
 import '../../../../core/state/app_providers.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import 'staff_credentials_dialog.dart';
@@ -198,12 +199,13 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
                       Expanded(
                         child: TextFormField(
                           controller: _employeeCodeController,
+                          inputFormatters: AppInputFormatters.code,
                           decoration: const InputDecoration(
                             labelText: 'Employee Code *',
                             hintText: 'e.g. EMP005',
                             prefixIcon: Icon(Icons.badge_outlined),
                           ),
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                          validator: AppValidators.code(VidyalayaLocalizations.of(context)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -256,27 +258,19 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
                       labelText: 'Email Address *',
                       prefixIcon: Icon(Icons.email_outlined),
                     ),
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) return 'Required';
-                      if (!v.contains('@') || !v.contains('.')) return 'Invalid email address';
-                      return null;
-                    },
+                    validator: AppValidators.email(VidyalayaLocalizations.of(context)),
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _mobileController,
                     keyboardType: TextInputType.phone,
+                    inputFormatters: AppInputFormatters.indianMobile,
                     decoration: const InputDecoration(
                       labelText: 'Mobile Number *',
                       hintText: '10-digit mobile number',
                       prefixIcon: Icon(Icons.phone_outlined),
                     ),
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) return 'Required';
-                      final digits = v.replaceAll(RegExp(r'\D'), '');
-                      if (digits.length < 10) return 'Must be at least 10 digits';
-                      return null;
-                    },
+                    validator: AppValidators.indianMobile(VidyalayaLocalizations.of(context)),
                   ),
                   const SizedBox(height: 14),
                   TextFormField(

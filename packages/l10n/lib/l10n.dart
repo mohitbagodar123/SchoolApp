@@ -134,6 +134,25 @@ class VidyalayaLocalizations {
   String syncPendingCount(int count) => isHindi
       ? '$count ऑफलाइन रिकॉर्ड सिंक होने बाकी हैं'
       : '$count offline records pending';
+
+  // Form validation messages (EN / HI)
+  String get valRequired => isHindi ? 'यह फ़ील्ड आवश्यक है' : 'This field is required';
+  String get valInvalidEmail => isHindi ? 'सही ईमेल पता दर्ज करें' : 'Enter a valid email address';
+  String get valInvalidMobile => isHindi ? 'सही 10-अंकीय मोबाइल नंबर दर्ज करें' : 'Enter a valid 10-digit mobile number';
+  String get valInvalidPin6 => isHindi ? '6-अंकीय संख्यात्मक पिन दर्ज करें' : 'Enter a 6-digit numeric PIN';
+  String get valInvalidPostalCode => isHindi ? 'सही 6-अंकीय पिन कोड दर्ज करें' : 'Enter a valid 6-digit PIN code';
+  String get valInvalidAadhaar => isHindi ? 'सही 12-अंकीय आधार नंबर दर्ज करें' : 'Enter a valid 12-digit Aadhaar number';
+  String get valInvalidCode => isHindi ? 'केवल अक्षर, अंक, - या _ का उपयोग करें' : 'Use only letters, numbers, - or _';
+  String get valInvalidDate => isHindi ? 'सही तिथि (DD-MM-YYYY) दर्ज करें' : 'Enter a valid date (DD-MM-YYYY)';
+  String get valPositiveNumber => isHindi ? '0 से अधिक मान दर्ज करें' : 'Enter a value greater than 0';
+  String get valNonNegativeNumber => isHindi ? 'मान ऋणात्मक नहीं हो सकता' : 'Value cannot be negative';
+  String get valPasswordsDoNotMatch => isHindi ? 'पासवर्ड / पिन मेल नहीं खाते' : 'Passwords / PINs do not match';
+  String get valEndDateBeforeStart => isHindi ? 'अंतिम तिथि प्रारंभ तिथि से पहले नहीं हो सकती' : 'End date cannot be before start date';
+  String get valReferenceRequired => isHindi ? 'संदर्भ / ट्रांज़ैक्शन आईडी आवश्यक है' : 'Reference / Transaction ID is required';
+  String valMinLength(int min) => isHindi ? 'कम से कम $min अक्षर होने चाहिए' : 'Must be at least $min characters';
+  String valMaxLength(int max) => isHindi ? 'अधिकतम $max अक्षर हो सकते हैं' : 'Must be at most $max characters';
+  String valNumberRange(num min, num max) =>
+      isHindi ? '$min से $max के बीच मान दर्ज करें' : 'Enter a value between $min and $max';
 }
 
 class _VidyalayaLocalizationsDelegate extends LocalizationsDelegate<VidyalayaLocalizations> {

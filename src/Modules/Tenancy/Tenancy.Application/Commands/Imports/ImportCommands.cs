@@ -3,6 +3,7 @@ using System.Text.Json;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using School.Identity.Contracts;
 using School.Records.Contracts;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
@@ -19,7 +20,8 @@ public record UploadImportFileCommand(
     string Type,
     string FileName,
     Stream FileStream,
-    bool IsDryRun = true) : ICommand<ImportJobDto>;
+    bool IsDryRun = true,
+    Guid? TargetSchoolId = null) : ICommand<ImportJobDto>;
 
 public class UploadImportFileCommandValidator : AbstractValidator<UploadImportFileCommand>
 {
@@ -39,26 +41,36 @@ public class UploadImportFileCommandHandler : ICommandHandler<UploadImportFileCo
     private readonly ICsvImportParser _csvParser;
     private readonly ILogger<UploadImportFileCommandHandler> _logger;
     private readonly IRecordsImportService? _recordsImportService;
+    private readonly ISystemScope? _systemScope;
+    private readonly IUserProvisioningService? _userProvisioningService;
 
     public UploadImportFileCommandHandler(
         ITenancyDbContext db,
         ITenantContext tenantContext,
         ICsvImportParser csvParser,
         ILogger<UploadImportFileCommandHandler> logger,
-        IRecordsImportService? recordsImportService = null)
+        IRecordsImportService? recordsImportService = null,
+        ISystemScope? systemScope = null,
+        IUserProvisioningService? userProvisioningService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _csvParser = csvParser;
         _logger = logger;
         _recordsImportService = recordsImportService;
+        _systemScope = systemScope;
+        _userProvisioningService = userProvisioningService;
     }
 
     public async Task<Result<ImportJobDto>> HandleAsync(UploadImportFileCommand command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var tenantId = _tenantContext.TenantId;
+        using var scope = command.TargetSchoolId.HasValue
+            ? _systemScope?.Begin("Platform SuperAdmin CSV import upload")
+            : null;
+
+        var tenantId = command.TargetSchoolId ?? _tenantContext.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return Result<ImportJobDto>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context is required."));
@@ -100,6 +112,7 @@ public class UploadImportFileCommandHandler : ICommandHandler<UploadImportFileCo
             importJob.ParsedRowsJson = JsonSerializer.Serialize(parseResult.ValidRecords.Select(r => r.Data));
         }
 
+        List<ProvisionedCredentialDto>? provisionedCredentials = null;
         if (command.IsDryRun)
         {
             importJob.MarkDryRunCompleted(parseResult.TotalRows, successRows, errorRows);
@@ -109,7 +122,14 @@ public class UploadImportFileCommandHandler : ICommandHandler<UploadImportFileCo
             importJob.MarkImportCompleted(parseResult.TotalRows, successRows, errorRows);
             if (errorRows == 0 && _recordsImportService is not null && !string.IsNullOrWhiteSpace(importJob.ParsedRowsJson))
             {
-                await ImportApplyHelper.ApplyAsync(_db, _recordsImportService, currentTenantId, importJob, cancellationToken);
+                var applyResult = await ImportApplyHelper.ApplyAsync(
+                    _db,
+                    _recordsImportService,
+                    _userProvisioningService,
+                    currentTenantId,
+                    importJob,
+                    cancellationToken);
+                provisionedCredentials = applyResult.ProvisionedCredentials;
                 importJob.ParsedRowsJson = null; // Scrub bulk PII once committed
             }
         }
@@ -139,42 +159,53 @@ public class UploadImportFileCommandHandler : ICommandHandler<UploadImportFileCo
             importJob.IsDryRun,
             importJob.CreatedAt,
             importJob.CompletedAt,
-            errorDtos));
+            errorDtos,
+            provisionedCredentials));
     }
 }
 
-public record CommitImportCommand(Guid ImportJobId) : ICommand<bool>;
+public record CommitImportCommand(Guid ImportJobId, Guid? TargetSchoolId = null) : ICommand<CommitImportResultDto>;
 
-public class CommitImportCommandHandler : ICommandHandler<CommitImportCommand, bool>
+public class CommitImportCommandHandler : ICommandHandler<CommitImportCommand, CommitImportResultDto>
 {
     private readonly ITenancyDbContext _db;
     private readonly ITenantContext _tenantContext;
     private readonly IOutboxWriter _outbox;
     private readonly ILogger<CommitImportCommandHandler> _logger;
     private readonly IRecordsImportService? _recordsImportService;
+    private readonly ISystemScope? _systemScope;
+    private readonly IUserProvisioningService? _userProvisioningService;
 
     public CommitImportCommandHandler(
         ITenancyDbContext db,
         ITenantContext tenantContext,
         IOutboxWriter outbox,
         ILogger<CommitImportCommandHandler> logger,
-        IRecordsImportService? recordsImportService = null)
+        IRecordsImportService? recordsImportService = null,
+        ISystemScope? systemScope = null,
+        IUserProvisioningService? userProvisioningService = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _outbox = outbox;
         _logger = logger;
         _recordsImportService = recordsImportService;
+        _systemScope = systemScope;
+        _userProvisioningService = userProvisioningService;
     }
 
-    public async Task<Result<bool>> HandleAsync(CommitImportCommand command, CancellationToken cancellationToken = default)
+    public async Task<Result<CommitImportResultDto>> HandleAsync(CommitImportCommand command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var tenantId = _tenantContext.TenantId;
+        using var scope = command.TargetSchoolId.HasValue
+            ? _systemScope?.Begin("Platform SuperAdmin CSV import commit")
+            : null;
+
+        var tenantId = command.TargetSchoolId ?? _tenantContext.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Result<bool>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context is required."));
+            return Result<CommitImportResultDto>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context is required."));
         }
 
         var currentTenantId = tenantId.Value;
@@ -183,25 +214,37 @@ public class CommitImportCommandHandler : ICommandHandler<CommitImportCommand, b
 
         if (job is null)
         {
-            return Result<bool>.Failure(Error.NotFound("IMPORT_NOT_FOUND", "Import job not found."));
+            return Result<CommitImportResultDto>.Failure(Error.NotFound("IMPORT_NOT_FOUND", "Import job not found."));
         }
 
         // Per TEN-006: commit is allowed only after a dry-run with zero blocking errors
         if (job.Status == "DryRunFailed" || job.ErrorRows > 0)
         {
-            return Result<bool>.Failure(Error.Conflict("IMPORT_HAS_ERRORS",
+            return Result<CommitImportResultDto>.Failure(Error.Conflict("IMPORT_HAS_ERRORS",
                 $"Cannot commit import with {job.ErrorRows} unresolved errors. Please fix errors and re-upload."));
         }
 
         if (job.Status != "DryRunCompleted")
         {
-            return Result<bool>.Failure(Error.Conflict("INVALID_STATUS",
+            return Result<CommitImportResultDto>.Failure(Error.Conflict("INVALID_STATUS",
                 $"Import job is in status '{job.Status}'. Only 'DryRunCompleted' jobs can be committed."));
         }
 
+        var createdCount = 0;
+        var updatedCount = 0;
+        var provisionedCredentials = new List<ProvisionedCredentialDto>();
         if (_recordsImportService is not null && !string.IsNullOrWhiteSpace(job.ParsedRowsJson))
         {
-            await ImportApplyHelper.ApplyAsync(_db, _recordsImportService, currentTenantId, job, cancellationToken);
+            var applyResult = await ImportApplyHelper.ApplyAsync(
+                _db,
+                _recordsImportService,
+                _userProvisioningService,
+                currentTenantId,
+                job,
+                cancellationToken);
+            createdCount = applyResult.CreatedCount;
+            updatedCount = applyResult.UpdatedCount;
+            provisionedCredentials = applyResult.ProvisionedCredentials;
             job.ParsedRowsJson = null; // Scrub bulk PII once committed
         }
 
@@ -217,35 +260,42 @@ public class CommitImportCommandHandler : ICommandHandler<CommitImportCommand, b
 
         await _db.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Import job {JobId} ({Type}) committed successfully with {Count} rows",
-            job.Id, job.Type, job.TotalRows);
+        _logger.LogInformation("Import job {JobId} ({Type}) committed successfully with {Count} rows ({Provisioned} new credentials)",
+            job.Id, job.Type, job.TotalRows, provisionedCredentials.Count);
 
-        return Result<bool>.Success(true);
+        return Result<CommitImportResultDto>.Success(new CommitImportResultDto(
+            job.Id,
+            createdCount,
+            updatedCount,
+            provisionedCredentials));
     }
 }
 
 internal static class ImportApplyHelper
 {
-    public static async Task ApplyAsync(
+    public static async Task<(int CreatedCount, int UpdatedCount, List<ProvisionedCredentialDto> ProvisionedCredentials)> ApplyAsync(
         ITenancyDbContext db,
         IRecordsImportService recordsImportService,
+        IUserProvisioningService? userProvisioningService,
         Guid tenantId,
         ImportJob job,
         CancellationToken cancellationToken)
     {
+        var provisioned = new List<ProvisionedCredentialDto>();
         if (string.IsNullOrWhiteSpace(job.ParsedRowsJson))
         {
-            return;
+            return (0, 0, provisioned);
         }
 
         var rawRows = JsonSerializer.Deserialize<List<Dictionary<string, string>>>(job.ParsedRowsJson);
         if (rawRows is null || rawRows.Count == 0)
         {
-            return;
+            return (0, 0, provisioned);
         }
 
         var rows = rawRows.Select(r => new Dictionary<string, string>(r, StringComparer.OrdinalIgnoreCase)).ToList();
 
+        ImportApplyResultDto? applyResult = null;
         if (string.Equals(job.Type, "Students", StringComparison.OrdinalIgnoreCase))
         {
             var classes = await db.ClassRooms
@@ -275,7 +325,7 @@ internal static class ImportApplyHelper
                     GuardianRelationship: NullIfEmpty(CleanText(Get(row, "GuardianRelationship")))));
             }
 
-            await recordsImportService.ImportStudentsAsync(tenantId, studentDtos, cancellationToken);
+            applyResult = await recordsImportService.ImportStudentsAsync(tenantId, studentDtos, cancellationToken);
         }
         else if (string.Equals(job.Type, "Staff", StringComparison.OrdinalIgnoreCase))
         {
@@ -288,7 +338,7 @@ internal static class ImportApplyHelper
                 Role: CleanStructured(Get(row, "Role")),
                 Designation: NullIfEmpty(CleanText(Get(row, "Designation"))))).ToList();
 
-            await recordsImportService.ImportStaffAsync(tenantId, staffDtos, cancellationToken);
+            applyResult = await recordsImportService.ImportStaffAsync(tenantId, staffDtos, cancellationToken);
         }
         else if (string.Equals(job.Type, "Guardians", StringComparison.OrdinalIgnoreCase))
         {
@@ -299,8 +349,64 @@ internal static class ImportApplyHelper
                 Email: NullIfEmpty(CleanStructured(Get(row, "Email"))),
                 Address: NullIfEmpty(CleanText(Get(row, "Address"))))).ToList();
 
-            await recordsImportService.ImportGuardiansAsync(tenantId, guardianDtos, cancellationToken);
+            applyResult = await recordsImportService.ImportGuardiansAsync(tenantId, guardianDtos, cancellationToken);
         }
+
+        if (userProvisioningService is not null && applyResult is not null)
+        {
+            if (applyResult.Staff is { Count: > 0 })
+            {
+                foreach (var staff in applyResult.Staff)
+                {
+                    var res = await userProvisioningService.ProvisionOrResetStaffAsync(
+                        new ProvisionStaffAccountRequest(
+                            TenantId: tenantId,
+                            StaffId: staff.StaffId,
+                            Email: staff.Email,
+                            Mobile: staff.Mobile,
+                            Role: staff.Role,
+                            OverwriteExistingPassword: false),
+                        cancellationToken);
+
+                    if (res.IsSuccess && !string.IsNullOrWhiteSpace(res.Value.TemporaryPassword))
+                    {
+                        provisioned.Add(new ProvisionedCredentialDto(
+                            staff.Role,
+                            staff.FullName,
+                            res.Value.Email,
+                            res.Value.TemporaryPassword,
+                            res.Value.MustChangePassword));
+                    }
+                }
+            }
+
+            if (applyResult.Guardians is { Count: > 0 })
+            {
+                foreach (var guardian in applyResult.Guardians)
+                {
+                    var res = await userProvisioningService.ProvisionOrResetParentAsync(
+                        new ProvisionParentAccountRequest(
+                            TenantId: tenantId,
+                            GuardianId: guardian.GuardianId,
+                            Mobile: guardian.Mobile,
+                            Email: guardian.Email,
+                            OverwriteExistingPin: false),
+                        cancellationToken);
+
+                    if (res.IsSuccess && !string.IsNullOrWhiteSpace(res.Value.TemporaryPin))
+                    {
+                        provisioned.Add(new ProvisionedCredentialDto(
+                            "Parent",
+                            guardian.FullName,
+                            res.Value.Mobile,
+                            res.Value.TemporaryPin,
+                            res.Value.MustChangePassword));
+                    }
+                }
+            }
+        }
+
+        return (applyResult?.CreatedCount ?? 0, applyResult?.UpdatedCount ?? 0, provisioned);
     }
 
     private static async Task<(Guid ClassRoomId, Guid SectionId)> EnsureClassAndSectionAsync(

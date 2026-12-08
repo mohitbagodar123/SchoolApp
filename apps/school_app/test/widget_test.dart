@@ -15,7 +15,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.text('Vidyalaya'), findsOneWidget);
+    expect(find.text('School Management Platform'), findsOneWidget);
     expect(find.text('Parent / Student'), findsOneWidget);
     expect(find.text('Staff Login'), findsOneWidget);
 

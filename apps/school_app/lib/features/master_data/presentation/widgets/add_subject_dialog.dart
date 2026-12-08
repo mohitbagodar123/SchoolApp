@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:l10n/l10n.dart';
 import '../../../../core/state/app_providers.dart';
 
 class AddSubjectDialog extends ConsumerStatefulWidget {
@@ -119,7 +120,7 @@ class _AddSubjectDialogState extends ConsumerState<AddSubjectDialog> {
                     hintText: 'e.g. Computer Science, Economics',
                     prefixIcon: Icon(Icons.title),
                   ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  validator: AppValidators.required(VidyalayaLocalizations.of(context)),
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -127,6 +128,7 @@ class _AddSubjectDialogState extends ConsumerState<AddSubjectDialog> {
                     Expanded(
                       child: TextFormField(
                         controller: _codeController,
+                        inputFormatters: AppInputFormatters.code,
                         decoration: const InputDecoration(
                           labelText: 'CBSE / Board Code',
                           hintText: 'e.g. 083',
@@ -139,16 +141,13 @@ class _AddSubjectDialogState extends ConsumerState<AddSubjectDialog> {
                       child: TextFormField(
                         controller: _displayOrderController,
                         keyboardType: TextInputType.number,
+                        inputFormatters: AppInputFormatters.digitsOnly(maxLength: 3),
                         decoration: const InputDecoration(
                           labelText: 'Display Order *',
                           hintText: 'e.g. 5',
                           prefixIcon: Icon(Icons.sort),
                         ),
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) return 'Required';
-                          if (int.tryParse(v.trim()) == null) return 'Must be a number';
-                          return null;
-                        },
+                        validator: AppValidators.numberRange(VidyalayaLocalizations.of(context), 1, 999),
                       ),
                     ),
                   ],

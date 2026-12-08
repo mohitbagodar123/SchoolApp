@@ -30,9 +30,24 @@ public record GuardianImportRowDto(
     string? Email,
     string? Address);
 
+public record ImportedStaffInfo(
+    Guid StaffId,
+    string FullName,
+    string Email,
+    string Mobile,
+    string Role);
+
+public record ImportedGuardianInfo(
+    Guid GuardianId,
+    string FullName,
+    string Mobile,
+    string? Email);
+
 public record ImportApplyResultDto(
     int CreatedCount,
-    int UpdatedCount);
+    int UpdatedCount,
+    IReadOnlyList<ImportedStaffInfo>? Staff = null,
+    IReadOnlyList<ImportedGuardianInfo>? Guardians = null);
 
 public interface IRecordsImportService
 {
