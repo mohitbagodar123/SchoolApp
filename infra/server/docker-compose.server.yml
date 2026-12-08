@@ -29,8 +29,8 @@ services:
     build:
       context: ../../apps/web
       dockerfile: Dockerfile
-    image: vidyalaya-website:latest
-    pull_policy: build
+    image: ${IMAGE_REGISTRY:+${IMAGE_REGISTRY}/}vidyalaya-website:${IMAGE_TAG:-latest}
+    pull_policy: ${PULL_POLICY:-build}
     container_name: vidyalaya-website
     restart: always
 
@@ -40,8 +40,8 @@ services:
       dockerfile: apps/school_app/Dockerfile.web
       args:
         API_BASE_URL: "https://${API_DOMAIN:?API_DOMAIN is required}"
-    image: vidyalaya-flutter-web:latest
-    pull_policy: build
+    image: ${IMAGE_REGISTRY:+${IMAGE_REGISTRY}/}vidyalaya-flutter-web:${IMAGE_TAG:-latest}
+    pull_policy: ${PULL_POLICY:-build}
     container_name: vidyalaya-app-web
     restart: always
 
@@ -49,8 +49,8 @@ services:
     build:
       context: ../..
       dockerfile: Dockerfile
-    image: vidyalaya-app:latest
-    pull_policy: build
+    image: ${IMAGE_REGISTRY:+${IMAGE_REGISTRY}/}vidyalaya-app:${IMAGE_TAG:-latest}
+    pull_policy: ${PULL_POLICY:-build}
     container_name: vidyalaya-api
     restart: always
     environment:
@@ -93,8 +93,8 @@ services:
     build:
       context: ../..
       dockerfile: Dockerfile
-    image: vidyalaya-app:latest
-    pull_policy: build
+    image: ${IMAGE_REGISTRY:+${IMAGE_REGISTRY}/}vidyalaya-app:${IMAGE_TAG:-latest}
+    pull_policy: ${PULL_POLICY:-build}
     container_name: vidyalaya-worker
     restart: always
     environment:

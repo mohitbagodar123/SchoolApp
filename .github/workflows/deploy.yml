@@ -1,0 +1,163 @@
+name: Build & Deploy to Production
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      rollback_tag:
+        description: 'Optional existing image tag to roll back to (leave empty for normal build & deploy)'
+        required: false
+        default: ''
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  OWNER: ${{ github.repository_owner }}
+
+jobs:
+  test-and-build:
+    name: Test & Build Images
+    if: ${{ inputs.rollback_tag == '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run Backend Tests
+        run: dotnet test Vidyalaya.sln --configuration Release
+
+      - name: Compute image tag
+        id: meta
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build & push API/Worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/vidyalaya-app:${{ steps.meta.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/vidyalaya-app:latest
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,scope=app,mode=max
+
+      - name: Build & push Website image
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/web
+          file: apps/web/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/vidyalaya-website:${{ steps.meta.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/vidyalaya-website:latest
+          cache-from: type=gha,scope=website
+          cache-to: type=gha,scope=website,mode=max
+
+      - name: Build & push Flutter Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/school_app/Dockerfile.web
+          push: true
+          build-args: |
+            API_BASE_URL=https://${{ vars.API_DOMAIN || 'api.vidyalayaa.com' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/vidyalaya-flutter-web:${{ steps.meta.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/vidyalaya-flutter-web:latest
+          cache-from: type=gha,scope=flutter-web
+          cache-to: type=gha,scope=flutter-web,mode=max
+
+  deploy:
+    name: Deploy to CT118
+    needs: [test-and-build]
+    if: ${{ !cancelled() && (needs.test-and-build.result == 'success' || (inputs.rollback_tag != '' && needs.test-and-build.result == 'skipped')) && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+    runs-on: self-hosted
+    environment: production
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull, migrate, deploy, and health-check (with auto-rollback)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /opt/vidyalaya
+
+          if [ -z "${{ inputs.rollback_tag }}" ]; then
+            git fetch origin main --tags
+            git checkout -B main origin/main
+          fi
+
+          cd /opt/vidyalaya/infra/server
+          TAG="${{ inputs.rollback_tag || needs.test-and-build.outputs.image_tag }}"
+          PREV_TAG=""
+          if [ -f .deploy_tag ]; then
+            PREV_TAG="$(cat .deploy_tag)"
+          fi
+
+          export IMAGE_REGISTRY="${{ env.REGISTRY }}/${{ env.OWNER }}"
+          export IMAGE_TAG="$TAG"
+          export PULL_POLICY="always"
+
+          docker compose -f docker-compose.server.yml pull api worker website app
+          docker compose -f docker-compose.server.yml up -d --no-build
+
+          healthy=0
+          for i in $(seq 1 12); do
+            status="$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}running{{end}}' vidyalaya-api || echo starting)"
+            if [ "$status" = "healthy" ]; then
+              healthy=1
+              break
+            fi
+            sleep 5
+          done
+
+          if [ "$healthy" -ne 1 ]; then
+            echo "Deployment health check failed for $TAG!"
+            if [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "$TAG" ]; then
+              echo "Rolling back to $PREV_TAG..."
+              export IMAGE_TAG="$PREV_TAG"
+              docker compose -f docker-compose.server.yml up -d --no-build
+            fi
+            exit 1
+          fi
+
+          echo "$TAG" > .deploy_tag
+          docker image prune -f --filter "until=168h"
+          echo "Successfully deployed $TAG"
