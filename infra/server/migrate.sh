@@ -28,6 +28,12 @@ fi
 
 for migration in /migrations/[0-9][0-9][0-9][0-9]_*.sql; do
   name=$(basename "$migration")
+  case "$name" in
+    0000_*)
+      echo "Skipping bootstrap script $name"
+      continue
+      ;;
+  esac
   applied=$(psql -v ON_ERROR_STOP=1 -At -h postgres -U school_owner -d vidyalaya_prod \
     -c "SELECT EXISTS (SELECT 1 FROM platform.schema_migrations WHERE name = '$name')")
 
