@@ -42,66 +42,66 @@ public class MessagingEventPublisher : IEventPublisher
             switch (eventType)
             {
                 case nameof(AbsenceRecordedEvent):
-                {
-                    var evt = JsonSerializer.Deserialize<AbsenceRecordedEvent>(payload);
-                    if (evt != null)
                     {
-                        var handler = sp.GetRequiredService<ICommandHandler<ProcessAbsenceAlertCommand, bool>>();
-                        await handler.HandleAsync(new ProcessAbsenceAlertCommand(
-                            evt.TenantId,
-                            evt.StudentId,
-                            evt.Date,
-                            evt.Period), cancellationToken);
+                        var evt = JsonSerializer.Deserialize<AbsenceRecordedEvent>(payload);
+                        if (evt != null)
+                        {
+                            var handler = sp.GetRequiredService<ICommandHandler<ProcessAbsenceAlertCommand, bool>>();
+                            await handler.HandleAsync(new ProcessAbsenceAlertCommand(
+                                evt.TenantId,
+                                evt.StudentId,
+                                evt.Date,
+                                evt.Period), cancellationToken);
+                        }
+                        break;
                     }
-                    break;
-                }
 
                 case nameof(AbsenceCorrectedEvent):
-                {
-                    var evt = JsonSerializer.Deserialize<AbsenceCorrectedEvent>(payload);
-                    if (evt != null && evt.NewStatus.Equals("Present", StringComparison.OrdinalIgnoreCase))
                     {
-                        var handler = sp.GetRequiredService<ICommandHandler<ProcessAbsenceCorrectionCommand, bool>>();
-                        await handler.HandleAsync(new ProcessAbsenceCorrectionCommand(
-                            evt.TenantId,
-                            evt.StudentId,
-                            evt.Date,
-                            evt.Period), cancellationToken);
+                        var evt = JsonSerializer.Deserialize<AbsenceCorrectedEvent>(payload);
+                        if (evt != null && evt.NewStatus.Equals("Present", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var handler = sp.GetRequiredService<ICommandHandler<ProcessAbsenceCorrectionCommand, bool>>();
+                            await handler.HandleAsync(new ProcessAbsenceCorrectionCommand(
+                                evt.TenantId,
+                                evt.StudentId,
+                                evt.Date,
+                                evt.Period), cancellationToken);
+                        }
+                        break;
                     }
-                    break;
-                }
 
                 case nameof(MarksPublishedEvent):
-                {
-                    var evt = JsonSerializer.Deserialize<MarksPublishedEvent>(payload);
-                    if (evt != null)
                     {
-                        var handler = sp.GetRequiredService<ICommandHandler<ProcessMarksPublishedCommand, bool>>();
-                        await handler.HandleAsync(new ProcessMarksPublishedCommand(
-                            evt.TenantId,
-                            evt.ExamId,
-                            evt.SectionId,
-                            evt.PublishedByUserId), cancellationToken);
+                        var evt = JsonSerializer.Deserialize<MarksPublishedEvent>(payload);
+                        if (evt != null)
+                        {
+                            var handler = sp.GetRequiredService<ICommandHandler<ProcessMarksPublishedCommand, bool>>();
+                            await handler.HandleAsync(new ProcessMarksPublishedCommand(
+                                evt.TenantId,
+                                evt.ExamId,
+                                evt.SectionId,
+                                evt.PublishedByUserId), cancellationToken);
+                        }
+                        break;
                     }
-                    break;
-                }
 
                 case nameof(ReportCardGeneratedEvent):
-                {
-                    var evt = JsonSerializer.Deserialize<ReportCardGeneratedEvent>(payload);
-                    if (evt != null)
                     {
-                        var handler = sp.GetRequiredService<ICommandHandler<ProcessReportCardGeneratedCommand, bool>>();
-                        await handler.HandleAsync(new ProcessReportCardGeneratedCommand(
-                            evt.TenantId,
-                            evt.ReportCardId,
-                            evt.StudentId,
-                            "Student",
-                            Guid.Empty,
-                            "Term Evaluation"), cancellationToken);
+                        var evt = JsonSerializer.Deserialize<ReportCardGeneratedEvent>(payload);
+                        if (evt != null)
+                        {
+                            var handler = sp.GetRequiredService<ICommandHandler<ProcessReportCardGeneratedCommand, bool>>();
+                            await handler.HandleAsync(new ProcessReportCardGeneratedCommand(
+                                evt.TenantId,
+                                evt.ReportCardId,
+                                evt.StudentId,
+                                "Student",
+                                Guid.Empty,
+                                "Term Evaluation"), cancellationToken);
+                        }
+                        break;
                     }
-                    break;
-                }
             }
 
             // After processing an event into deliveries, trigger delivery dispatcher
