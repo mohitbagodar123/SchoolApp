@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using School.Attendance.Contracts.DTOs;
 using School.Dashboard.Application.Commands;
 using School.Dashboard.Application.Common;
 using School.Dashboard.Application.Queries;
@@ -62,6 +63,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetPlatformSchoolsQuery, List<PlatformSchoolSummaryDto>>, GetPlatformSchoolsQueryHandler>();
         services.AddScoped<IQueryHandler<GetSchoolExpensesQuery, List<SchoolExpenseDto>>, GetSchoolExpensesQueryHandler>();
         services.AddScoped<IQueryHandler<GetPrincipalFinancialGrowthQuery, PrincipalFinancialGrowthDto>, GetPrincipalFinancialGrowthQueryHandler>();
+        services.AddScoped<IQueryHandler<GetAttendanceTrendQuery, List<DailyAttendanceTrendPointDto>>, GetAttendanceTrendQueryHandler>();
 
         return services;
     }

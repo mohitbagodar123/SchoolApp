@@ -45,6 +45,7 @@ public class MockAttendanceService : IAttendanceService
     public Task<StudentAttendanceSummaryDto?> GetStudentAttendanceSummaryAsync(Guid tenantId, Guid studentId, CancellationToken cancellationToken = default) => Task.FromResult<StudentAttendanceSummaryDto?>(null);
     public Task<List<MissingAttendanceSectionDto>> GetMissingAttendanceSectionsAsync(Guid tenantId, DateOnly date, int? period = null, CancellationToken cancellationToken = default) => Task.FromResult(MissingSections);
     public Task<DailyAttendanceSummaryDto> GetDailyAttendanceSummaryAsync(Guid tenantId, DateOnly date, CancellationToken cancellationToken = default) => Task.FromResult(DailySummary);
+    public Task<List<DailyAttendanceTrendPointDto>> GetAttendanceTrendAsync(Guid tenantId, DateOnly endDate, int days = 6, CancellationToken cancellationToken = default) => Task.FromResult(new List<DailyAttendanceTrendPointDto>());
     public Task<ClassAttendanceReportDto?> GetClassAttendanceReportAsync(Guid tenantId, Guid sectionId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default) => Task.FromResult<ClassAttendanceReportDto?>(null);
 }
 

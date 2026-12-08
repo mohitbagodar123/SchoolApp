@@ -13,6 +13,7 @@ public class CertificateIssuance : TenantEntity
     protected CertificateIssuance() { }
 
     public Guid StudentId { get; private set; }
+    public Guid OperationId { get; private set; }
     public string StudentName { get; private set; } = string.Empty;
     public string AdmissionNumber { get; private set; } = string.Empty;
     public CertificateType Type { get; private set; }
@@ -27,6 +28,7 @@ public class CertificateIssuance : TenantEntity
 
     public static CertificateIssuance Create(
         Guid id,
+        Guid operationId,
         string certificateNumber,
         Guid tenantId,
         Guid studentId,
@@ -54,6 +56,7 @@ public class CertificateIssuance : TenantEntity
             Id = id,
             TenantId = tenantId,
             StudentId = studentId,
+            OperationId = operationId,
             StudentName = studentName.Trim(),
             AdmissionNumber = admissionNumber.Trim(),
             Type = type,

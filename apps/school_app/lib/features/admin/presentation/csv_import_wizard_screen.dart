@@ -125,7 +125,6 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('CSV Import & Data Feed',
             style: AppTypography.titleMedium),
@@ -171,7 +170,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                           Text(
                             'Tenant: Delhi Public School • Target: Academic Year 2026-2027',
                             style: AppTypography.bodySmall
-                                .copyWith(color: AppColors.textSecondary),
+                                .copyWith(color: context.textSecondaryColor),
                           ),
                         ],
                       ),
@@ -200,9 +199,9 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.surfaceColor,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: context.borderColor),
                   ),
                   child: Row(
                     children: [
@@ -211,21 +210,21 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                           title: 'Upload & Configure',
                           isActive: _currentStep == 0,
                           isCompleted: _currentStep > 0),
-                      const Expanded(
+                      Expanded(
                           child: Divider(
                               indent: 16,
                               endIndent: 16,
-                              color: AppColors.border)),
+                              color: context.borderColor)),
                       _StepBadge(
                           number: 2,
                           title: 'Dry-Run Validation',
                           isActive: _currentStep == 1,
                           isCompleted: _currentStep > 1),
-                      const Expanded(
+                      Expanded(
                           child: Divider(
                               indent: 16,
                               endIndent: 16,
-                              color: AppColors.border)),
+                              color: context.borderColor)),
                       _StepBadge(
                           number: 3,
                           title: 'Atomic Commit',
@@ -254,7 +253,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -267,7 +266,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
             Text(
               'Select the target data entity schema for automatic validation and relational linking.',
               style: AppTypography.bodySmall
-                  .copyWith(color: AppColors.textSecondary),
+                  .copyWith(color: context.textSecondaryColor),
             ),
             const SizedBox(height: 16),
             Wrap(
@@ -306,11 +305,11 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
               decoration: BoxDecoration(
-                color: AppColors.background,
+                color: context.backgroundColor,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color:
-                      _hasFileSelected ? AppColors.primary : AppColors.border,
+                      _hasFileSelected ? AppColors.primary : context.borderColor,
                   style: BorderStyle.solid,
                   width: 1.5,
                 ),
@@ -335,7 +334,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                     Text(
                       '${(_fileSizeBytes / 1024).toStringAsFixed(1)} KB • CSV Format (UTF-8)',
                       style: AppTypography.bodySmall
-                          .copyWith(color: AppColors.textSecondary),
+                          .copyWith(color: context.textSecondaryColor),
                     ),
                     const SizedBox(height: 16),
                     OutlinedButton(
@@ -533,7 +532,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppColors.border),
+              side: BorderSide(color: context.borderColor),
             ),
             child: Padding(
               padding: const EdgeInsets.all(20),
@@ -564,7 +563,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                     scrollDirection: Axis.horizontal,
                     child: DataTable(
                       headingRowColor:
-                          WidgetStateProperty.all(AppColors.background),
+                          WidgetStateProperty.all(context.backgroundColor),
                       columns: const [
                         DataColumn(
                             label: Text('Row #',
@@ -601,9 +600,9 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: AppColors.background,
+                              color: context.backgroundColor,
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: AppColors.border),
+                              border: Border.all(color: context.borderColor),
                             ),
                             child: Text(
                               err['rawValue'] as String,
@@ -657,7 +656,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -680,7 +679,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
               '$_validRows student records, parent links, and user credentials have been created in the database.',
               textAlign: TextAlign.center,
               style: AppTypography.bodyMedium
-                  .copyWith(color: AppColors.textSecondary),
+                  .copyWith(color: context.textSecondaryColor),
             ),
             const SizedBox(height: 24),
 
@@ -688,9 +687,9 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppColors.background,
+                color: context.backgroundColor,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Column(
                 children: [
@@ -767,7 +766,7 @@ class _StepBadge extends StatelessWidget {
       badgeColor = AppColors.primary;
       textColor = Colors.white;
     } else {
-      badgeColor = AppColors.border;
+      badgeColor = context.borderColor;
       textColor = AppColors.textMuted;
     }
 
@@ -790,7 +789,7 @@ class _StepBadge extends StatelessWidget {
           style: AppTypography.titleSmall.copyWith(
             color: isActive
                 ? AppColors.primary
-                : (isCompleted ? AppColors.textPrimary : AppColors.textMuted),
+                : (isCompleted ? context.textPrimaryColor : AppColors.textMuted),
             fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
           ),
         ),
@@ -819,9 +818,9 @@ class _SummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -842,7 +841,7 @@ class _SummaryCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(subtitle,
               style: AppTypography.bodySmall
-                  .copyWith(color: AppColors.textSecondary)),
+                  .copyWith(color: context.textSecondaryColor)),
         ],
       ),
     );
@@ -862,7 +861,7 @@ class _SummaryRow extends StatelessWidget {
       children: [
         Text(label,
             style: AppTypography.bodySmall
-                .copyWith(color: AppColors.textSecondary)),
+                .copyWith(color: context.textSecondaryColor)),
         Text(value,
             style:
                 AppTypography.bodySmall.copyWith(fontWeight: FontWeight.w600)),

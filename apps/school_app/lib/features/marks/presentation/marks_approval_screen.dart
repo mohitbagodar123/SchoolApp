@@ -398,7 +398,6 @@ class _MarksApprovalScreenState extends ConsumerState<MarksApprovalScreen> {
     final publishedCount = _items.where((i) => i.isPublished).length;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,7 +405,7 @@ class _MarksApprovalScreenState extends ConsumerState<MarksApprovalScreen> {
             Text(l10n.isHindi ? 'अंक सत्यापन एवं अनुमोदन' : 'Marks Approval & Publishing', style: AppTypography.titleMedium),
             Text(
               '$submittedCount Submitted • $approvedCount Approved • $publishedCount Published',
-              style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
             ),
           ],
         ),
@@ -452,7 +451,7 @@ class _MarksApprovalScreenState extends ConsumerState<MarksApprovalScreen> {
               }
             },
           ),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: context.borderColor),
 
           // Subject Cards List
           Expanded(

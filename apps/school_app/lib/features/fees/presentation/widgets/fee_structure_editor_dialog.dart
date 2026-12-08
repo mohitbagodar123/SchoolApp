@@ -447,7 +447,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                     // Quick-Add Preset Chips
                     Text(
                       'Quick-Add Indian K-12 Fee Components',
-                      style: AppTypography.bodySmall.copyWith(fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+                      style: AppTypography.bodySmall.copyWith(fontWeight: FontWeight.bold, color: context.textSecondaryColor),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
@@ -486,9 +486,9 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.background,
+                          color: context.backgroundColor,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: context.borderColor),
                         ),
                         child: Column(
                           children: [
@@ -504,7 +504,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                                       hintText: 'e.g. Tuition Fee',
                                       isDense: true,
                                       filled: true,
-                                      fillColor: AppColors.surface,
+                                      fillColor: context.surfaceColor,
                                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
                                     validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
@@ -520,7 +520,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                                       labelText: 'Category',
                                       isDense: true,
                                       filled: true,
-                                      fillColor: AppColors.surface,
+                                      fillColor: context.surfaceColor,
                                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
                                     items: kFeeHeadCategories
@@ -545,7 +545,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                                       labelText: 'Amount (₹) *',
                                       isDense: true,
                                       filled: true,
-                                      fillColor: AppColors.surface,
+                                      fillColor: context.surfaceColor,
                                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
                                     onChanged: (_) => setState(() {}),
@@ -560,7 +560,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                                   tooltip: 'Remove head',
                                   icon: Icon(
                                     Icons.delete_outline,
-                                    color: _heads.length > 1 ? AppColors.error : AppColors.textSecondary.withValues(alpha: 0.4),
+                                    color: _heads.length > 1 ? AppColors.error : context.textSecondaryColor.withValues(alpha: 0.4),
                                   ),
                                   onPressed: _heads.length > 1 ? () => _removeHead(index) : null,
                                 ),
@@ -580,7 +580,7 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
                                   onTap: () => setState(() => head.isMandatory = !head.isMandatory),
                                   child: Text(
                                     head.isMandatory ? 'Mandatory for all students in class' : 'Optional / Selective head',
-                                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                    style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
                                   ),
                                 ),
                               ],
@@ -598,36 +598,50 @@ class _FeeStructureEditorDialogState extends State<FeeStructureEditorDialog> {
             const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              child: Row(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Total Fee per Student', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                      Text(
-                        '₹ ${_totalAmount.toStringAsFixed(0)}',
-                        style: AppTypography.titleLarge.copyWith(fontWeight: FontWeight.bold, color: AppColors.primary),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  const SizedBox(width: 10),
-                  ElevatedButton.icon(
-                    onPressed: _submit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  runAlignment: WrapAlignment.end,
+                  spacing: 12,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Total Fee per Student', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
+                        Text(
+                          '₹ ${_totalAmount.toStringAsFixed(0)}',
+                          style: AppTypography.titleLarge.copyWith(fontWeight: FontWeight.bold, color: AppColors.primary),
+                        ),
+                      ],
                     ),
-                    icon: const Icon(Icons.check, size: 18),
-                    label: Text(_isEditing ? 'Save Changes' : 'Save Fee Structure'),
-                  ),
-                ],
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('Cancel'),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: _submit,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          icon: const Icon(Icons.check, size: 18),
+                          label: Text(_isEditing ? 'Save Changes' : 'Save Fee Structure'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

@@ -10,6 +10,7 @@ import 'package:l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/utils/file_download_helper.dart';
+import '../../../core/utils/image_bytes_validator.dart';
 import '../../parent_portal/presentation/widgets/parent_child_selector.dart';
 
 class HomeworkScreen extends ConsumerStatefulWidget {
@@ -545,7 +546,7 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                               child: CircularProgressIndicator(),
                             ),
                           )
-                        : snapshot.hasError || bytes == null || bytes.isEmpty
+                        : snapshot.hasError || !isSupportedImageBytes(bytes)
                             ? Padding(
                                 padding: const EdgeInsets.all(24),
                                 child: Text(
@@ -558,7 +559,14 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                             : InteractiveViewer(
                                 minScale: 0.5,
                                 maxScale: 4.0,
-                                child: Image.memory(bytes, fit: BoxFit.contain),
+                                child: Image.memory(
+                                  bytes!,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Padding(
+                                    padding: EdgeInsets.all(24),
+                                    child: Text('Image not available.'),
+                                  ),
+                                ),
                               ),
                   ),
                 ],
@@ -601,7 +609,7 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: context.borderColor,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -617,9 +625,9 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                     labelStyle: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600),
                   ),
                   if (assignedDate.isNotEmpty)
-                    Text('Assigned: $assignedDate', style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+                    Text('Assigned: $assignedDate', style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
                   if (dueDate.isNotEmpty)
-                    Text('Due: $dueDate', style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+                    Text('Due: $dueDate', style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
                 ],
               ),
               const SizedBox(height: 12),
@@ -643,7 +651,7 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                         );
                       }
                       final bytes = snapshot.data != null ? Uint8List.fromList(snapshot.data!) : null;
-                      if (snapshot.hasError || bytes == null || bytes.isEmpty) {
+                      if (snapshot.hasError || !isSupportedImageBytes(bytes)) {
                         return OutlinedButton.icon(
                           icon: const Icon(Icons.broken_image_outlined),
                           label: Text(_attachmentFileName(attachmentUrl)),
@@ -658,10 +666,15 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(12),
                               child: Image.memory(
-                                bytes,
+                                bytes!,
                                 width: double.infinity,
                                 height: 220,
                                 fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => OutlinedButton.icon(
+                                  icon: const Icon(Icons.broken_image_outlined),
+                                  label: Text(_attachmentFileName(attachmentUrl)),
+                                  onPressed: () => _openAttachment(attachmentUrl),
+                                ),
                               ),
                             ),
                           ),
@@ -723,7 +736,6 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
     final canPublish = _canPublish();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(l10n.homeworkTitle, style: AppTypography.titleMedium),
         actions: [
@@ -790,7 +802,7 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                             clipBehavior: Clip.antiAlias,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
-                              side: const BorderSide(color: AppColors.border),
+                              side: BorderSide(color: context.borderColor),
                             ),
                             child: InkWell(
                               onTap: () => _openHomeworkDetail(hw, isDone, canPublish),
@@ -811,7 +823,7 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                                         ),
                                         Text(
                                           'Due: ${hw['dueDate']}',
-                                          style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                                          style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                                         ),
                                       ],
                                     ),
@@ -820,7 +832,7 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
                                     const SizedBox(height: 6),
                                     Text(
                                       hw['instructions']?.toString() ?? '',
-                                      style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+                                      style: AppTypography.bodyMedium.copyWith(color: context.textSecondaryColor),
                                     ),
                                     if (attachmentUrl.isNotEmpty) ...[
                                       const SizedBox(height: 10),

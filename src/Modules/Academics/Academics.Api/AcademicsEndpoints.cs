@@ -84,7 +84,7 @@ public static class AcademicsEndpoints
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
-        }).RequireAuthorization("perm:marks.enter").WithName("GetMarkSheet");
+        }).RequireAuthorization("perm:marks.read").WithName("GetMarkSheet");
 
         // ACA-003: Bulk marks entry with optimistic concurrency
         academics.MapPut("/mark-sheets/{id:guid}/entries", async (Guid id, UpdateEntriesRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>

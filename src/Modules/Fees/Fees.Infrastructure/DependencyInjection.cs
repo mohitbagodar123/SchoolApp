@@ -44,6 +44,10 @@ public static class DependencyInjection
         services.AddScoped<IValidator<UpdateFeeStructureCommand>, UpdateFeeStructureCommandValidator>();
         services.AddScoped<IValidator<CreateStudentInvoiceCommand>, CreateStudentInvoiceCommandValidator>();
         services.AddScoped<IValidator<RecordOfflineFeePaymentCommand>, RecordOfflineFeePaymentCommandValidator>();
+        services.AddScoped<IValidator<RecordAdvanceFeeCommand>, RecordAdvanceFeeCommandValidator>();
+        services.AddScoped<IValidator<ApplyStudentCreditToInvoiceCommand>, ApplyStudentCreditToInvoiceCommandValidator>();
+        services.AddScoped<IValidator<OpenCashCounterSessionCommand>, OpenCashCounterSessionCommandValidator>();
+        services.AddScoped<IValidator<CloseCashCounterSessionCommand>, CloseCashCounterSessionCommandValidator>();
 
         // Command Handlers
         services.AddScoped<ICommandHandler<CreateFeeStructureCommand, FeeStructureDto>, CreateFeeStructureCommandHandler>();
@@ -56,6 +60,11 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<RecordOfflineFeePaymentCommand, FeeInvoiceDto>, RecordOfflineFeePaymentCommandHandler>();
         services.AddScoped<ICommandHandler<ProcessFeeWebhookCommand, FeeInvoiceDto>, ProcessFeeWebhookCommandHandler>();
         services.AddScoped<ICommandHandler<DispatchFeeRemindersCommand, int>, DispatchFeeRemindersCommandHandler>();
+        services.AddScoped<ICommandHandler<ApplyOverdueLateFeesCommand, ApplyLateFeesResultDto>, ApplyOverdueLateFeesCommandHandler>();
+        services.AddScoped<ICommandHandler<RecordAdvanceFeeCommand, StudentFeeCreditEntryDto>, RecordAdvanceFeeCommandHandler>();
+        services.AddScoped<ICommandHandler<ApplyStudentCreditToInvoiceCommand, FeeInvoiceDto>, ApplyStudentCreditToInvoiceCommandHandler>();
+        services.AddScoped<ICommandHandler<OpenCashCounterSessionCommand, CashCounterSessionDto>, OpenCashCounterSessionCommandHandler>();
+        services.AddScoped<ICommandHandler<CloseCashCounterSessionCommand, CashCounterSessionDto>, CloseCashCounterSessionCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<GetFeeStructuresQuery, List<FeeStructureDto>>, GetFeeStructuresQueryHandler>();
@@ -63,6 +72,9 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetClassFeeSummariesQuery, List<ClassFeeSummaryDto>>, GetClassFeeSummariesQueryHandler>();
         services.AddScoped<IQueryHandler<GetFeeSummaryQuery, FeeSummaryDto>, GetFeeSummaryQueryHandler>();
         services.AddScoped<IQueryHandler<GetFeeReceiptDownloadQuery, (byte[] FileBytes, string FileName)>, GetFeeReceiptDownloadQueryHandler>();
+        services.AddScoped<IQueryHandler<GetStudentFeeCreditQuery, StudentFeeCreditSummaryDto>, GetStudentFeeCreditQueryHandler>();
+        services.AddScoped<IQueryHandler<GetActiveCashCounterSessionQuery, CashCounterSessionDto?>, GetActiveCashCounterSessionQueryHandler>();
+        services.AddScoped<IQueryHandler<GetCashCounterSessionsQuery, List<CashCounterSessionDto>>, GetCashCounterSessionsQueryHandler>();
 
         return services;
     }

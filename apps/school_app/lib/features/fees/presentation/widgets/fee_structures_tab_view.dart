@@ -134,7 +134,7 @@ class _FeeStructuresTabViewState extends State<FeeStructuresTabView> {
             children: [
               Text(
                 'Generate "${structure['termName']}" invoices (₹${((structure['totalAmount'] as num?)?.toDouble() ?? 0).toStringAsFixed(0)}) for active students. Already-invoiced students are skipped automatically.',
-                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                style: TextStyle(fontSize: 13, color: context.textSecondaryColor),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String?>(
@@ -212,9 +212,9 @@ class _FeeStructuresTabViewState extends State<FeeStructuresTabView> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.surfaceColor,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: context.borderColor),
             ),
             child: Wrap(
               spacing: 12,
@@ -261,20 +261,20 @@ class _FeeStructuresTabViewState extends State<FeeStructuresTabView> {
             Container(
               padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.surfaceColor,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Column(
                 children: [
-                  const Icon(Icons.account_balance_wallet_outlined, size: 52, color: AppColors.textSecondary),
+                  Icon(Icons.account_balance_wallet_outlined, size: 52, color: context.textSecondaryColor),
                   const SizedBox(height: 12),
                   Text('No Fee Structures Configured', style: AppTypography.titleMedium.copyWith(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Set up class-wise fee components like Tuition, Lab, Extra-Curricular, Sports, and Annual Charges.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 13, color: context.textSecondaryColor),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton.icon(
@@ -305,9 +305,9 @@ class _FeeStructuresTabViewState extends State<FeeStructuresTabView> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isActive ? AppColors.border : AppColors.error.withValues(alpha: 0.3)),
+        border: Border.all(color: isActive ? context.borderColor : AppColors.error.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -326,7 +326,7 @@ class _FeeStructuresTabViewState extends State<FeeStructuresTabView> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: (isActive ? AppColors.success : AppColors.textSecondary).withValues(alpha: 0.12),
+                            color: (isActive ? AppColors.success : context.textSecondaryColor).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -334,7 +334,7 @@ class _FeeStructuresTabViewState extends State<FeeStructuresTabView> {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: isActive ? AppColors.success : AppColors.textSecondary,
+                              color: isActive ? AppColors.success : context.textSecondaryColor,
                             ),
                           ),
                         ),
@@ -343,7 +343,7 @@ class _FeeStructuresTabViewState extends State<FeeStructuresTabView> {
                     const SizedBox(height: 4),
                     Text(
                       '$termName  •  Due: $dueDate  •  UPI: $upiVpa',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
                     ),
                   ],
                 ),
@@ -351,7 +351,7 @@ class _FeeStructuresTabViewState extends State<FeeStructuresTabView> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text('Total / Student', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                  Text('Total / Student', style: TextStyle(fontSize: 11, color: context.textSecondaryColor)),
                   Text(
                     '₹ ${total.toStringAsFixed(0)}',
                     style: AppTypography.titleLarge.copyWith(fontWeight: FontWeight.bold, color: AppColors.primary),
@@ -379,9 +379,9 @@ class _FeeStructuresTabViewState extends State<FeeStructuresTabView> {
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: AppColors.background,
+                  color: context.backgroundColor,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -394,7 +394,7 @@ class _FeeStructuresTabViewState extends State<FeeStructuresTabView> {
                     ),
                     if (!isMandatory) ...[
                       const SizedBox(width: 4),
-                      const Text('(Optional)', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                      Text('(Optional)', style: TextStyle(fontSize: 10, color: context.textSecondaryColor)),
                     ],
                   ],
                 ),

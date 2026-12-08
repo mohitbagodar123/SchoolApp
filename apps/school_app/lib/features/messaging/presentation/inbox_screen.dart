@@ -114,7 +114,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final canCompose = !auth.isParent;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.backgroundColor,
       appBar: AppBar(
         title: Text(l10n.inboxTab, style: AppTypography.titleMedium),
         actions: [
@@ -142,7 +142,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppColors.surface,
+            color: context.surfaceColor,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -199,11 +199,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       },
       selectedColor: AppColors.primary.withValues(alpha: 0.15),
       labelStyle: TextStyle(
-        color: isSelected ? AppColors.primary : AppColors.textSecondary,
+        color: isSelected ? AppColors.primary : context.textSecondaryColor,
         fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
         fontSize: 13,
       ),
-      side: BorderSide(color: isSelected ? AppColors.primary : AppColors.border),
+      side: BorderSide(color: isSelected ? AppColors.primary : context.borderColor),
     );
   }
 
@@ -213,11 +213,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
     return Card(
       elevation: 0,
-      color: msg.isRead ? AppColors.surface : AppColors.primary.withValues(alpha: 0.04),
+      color: msg.isRead ? context.surfaceColor : AppColors.primary.withValues(alpha: 0.04),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: msg.isCritical ? AppColors.error.withValues(alpha: 0.4) : AppColors.border,
+          color: msg.isCritical ? AppColors.error.withValues(alpha: 0.4) : context.borderColor,
         ),
       ),
       child: InkWell(
@@ -261,13 +261,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: AppColors.background,
+                        color: context.backgroundColor,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Text(
                         className != null && className.isNotEmpty ? '$studentName ($className)' : studentName,
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                       ),
                     ),
                   ],

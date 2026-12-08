@@ -85,8 +85,8 @@ class AttendanceCalendarCard extends StatelessWidget {
                 final status = statusByDay[day];
                 final isSunday = DateTime(now.year, now.month, day).weekday == DateTime.sunday;
 
-                Color bg = AppColors.background;
-                Color fg = isSunday ? AppColors.textMuted : AppColors.textPrimary;
+                Color bg = context.backgroundColor;
+                Color fg = isSunday ? AppColors.textMuted : context.textPrimaryColor;
                 if (status == 'Present') {
                   bg = AppColors.success.withValues(alpha: 0.16);
                   fg = AppColors.success;
@@ -147,7 +147,7 @@ class _LegendDot extends StatelessWidget {
       children: [
         Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 4),
-        Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+        Text(label, style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
       ],
     );
   }

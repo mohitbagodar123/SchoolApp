@@ -26,7 +26,7 @@ class SubstitutionRosterCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
         side: BorderSide(
-          color: isCancelled ? AppColors.border : AppColors.secondary.withValues(alpha: 0.45),
+          color: isCancelled ? context.borderColor : AppColors.secondary.withValues(alpha: 0.45),
         ),
       ),
       child: Padding(
@@ -36,7 +36,7 @@ class SubstitutionRosterCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: isCancelled ? AppColors.divider : AppColors.secondary.withValues(alpha: 0.14),
+                color: isCancelled ? context.dividerColor : AppColors.secondary.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Column(
@@ -46,7 +46,7 @@ class SubstitutionRosterCard extends StatelessWidget {
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
-                      color: isCancelled ? AppColors.textSecondary : AppColors.secondary,
+                      color: isCancelled ? context.textSecondaryColor : AppColors.secondary,
                     ),
                   ),
                   Text(
@@ -113,7 +113,7 @@ class SubstitutionRosterCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       isHindi ? 'कारण: ${item.reason}' : 'Reason: ${item.reason}',
-                      style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                      style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                     ),
                   ],
                 ],
@@ -129,7 +129,7 @@ class SubstitutionRosterCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.divider,
+                  color: context.dividerColor,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Text(

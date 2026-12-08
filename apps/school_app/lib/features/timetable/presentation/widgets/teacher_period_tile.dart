@@ -58,7 +58,7 @@ class TeacherCurrentClassCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   'P${period.periodNumber} (${period.timeRange}) • ${slot.roomNumber ?? (isHindi ? 'कक्ष' : 'Room')}',
-                  style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                  style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                 ),
               ],
             ),
@@ -91,16 +91,17 @@ class TeacherPeriodTile extends StatelessWidget {
     final subjectStyle = currentSlot != null
         ? TimetableStyle.subjectColor(
             currentSlot.subjectCode.isNotEmpty ? currentSlot.subjectCode : currentSlot.subjectName,
+            isDark: context.isDarkMode,
           )
         : null;
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       decoration: BoxDecoration(
-        color: currentSlot != null ? subjectStyle!.background : AppColors.surface,
+        color: currentSlot != null ? subjectStyle!.background : context.surfaceColor,
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
-          color: isCurrent ? AppColors.primary : AppColors.border,
+          color: isCurrent ? AppColors.primary : context.borderColor,
           width: isCurrent ? 2 : 1,
         ),
       ),
@@ -128,7 +129,7 @@ class TeacherPeriodTile extends StatelessWidget {
                             Text(
                               'P${period.periodNumber}',
                               style: AppTypography.titleSmall.copyWith(
-                                color: isCurrent ? AppColors.primary : AppColors.textPrimary,
+                                color: isCurrent ? AppColors.primary : context.textPrimaryColor,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -155,7 +156,7 @@ class TeacherPeriodTile extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(
                                 '${sectionLabel ?? 'Class'} • ${currentSlot.roomNumber ?? (isHindi ? 'कक्ष' : 'Room')}',
-                                style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                                style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -166,9 +167,9 @@ class TeacherPeriodTile extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: AppColors.surface.withValues(alpha: 0.9),
+                            color: context.surfaceColor.withValues(alpha: 0.9),
                             borderRadius: BorderRadius.circular(AppRadius.pill),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(color: context.borderColor),
                           ),
                           child: Text(
                             isCurrent

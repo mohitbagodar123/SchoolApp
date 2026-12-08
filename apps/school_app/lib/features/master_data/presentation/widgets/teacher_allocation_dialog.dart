@@ -118,19 +118,19 @@ class _TeacherAllocationDialogState extends ConsumerState<TeacherAllocationDialo
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Allocate Classroom / Subject',
-                              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: context.textPrimaryColor),
                             ),
                             Text(
                               '${widget.staff.fullName} (${widget.staff.employeeCode})',
-                              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                              style: TextStyle(fontSize: 13, color: context.textSecondaryColor),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                        icon: Icon(Icons.close, color: context.textSecondaryColor),
                         onPressed: () => Navigator.of(context).pop(false),
                       ),
                     ],
@@ -176,9 +176,9 @@ class _TeacherAllocationDialogState extends ConsumerState<TeacherAllocationDialo
                       prefixIcon: Icon(Icons.menu_book_outlined),
                     ),
                     items: [
-                      const DropdownMenuItem<String?>(
+                      DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('None / General Administration', style: TextStyle(color: AppColors.textSecondary)),
+                        child: Text('None / General Administration', style: TextStyle(color: context.textSecondaryColor)),
                       ),
                       ...widget.subjects.map((sub) {
                         return DropdownMenuItem<String?>(
@@ -198,19 +198,19 @@ class _TeacherAllocationDialogState extends ConsumerState<TeacherAllocationDialo
                       color: _isClassTeacher ? AppColors.primary.withValues(alpha: 0.05) : Colors.transparent,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: _isClassTeacher ? AppColors.primary.withValues(alpha: 0.3) : AppColors.divider,
+                        color: _isClassTeacher ? AppColors.primary.withValues(alpha: 0.3) : context.dividerColor,
                       ),
                     ),
                     child: SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       value: _isClassTeacher,
-                      title: const Text(
+                      title: Text(
                         'Designate as Primary Class Teacher',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.textPrimaryColor),
                       ),
-                      subtitle: const Text(
+                      subtitle: Text(
                         'Class teacher oversees attendance, leave approvals, and student report card comments.',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
                       ),
                       onChanged: (val) => setState(() => _isClassTeacher = val),
                     ),

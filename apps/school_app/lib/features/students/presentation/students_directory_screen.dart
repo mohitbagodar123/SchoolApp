@@ -162,7 +162,7 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
     final l10n = VidyalayaLocalizations.of(context);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.backgroundColor,
       appBar: AppBar(
         title: Text(
           l10n.isHindi ? 'विद्यार्थी निर्देशिका एवं प्रवेश' : 'Student Directory & Admissions',
@@ -185,7 +185,7 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
         children: [
           // Filter & Search Controls Header
           Container(
-            color: AppColors.surface,
+            color: context.surfaceColor,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -209,10 +209,10 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
                               : null,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           filled: true,
-                          fillColor: AppColors.background,
+                          fillColor: context.backgroundColor,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(color: AppColors.divider),
+                            borderSide: BorderSide(color: context.dividerColor),
                           ),
                         ),
                         onSubmitted: (_) => _loadData(),
@@ -302,12 +302,12 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
               children: [
                 Text(
                   '${_students.length} Enrolled Student(s)',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: context.textPrimaryColor),
                 ),
                 const Spacer(),
-                const Text(
+                Text(
                   'Tap any student to view 360° Profile',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
                 ),
               ],
             ),
@@ -341,14 +341,14 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
                               children: [
                                 const Icon(Icons.people_outline, size: 56, color: AppColors.textMuted),
                                 const SizedBox(height: 12),
-                                const Text(
+                                Text(
                                   'No students found',
-                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
                                 ),
                                 const SizedBox(height: 8),
-                                const Text(
+                                Text(
                                   'Enrol new students or adjust the class/section filters.',
-                                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                                  style: TextStyle(fontSize: 13, color: context.textSecondaryColor),
                                 ),
                                 const SizedBox(height: 16),
                                 ElevatedButton.icon(

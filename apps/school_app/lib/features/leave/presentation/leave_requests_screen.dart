@@ -276,15 +276,22 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
         _ => AppColors.warning,
       };
 
+  String? _studentNameFor(String? studentId) {
+    if (studentId == null || studentId.isEmpty) return null;
+    for (final s in _students) {
+      if (s['id'] == studentId) return s['name'];
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = VidyalayaLocalizations.of(context);
     final canDecide = _canDecide();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(l10n.leaveRequestsTitle, style: AppTypography.titleMedium),
+        title: Text(l10n.studentLeaveRequestsTitle, style: AppTypography.titleMedium),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _loadRequests),
         ],
@@ -327,12 +334,13 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
                           final req = _requests[index];
                           final status = req['status']?.toString() ?? 'Pending';
                           final color = _statusColor(status);
+                          final studentName = _studentNameFor(req['studentId']?.toString());
 
                           return Card(
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
-                              side: const BorderSide(color: AppColors.border),
+                              side: BorderSide(color: context.borderColor),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(16),
@@ -344,6 +352,28 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
                                     runSpacing: 6,
                                     crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: Colors.teal.withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.school_outlined, size: 14, color: Colors.teal),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'Student Leave',
+                                              style: TextStyle(
+                                                color: Colors.teal,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                       Chip(
                                         label: Text(req['category']?.toString() ?? 'Leave'),
                                         backgroundColor: AppColors.primary.withOpacity(0.1),
@@ -361,10 +391,17 @@ class _LeaveRequestsScreenState extends ConsumerState<LeaveRequestsScreen> {
                                       ),
                                       Text(
                                         '${req['startDate']} → ${req['endDate']}',
-                                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                                       ),
                                     ],
                                   ),
+                                  if (studentName != null && studentName.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      studentName,
+                                      style: AppTypography.bodyMedium.copyWith(fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
                                   const SizedBox(height: 8),
                                   Text(req['reason']?.toString() ?? '', style: AppTypography.bodyMedium),
                                   if (canDecide && status == 'Pending') ...[

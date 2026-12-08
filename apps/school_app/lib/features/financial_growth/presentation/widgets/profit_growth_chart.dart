@@ -47,7 +47,7 @@ class _ProfitGrowthChartState extends State<ProfitGrowthChart> {
         child: Center(
           child: Text(
             widget.isHindi ? 'कोई वित्तीय डेटा उपलब्ध नहीं है।' : 'No financial data available for this period.',
-            style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+            style: AppTypography.bodyMedium.copyWith(color: context.textSecondaryColor),
           ),
         ),
       );
@@ -89,9 +89,9 @@ class _ProfitGrowthChartState extends State<ProfitGrowthChart> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: AppColors.background,
+                color: context.backgroundColor,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Text(
                 '${selected.label}:  Fee ${_formatInr(selected.feeCollected)}  •  Out ${_formatInr(selected.totalOutflow)}  •  Net ${_formatInr(selected.netProfit)}',
@@ -126,6 +126,8 @@ class _ProfitGrowthChartState extends State<ProfitGrowthChart> {
                     series: widget.series,
                     selectedIndex: _selectedIndex ?? (widget.series.length - 1),
                     formatLabel: _formatInr,
+                    borderColor: context.borderColor,
+                    textSecondaryColor: context.textSecondaryColor,
                   ),
                 ),
               );
@@ -162,7 +164,7 @@ class _LegendDot extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+        Text(label, style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
       ],
     );
   }
@@ -172,11 +174,15 @@ class _ProfitChartPainter extends CustomPainter {
   final List<MonthlyCashflowPoint> series;
   final int selectedIndex;
   final String Function(double) formatLabel;
+  final Color borderColor;
+  final Color textSecondaryColor;
 
   _ProfitChartPainter({
     required this.series,
     required this.selectedIndex,
     required this.formatLabel,
+    required this.borderColor,
+    required this.textSecondaryColor,
   });
 
   @override
@@ -202,7 +208,7 @@ class _ProfitChartPainter extends CustomPainter {
     double yFor(double v) => topPad + chartHeight * (1 - (v - minVal) / range);
 
     final gridPaint = Paint()
-      ..color = AppColors.border
+      ..color = borderColor
       ..strokeWidth = 1;
 
     // Horizontal grid lines (4 steps)
@@ -213,7 +219,7 @@ class _ProfitChartPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: formatLabel(val),
-          style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 10, color: textSecondaryColor),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -291,7 +297,7 @@ class _ProfitChartPainter extends CustomPainter {
             style: TextStyle(
               fontSize: 10,
               fontWeight: i == selectedIndex ? FontWeight.bold : FontWeight.normal,
-              color: i == selectedIndex ? AppColors.primary : AppColors.textSecondary,
+              color: i == selectedIndex ? AppColors.primary : textSecondaryColor,
             ),
           ),
           textDirection: TextDirection.ltr,

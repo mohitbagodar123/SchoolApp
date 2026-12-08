@@ -151,7 +151,6 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('School Onboarding Wizard', style: AppTypography.titleMedium),
         leading: IconButton(
@@ -193,7 +192,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
                           const SizedBox(height: 4),
                           Text(
                             'Configure school profile, academic calendar, classroom hierarchy, and initial data feed.',
-                            style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                            style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                           ),
                         ],
                       ),
@@ -206,18 +205,18 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.surfaceColor,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: context.borderColor),
                   ),
                   child: Row(
                     children: [
                       _StepBadge(number: 1, title: 'School Profile', isActive: _currentStep == 0, isCompleted: _currentStep > 0),
-                      const Expanded(child: Divider(indent: 12, endIndent: 12, color: AppColors.border)),
+                      Expanded(child: Divider(indent: 12, endIndent: 12, color: context.borderColor)),
                       _StepBadge(number: 2, title: 'Academic Year', isActive: _currentStep == 1, isCompleted: _currentStep > 1),
-                      const Expanded(child: Divider(indent: 12, endIndent: 12, color: AppColors.border)),
+                      Expanded(child: Divider(indent: 12, endIndent: 12, color: context.borderColor)),
                       _StepBadge(number: 3, title: 'Classes & Sections', isActive: _currentStep == 2, isCompleted: _currentStep > 2),
-                      const Expanded(child: Divider(indent: 12, endIndent: 12, color: AppColors.border)),
+                      Expanded(child: Divider(indent: 12, endIndent: 12, color: context.borderColor)),
                       _StepBadge(number: 4, title: 'Data Feed', isActive: _currentStep == 3, isCompleted: false),
                     ],
                   ),
@@ -243,7 +242,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -254,7 +253,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
             const SizedBox(height: 8),
             Text(
               'Enter the legal school information that will appear on official school records.',
-              style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
             ),
             const SizedBox(height: 20),
             Row(
@@ -358,7 +357,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
             const SizedBox(height: 6),
             Text(
               'Creates the Principal login for this school. Leave Temporary Password blank to auto-generate a secure one.',
-              style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
             ),
             const SizedBox(height: 16),
             Row(
@@ -435,7 +434,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -446,7 +445,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
             const SizedBox(height: 8),
             Text(
               'Establish the active academic session, term weightages, and the daily attendance notification cut-off.',
-              style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
             ),
             const SizedBox(height: 20),
             Row(
@@ -492,9 +491,9 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: AppColors.background,
+                color: context.backgroundColor,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Row(
                 children: [
@@ -543,7 +542,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -554,7 +553,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
             const SizedBox(height: 8),
             Text(
               'Select standard grade levels to generate. Each class will automatically be provisioned with sections ${_sections.join(", ")}.',
-              style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
             ),
             const SizedBox(height: 20),
 
@@ -587,9 +586,9 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.background,
+                color: context.backgroundColor,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Row(
                 children: [
@@ -632,7 +631,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -643,7 +642,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
             const SizedBox(height: 8),
             Text(
               'Your school structure is ready to be saved! Choose how you would like to populate student and staff records.',
-              style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
             ),
             const SizedBox(height: 24),
 
@@ -667,7 +666,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
                         const SizedBox(height: 4),
                         Text(
                           'Upload student admission sheets, guardian contacts, and teacher assignments via pre-validated CSV files.',
-                          style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                          style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                         ),
                       ],
                     ),
@@ -684,13 +683,13 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppColors.background,
+                color: context.backgroundColor,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.person_add_outlined, size: 36, color: AppColors.textSecondary),
+                  Icon(Icons.person_add_outlined, size: 36, color: context.textSecondaryColor),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
@@ -700,7 +699,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
                         const SizedBox(height: 4),
                         Text(
                           'Finish tenant setup now. Administrators can manually add students and teachers from the dashboard anytime.',
-                          style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                          style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                         ),
                       ],
                     ),
@@ -758,7 +757,7 @@ class _StepBadge extends StatelessWidget {
       badgeColor = AppColors.primary;
       textColor = Colors.white;
     } else {
-      badgeColor = AppColors.border;
+      badgeColor = context.borderColor;
       textColor = AppColors.textMuted;
     }
 
@@ -775,7 +774,7 @@ class _StepBadge extends StatelessWidget {
         Text(
           title,
           style: AppTypography.titleSmall.copyWith(
-            color: isActive ? AppColors.primary : (isCompleted ? AppColors.textPrimary : AppColors.textMuted),
+            color: isActive ? AppColors.primary : (isCompleted ? context.textPrimaryColor : AppColors.textMuted),
             fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
             fontSize: 12,
           ),

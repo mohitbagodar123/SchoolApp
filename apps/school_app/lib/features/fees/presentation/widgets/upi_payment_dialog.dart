@@ -54,9 +54,9 @@ class UpiPaymentDialog extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.surfaceColor,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Row(
                 children: [
@@ -95,7 +95,7 @@ class UpiPaymentDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Text('Ref: $merchantRef', style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+            Text('Ref: $merchantRef', style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
           ],
         ),
       ),

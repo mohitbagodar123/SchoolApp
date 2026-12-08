@@ -65,9 +65,9 @@ class ExamClassDateSheetTable extends StatelessWidget {
         child: SingleChildScrollView(
           child: Container(
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.surfaceColor,
               borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: context.borderColor),
             ),
             clipBehavior: Clip.antiAlias,
             child: DataTable(
@@ -111,7 +111,7 @@ class ExamClassDateSheetTable extends StatelessWidget {
                           entry.timeslotLabel,
                           style: AppTypography.bodySmall.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: AppColors.primaryDark,
+                            color: context.isDarkMode ? AppColors.primaryLight : AppColors.primaryDark,
                           ),
                         ),
                       ),

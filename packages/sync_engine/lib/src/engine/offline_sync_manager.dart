@@ -39,8 +39,17 @@ class OfflineSyncManager {
   Stream<List<Map<String, dynamic>>> get pulledUpdatesStream => _pulledUpdatesController.stream;
   int get pendingCount => _queue.where((op) => op.status != SyncStatus.synced).length;
   int get needsAttentionCount => _queue.where((op) => op.status == SyncStatus.rejected || op.status == SyncStatus.conflict).length;
+  List<SyncOperation> get needsAttentionOperations => List.unmodifiable(
+        _queue.where((op) => op.status == SyncStatus.rejected || op.status == SyncStatus.conflict),
+      );
   List<SyncOperation> get queuedOperations => List.unmodifiable(_queue);
   bool get isSyncing => _isSyncing;
+
+  Future<void> discardNeedsAttention() async {
+    _queue.removeWhere((op) => op.status == SyncStatus.rejected || op.status == SyncStatus.conflict);
+    await _persist();
+    _notifyPendingCount();
+  }
 
   Future<void> initialize() async {
     if (_store == null) return;

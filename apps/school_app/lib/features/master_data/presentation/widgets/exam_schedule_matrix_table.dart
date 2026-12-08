@@ -63,9 +63,9 @@ class ExamScheduleMatrixTable extends StatelessWidget {
         child: SingleChildScrollView(
           child: Container(
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.surfaceColor,
               borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: context.borderColor),
             ),
             clipBehavior: Clip.antiAlias,
             child: Table(
@@ -73,13 +73,13 @@ class ExamScheduleMatrixTable extends StatelessWidget {
               columnWidths: {
                 0: FixedColumnWidth(dateColWidth),
               },
-              border: const TableBorder(
-                horizontalInside: BorderSide(color: AppColors.border),
-                verticalInside: BorderSide(color: AppColors.border),
+              border: TableBorder(
+                horizontalInside: BorderSide(color: context.borderColor),
+                verticalInside: BorderSide(color: context.borderColor),
               ),
               children: [
-                _buildHeaderRow(),
-                ...rows.map((isoDate) => _buildDateRow(isoDate)),
+                _buildHeaderRow(context),
+                ...rows.map((isoDate) => _buildDateRow(context, isoDate)),
               ],
             ),
           ),
@@ -88,7 +88,7 @@ class ExamScheduleMatrixTable extends StatelessWidget {
     );
   }
 
-  TableRow _buildHeaderRow() {
+  TableRow _buildHeaderRow(BuildContext context) {
     return TableRow(
       decoration: BoxDecoration(
         color: AppColors.primary.withValues(alpha: 0.08),
@@ -113,9 +113,9 @@ class ExamScheduleMatrixTable extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.surfaceColor,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: context.borderColor),
                   ),
                   child: Text(
                     '${exam.countForClass(cls.id)}',
@@ -133,7 +133,7 @@ class ExamScheduleMatrixTable extends StatelessWidget {
     );
   }
 
-  TableRow _buildDateRow(String? isoDate) {
+  TableRow _buildDateRow(BuildContext context, String? isoDate) {
     final isUnscheduled = isoDate == null;
     return TableRow(
       children: [
@@ -148,7 +148,7 @@ class ExamScheduleMatrixTable extends StatelessWidget {
               Text(
                 formatHumanDate(isoDate),
                 style: AppTypography.titleSmall.copyWith(
-                  color: isUnscheduled ? AppColors.warning : AppColors.textPrimary,
+                  color: isUnscheduled ? AppColors.warning : context.textPrimaryColor,
                 ),
               ),
               if (!isUnscheduled) ...[
@@ -245,7 +245,7 @@ class _ExamSlotCard extends StatelessWidget {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  const Icon(Icons.schedule, size: 12, color: AppColors.textSecondary),
+                  Icon(Icons.schedule, size: 12, color: context.textSecondaryColor),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
@@ -276,7 +276,7 @@ class _ExamSlotCard extends StatelessWidget {
                     style: AppTypography.bodySmall.copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
+                      color: context.textSecondaryColor,
                     ),
                   ),
                 ],
@@ -305,10 +305,10 @@ class _AddCellButton extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(
-            color: AppColors.border,
+            color: context.borderColor,
             style: BorderStyle.solid,
           ),
-          color: AppColors.background,
+          color: context.backgroundColor,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

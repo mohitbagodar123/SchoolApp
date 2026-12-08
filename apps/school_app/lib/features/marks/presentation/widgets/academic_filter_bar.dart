@@ -38,7 +38,7 @@ class AcademicFilterBar extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      color: AppColors.surface,
+      color: context.surfaceColor,
       child: Column(
         children: [
           Row(

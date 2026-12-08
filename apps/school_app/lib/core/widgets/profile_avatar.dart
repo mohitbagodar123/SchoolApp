@@ -2,6 +2,8 @@ import 'dart:typed_data';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
+import '../utils/image_bytes_validator.dart';
+
 class ProfileAvatar extends StatelessWidget {
   final String? resolvedPhotoUrl;
   final Uint8List? localImageBytes;
@@ -28,8 +30,8 @@ class ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trimmedUrl = resolvedPhotoUrl?.trim();
-    final hasLocalBytes = localImageBytes != null && localImageBytes!.isNotEmpty;
-    final hasPhoto = trimmedUrl != null && trimmedUrl.isNotEmpty;
+    final hasLocalBytes = isSupportedImageBytes(localImageBytes);
+    final hasPhoto = isHttpImageUrl(trimmedUrl);
 
     Widget content;
     if (hasLocalBytes) {
@@ -45,7 +47,7 @@ class ProfileAvatar extends StatelessWidget {
     } else if (hasPhoto) {
       content = ClipOval(
         child: Image.network(
-          trimmedUrl,
+          trimmedUrl!,
           width: radius * 2,
           height: radius * 2,
           fit: BoxFit.cover,

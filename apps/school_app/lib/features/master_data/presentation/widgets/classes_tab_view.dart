@@ -59,12 +59,12 @@ class ClassesTabView extends ConsumerWidget {
                   children: [
                     Text(
                       '${classes.length} Academic Classes Configured',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Total student capacity: ${classes.fold<int>(0, (sum, c) => sum + c.totalCapacity)} seats',
-                      style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 13, color: context.textSecondaryColor),
                     ),
                   ],
                 ),
@@ -101,16 +101,16 @@ class ClassesTabView extends ConsumerWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.school_outlined, size: 56, color: AppColors.textSecondary),
+                      Icon(Icons.school_outlined, size: 56, color: context.textSecondaryColor),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'No classes found',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'Set up academic classes and sections for your school.',
-                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        style: TextStyle(fontSize: 13, color: context.textSecondaryColor),
                       ),
                       const SizedBox(height: 16),
                       ElevatedButton.icon(
@@ -140,7 +140,7 @@ class ClassesTabView extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.divider),
+        side: BorderSide(color: context.dividerColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -165,23 +165,23 @@ class ClassesTabView extends ConsumerWidget {
                     children: [
                       Text(
                         item.name,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
                       ),
                       if (item.code.isNotEmpty)
-                        Text('Code: ${item.code}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                        Text('Code: ${item.code}', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                     ],
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.surfaceColor,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.divider),
+                    border: Border.all(color: context.dividerColor),
                   ),
                   child: Text(
                     '${item.sections.length} Sections (${item.totalCapacity} seats)',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.textSecondaryColor),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -199,7 +199,7 @@ class ClassesTabView extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
                   children: [
-                    const Text('No sections created yet.', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                    Text('No sections created yet.', style: TextStyle(fontSize: 13, color: context.textSecondaryColor)),
                     const Spacer(),
                     TextButton.icon(
                       onPressed: () => _openAddSection(context, item.id),
@@ -218,9 +218,9 @@ class ClassesTabView extends ConsumerWidget {
                     padding: const EdgeInsets.all(12),
                     constraints: const BoxConstraints(minWidth: 160),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: context.surfaceColor,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.divider),
+                      border: Border.all(color: context.dividerColor),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,7 +230,7 @@ class ClassesTabView extends ConsumerWidget {
                           children: [
                             Text(
                               'Section ${sec.name}',
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
                             ),
                             if (sec.mediumOfInstruction != 'English') ...[
                               const SizedBox(width: 6),
@@ -251,12 +251,12 @@ class ClassesTabView extends ConsumerWidget {
                         const SizedBox(height: 4),
                         Text(
                           sec.roomNumber.isNotEmpty ? sec.roomNumber : 'Room N/A',
-                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Max Capacity: ${sec.capacity}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: context.textSecondaryColor),
                         ),
                       ],
                     ),

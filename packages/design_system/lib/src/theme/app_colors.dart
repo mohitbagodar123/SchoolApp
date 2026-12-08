@@ -38,3 +38,14 @@ class AppColors {
   static const Color darkTextPrimary = Color(0xFFF8FAFC);
   static const Color darkTextSecondary = Color(0xFFCBD5E1);
 }
+
+extension AppThemeColors on BuildContext {
+  bool get isDarkMode => Theme.of(this).brightness == Brightness.dark;
+  Color get backgroundColor => isDarkMode ? AppColors.darkBackground : AppColors.background;
+  Color get surfaceColor => isDarkMode ? AppColors.darkSurface : AppColors.surface;
+  Color get cardColor => isDarkMode ? AppColors.darkCard : AppColors.card;
+  Color get borderColor => isDarkMode ? AppColors.darkBorder : AppColors.border;
+  Color get dividerColor => isDarkMode ? AppColors.darkDivider : AppColors.divider;
+  Color get textPrimaryColor => isDarkMode ? AppColors.darkTextPrimary : AppColors.textPrimary;
+  Color get textSecondaryColor => isDarkMode ? AppColors.darkTextSecondary : AppColors.textSecondary;
+}

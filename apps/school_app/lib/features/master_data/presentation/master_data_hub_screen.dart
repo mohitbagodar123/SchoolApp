@@ -96,7 +96,7 @@ class _MasterDataHubScreenState extends ConsumerState<MasterDataHubScreen> {
           bottom: TabBar(
             indicatorColor: AppColors.primary,
             labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textSecondary,
+            unselectedLabelColor: context.textSecondaryColor,
             labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             tabs: [
               Tab(

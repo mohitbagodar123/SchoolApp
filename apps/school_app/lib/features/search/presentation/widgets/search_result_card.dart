@@ -52,7 +52,7 @@ class SearchResultCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                            color: isSelected ? AppColors.primary : context.textPrimaryColor,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -78,7 +78,7 @@ class SearchResultCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     item.subtitle,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -89,13 +89,13 @@ class SearchResultCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.cardColor,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.divider),
+                  border: Border.all(color: context.borderColor),
                 ),
                 child: Text(
                   item.badge!,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: context.textSecondaryColor),
                 ),
               ),
             ],

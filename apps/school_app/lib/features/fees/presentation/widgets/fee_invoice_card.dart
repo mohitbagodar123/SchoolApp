@@ -49,7 +49,7 @@ class FeeInvoiceCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -100,7 +100,7 @@ class FeeInvoiceCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         'Adm: ${invoice['admissionNumber'] ?? '-'} • Inv: ${invoice['invoiceNumber']}',
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary, fontSize: 11),
+                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor, fontSize: 11),
                       ),
                     ],
                   ),
@@ -129,9 +129,9 @@ class FeeInvoiceCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.surfaceColor,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -139,28 +139,28 @@ class FeeInvoiceCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Month', style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+                      Text('Month', style: TextStyle(color: context.textSecondaryColor, fontSize: 11)),
                       Text(invoice['termName']?.toString() ?? 'Monthly', style: AppTypography.titleSmall),
                     ],
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      const Text('Net Billed', style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+                      Text('Net Billed', style: TextStyle(color: context.textSecondaryColor, fontSize: 11)),
                       Text('₹ ${net.toStringAsFixed(0)}', style: AppTypography.titleSmall),
                     ],
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      const Text('Paid', style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+                      Text('Paid', style: TextStyle(color: context.textSecondaryColor, fontSize: 11)),
                       Text('₹ ${paid.toStringAsFixed(0)}', style: AppTypography.titleSmall.copyWith(color: AppColors.success)),
                     ],
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      const Text('Balance Due', style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+                      Text('Balance Due', style: TextStyle(color: context.textSecondaryColor, fontSize: 11)),
                       Text(
                         '₹ ${balance.toStringAsFixed(0)}',
                         style: AppTypography.titleMedium.copyWith(
@@ -184,9 +184,9 @@ class FeeInvoiceCard extends StatelessWidget {
                   return Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: AppColors.background,
+                      color: context.backgroundColor,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: context.borderColor),
                     ),
                     child: Text(
                       '${item['headName']}: ₹ ${((item['amount'] as num?) ?? 0).toStringAsFixed(0)}',

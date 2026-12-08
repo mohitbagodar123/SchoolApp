@@ -110,6 +110,13 @@ public record DailyAttendanceSummaryDto(
     int AbsentCount,
     double AttendancePercentage);
 
+public record DailyAttendanceTrendPointDto(
+    DateOnly Date,
+    string DayLabel,
+    int TotalStudents,
+    int PresentCount,
+    double AttendancePercentage);
+
 // Offline Sync Protocol DTOs
 public record SyncPushOperationDto(
     Guid OpId,

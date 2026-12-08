@@ -489,9 +489,9 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.divider)),
+      decoration: BoxDecoration(
+        color: context.surfaceColor,
+        border: Border(bottom: BorderSide(color: context.dividerColor)),
       ),
       child: isWide
           ? Row(
@@ -523,7 +523,7 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
   Widget _buildClassFilterStrip(ExamItem activeExam, VidyalayaLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-      color: AppColors.background,
+      color: context.backgroundColor,
       child: Row(
         children: [
           Expanded(

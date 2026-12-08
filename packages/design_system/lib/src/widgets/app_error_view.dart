@@ -103,7 +103,7 @@ class AppErrorBanner extends StatelessWidget {
                 Text(
                   message,
                   style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textPrimary,
+                    color: context.textPrimaryColor,
                     height: 1.4,
                   ),
                 ),
@@ -126,7 +126,7 @@ class AppErrorBanner extends StatelessWidget {
           if (onDismiss != null)
             IconButton(
               icon: const Icon(Icons.close_rounded, size: 18),
-              color: AppColors.textSecondary,
+              color: context.textSecondaryColor,
               onPressed: onDismiss,
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               padding: EdgeInsets.zero,
@@ -191,7 +191,7 @@ class AppErrorStateCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs + 2),
                 Text(
                   message,
-                  style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+                  style: AppTypography.bodyMedium.copyWith(color: context.textSecondaryColor),
                   textAlign: TextAlign.center,
                 ),
                 if (code != null && code!.isNotEmpty) ...[
@@ -238,7 +238,7 @@ class AppFeedback {
     messenger.showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.surface,
+        backgroundColor: context.surfaceColor,
         elevation: 4,
         margin: const EdgeInsets.all(AppSpacing.lg),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.md),
@@ -279,7 +279,7 @@ class AppFeedback {
                   Text(
                     message,
                     style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.textPrimary,
+                      color: context.textPrimaryColor,
                       height: 1.35,
                     ),
                     maxLines: 3,

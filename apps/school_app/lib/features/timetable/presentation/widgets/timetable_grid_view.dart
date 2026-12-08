@@ -126,7 +126,7 @@ class _TimetableGridViewState extends State<TimetableGridView> {
               if (!isDesktop)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
-                  color: AppColors.surface,
+                  color: context.surfaceColor,
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
                     onPressed: () => setState(() => _forceWeekViewOnMobile = false),

@@ -84,14 +84,14 @@ class _AddSubjectDialogState extends ConsumerState<AddSubjectDialog> {
                       child: const Icon(Icons.menu_book_rounded, color: AppColors.primary, size: 24),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Add Academic Subject',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: context.textPrimaryColor),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                      icon: Icon(Icons.close, color: context.textSecondaryColor),
                       onPressed: () => Navigator.of(context).pop(false),
                     ),
                   ],
@@ -158,18 +158,18 @@ class _AddSubjectDialogState extends ConsumerState<AddSubjectDialog> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.divider),
+                    border: Border.all(color: context.dividerColor),
                   ),
                   child: SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     value: _isElective,
-                    title: const Text(
+                    title: Text(
                       'Elective / Optional Subject',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.textPrimaryColor),
                     ),
-                    subtitle: const Text(
+                    subtitle: Text(
                       'Core subjects are mandatory for all students in the class.',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
                     ),
                     onChanged: (val) => setState(() => _isElective = val),
                   ),

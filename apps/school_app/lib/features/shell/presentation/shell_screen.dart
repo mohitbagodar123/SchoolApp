@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
+import 'package:sync_engine/sync_engine.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/widgets/workspace_sub_nav.dart';
 import '../../messaging/state/notification_providers.dart';
@@ -34,6 +35,13 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
         SnackBar(
           content: Text(message),
           backgroundColor: attentionCount > 0 ? AppColors.warning : AppColors.success,
+          action: attentionCount > 0
+              ? SnackBarAction(
+                  label: 'Review',
+                  textColor: Colors.white,
+                  onPressed: () => _showSyncReviewDialog(context, syncManager),
+                )
+              : null,
         ),
       );
     } catch (_) {
@@ -824,5 +832,48 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     currentCtrl.dispose();
     newCtrl.dispose();
     confirmCtrl.dispose();
+  }
+
+  Future<void> _showSyncReviewDialog(BuildContext context, OfflineSyncManager syncManager) async {
+    final items = syncManager.needsAttentionOperations;
+    if (items.isEmpty) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Sync Records Need Review'),
+        content: SizedBox(
+          width: 420,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const Divider(height: 16),
+            itemBuilder: (_, idx) {
+              final op = items[idx];
+              final date = op.payload['date']?.toString();
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.error_outline, color: AppColors.error),
+                title: Text(date != null ? '${op.type} ($date)' : op.type),
+                subtitle: Text(op.lastError ?? 'Rejected by server'),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Close'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await syncManager.discardNeedsAttention();
+              if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
+            },
+            child: const Text('Discard Failed'),
+          ),
+        ],
+      ),
+    );
   }
 }

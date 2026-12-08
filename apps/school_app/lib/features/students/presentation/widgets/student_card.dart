@@ -26,7 +26,7 @@ class StudentCard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.divider),
+        side: BorderSide(color: context.dividerColor),
       ),
       child: InkWell(
         onTap: onTap,
@@ -50,7 +50,7 @@ class StudentCard extends ConsumerWidget {
                         Flexible(
                           child: Text(
                             student.fullName,
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: context.textPrimaryColor),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -58,13 +58,13 @@ class StudentCard extends ConsumerWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
+                            color: context.surfaceColor,
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: AppColors.divider),
+                            border: Border.all(color: context.dividerColor),
                           ),
                           child: Text(
                             student.admissionNumber,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.textSecondaryColor),
                           ),
                         ),
                       ],
@@ -72,7 +72,7 @@ class StudentCard extends ConsumerWidget {
                     const SizedBox(height: 3),
                     Text(
                       classSectionLabel,
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
                     ),
                   ],
                 ),

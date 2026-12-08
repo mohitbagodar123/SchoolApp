@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
+import '../../../core/utils/image_bytes_validator.dart';
 import '../../../core/widgets/signature_capture_dialog.dart';
 
 class SchoolSettingsScreen extends ConsumerStatefulWidget {
@@ -329,7 +330,6 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
     final isAdmin = ref.watch(authProvider).isAdmin;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(l10n.settingsTab, style: AppTypography.titleMedium),
       ),
@@ -343,7 +343,7 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: context.borderColor),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -365,7 +365,7 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                         ),
                       ],
                     ),
-                    const Divider(height: 24, color: AppColors.border),
+                    Divider(height: 24, color: context.borderColor),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -384,7 +384,7 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: context.borderColor),
               ),
               child: Column(
                 children: [
@@ -400,7 +400,7 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                         ),
                       ),
                     ),
-                    const Divider(height: 1, color: AppColors.divider),
+                    Divider(height: 1, color: context.dividerColor),
                   ],
                   ListTile(
                     title: const Text('App Display Language'),
@@ -426,7 +426,7 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: AppColors.border),
+                  side: BorderSide(color: context.borderColor),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -456,7 +456,7 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                       const SizedBox(height: 6),
                       Text(
                         'Set school coordinates and allowed check-in radius (20–5000 m) for teacher attendance verification.',
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                       ),
                       const SizedBox(height: 14),
                       Row(
@@ -517,7 +517,7 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: AppColors.border),
+                  side: BorderSide(color: context.borderColor),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -528,7 +528,7 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                       const SizedBox(height: 6),
                       Text(
                         'Manage school hierarchy, academic sessions, and bulk ingest student & staff CSV records.',
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                       ),
                       const SizedBox(height: 16),
                       Wrap(
@@ -574,7 +574,7 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                       const SizedBox(height: 6),
                       Text(
                         'Automatically embedded into Report Cards, Admit Cards, ID Cards, Transfer Certificates, Fee Receipts, and Payslips.',
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                       ),
                       const SizedBox(height: 12),
                       ...[
@@ -599,12 +599,16 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: AppColors.border),
+                              border: Border.all(color: context.borderColor),
                             ),
-                            child: thumb != null
+                            child: isSupportedImageBytes(thumb)
                                 ? ClipRRect(
                                     borderRadius: BorderRadius.circular(7),
-                                    child: Image.memory(thumb, fit: BoxFit.contain),
+                                    child: Image.memory(
+                                      thumb!,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => const Icon(Icons.gesture, size: 18, color: AppColors.textSecondary),
+                                    ),
                                   )
                                 : const Icon(Icons.gesture, size: 18, color: AppColors.textSecondary),
                           ),
@@ -674,7 +678,7 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                       const SizedBox(height: 6),
                       Text(
                         'Used automatically on Report Cards, Admit Cards, and Transfer Certificates for your assigned class.',
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -685,10 +689,14 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: AppColors.border),
+                              border: Border.all(color: context.borderColor),
                             ),
-                            child: _mySignatureBytes != null
-                                ? Image.memory(_mySignatureBytes!, fit: BoxFit.contain)
+                            child: isSupportedImageBytes(_mySignatureBytes)
+                                ? Image.memory(
+                                    _mySignatureBytes!,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.gesture, color: AppColors.textSecondary)),
+                                  )
                                 : const Center(child: Icon(Icons.gesture, color: AppColors.textSecondary)),
                           ),
                           const SizedBox(width: 12),

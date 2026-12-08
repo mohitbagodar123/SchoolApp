@@ -170,7 +170,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
                 ListTile(
                   leading: Icon(
                     widget.selectedIndex == i ? widget.destinations[i].selectedIcon : widget.destinations[i].icon,
-                    color: widget.selectedIndex == i ? primaryColor : AppColors.textSecondary,
+                    color: widget.selectedIndex == i ? primaryColor : context.textSecondaryColor,
                   ),
                   title: Text(
                     widget.destinations[i].label,

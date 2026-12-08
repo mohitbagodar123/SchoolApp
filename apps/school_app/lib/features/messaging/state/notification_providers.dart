@@ -443,9 +443,9 @@ class NotificationCenterNotifier extends StateNotifier<NotificationCenterState> 
     );
     await _saveCachedItems(updated);
 
-    if (!_auth.isDemoMode && item.notificationId.isNotEmpty) {
+    if (!_auth.isDemoMode && item.deliveryId.isNotEmpty) {
       try {
-        await _api.markNotificationRead(item.notificationId);
+        await _api.markNotificationRead(item.deliveryId);
       } catch (_) {}
     }
   }
@@ -475,10 +475,11 @@ class NotificationCenterNotifier extends StateNotifier<NotificationCenterState> 
     );
     await _saveCachedItems(updated);
 
-    if (!_auth.isDemoMode) {
+    if (!_auth.isDemoMode && item.deliveryId.isNotEmpty) {
       try {
         await _api.submitDeliveryAction(item.deliveryId, 'Acknowledged');
         await _api.acknowledgeDelivery(item.deliveryId);
+        await _api.markNotificationRead(item.deliveryId);
       } catch (_) {}
     }
   }

@@ -803,7 +803,6 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     final filtered = _filteredInvoices();
 
     final scaffold = Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(l10n.feesTitle, style: AppTypography.titleMedium),
         actions: [
@@ -904,9 +903,9 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                     margin: const EdgeInsets.all(16),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: context.surfaceColor,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: context.borderColor),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1052,7 +1051,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('Fee Records (${filtered.length})', style: AppTypography.titleSmall.copyWith(fontWeight: FontWeight.bold)),
-                        Text('${_selectedClass} • ${_selectedMonth}', style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+                        Text('${_selectedClass} • ${_selectedMonth}', style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
                       ],
                     ),
                   ),
@@ -1063,17 +1062,17 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                       margin: const EdgeInsets.all(24),
                       padding: const EdgeInsets.all(32),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: context.surfaceColor,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: Column(
                         children: [
-                          const Icon(Icons.receipt_long_outlined, size: 48, color: AppColors.textSecondary),
+                          Icon(Icons.receipt_long_outlined, size: 48, color: context.textSecondaryColor),
                           const SizedBox(height: 12),
                           Text('No fee invoices match your filters', style: AppTypography.titleSmall),
                           const SizedBox(height: 4),
-                          const Text('Try selecting "All Months" or reset class/status filters.', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                          Text('Try selecting "All Months" or reset class/status filters.', style: TextStyle(color: context.textSecondaryColor, fontSize: 12)),
                         ],
                       ),
                     )

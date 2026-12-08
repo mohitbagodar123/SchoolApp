@@ -27,7 +27,7 @@ class StudentMarkCard extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -68,8 +68,8 @@ class StudentMarkCard extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: row.isAbsent ? AppColors.error : AppColors.surface,
-                      border: Border.all(color: row.isAbsent ? AppColors.error : AppColors.border),
+                      color: row.isAbsent ? AppColors.error : context.surfaceColor,
+                      border: Border.all(color: row.isAbsent ? AppColors.error : context.borderColor),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -77,7 +77,7 @@ class StudentMarkCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: row.isAbsent ? Colors.white : AppColors.textSecondary,
+                        color: row.isAbsent ? Colors.white : context.textSecondaryColor,
                       ),
                     ),
                   ),

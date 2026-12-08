@@ -373,7 +373,6 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
     final topMarks = validMarks.isNotEmpty ? validMarks.reduce((a, b) => a > b ? a : b) : 0.0;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -381,7 +380,7 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
             Text(l10n.isHindi ? 'अंक प्रविष्टि' : 'Marks Entry Hub', style: AppTypography.titleMedium),
             Text(
               '${_sheetStatus.toUpperCase()} • ${_rows.length} Students',
-              style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
             ),
           ],
         ),
@@ -435,7 +434,7 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
               }
             },
           ),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: context.borderColor),
 
           // Overview Statistics Banner
           MarksStatsBanner(
@@ -445,7 +444,7 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
             avgMarks: avgMarks,
             topMarks: topMarks,
           ),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: context.borderColor),
 
           // Read-only Lock Notice
           if (isReadOnly)
@@ -481,11 +480,11 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.school_outlined, size: 48, color: AppColors.textSecondary),
+                            Icon(Icons.school_outlined, size: 48, color: context.textSecondaryColor),
                             const SizedBox(height: 12),
                             Text(
                               l10n.isHindi ? 'कोई छात्र नहीं मिला' : 'No student entries found for this class & subject.',
-                              style: AppTypography.titleSmall.copyWith(color: AppColors.textSecondary),
+                              style: AppTypography.titleSmall.copyWith(color: context.textSecondaryColor),
                             ),
                           ],
                         ),
@@ -508,7 +507,7 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
           // Bottom Action Bar
           Container(
             padding: const EdgeInsets.all(16),
-            color: AppColors.surface,
+            color: context.surfaceColor,
             child: SafeArea(
               child: Row(
                 children: [

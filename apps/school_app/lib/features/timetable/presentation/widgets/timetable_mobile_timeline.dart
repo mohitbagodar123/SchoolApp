@@ -34,7 +34,7 @@ class TimetableMobileTimeline extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _buildDayPillBar(),
+        _buildDayPillBar(context),
         const Divider(height: 1),
         Expanded(
           child: ListView.builder(
@@ -54,7 +54,7 @@ class TimetableMobileTimeline extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildTimeRail(period, isCurrent),
+                        _buildTimeRail(context, period, isCurrent),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: TimetableSlotCard(
@@ -83,9 +83,9 @@ class TimetableMobileTimeline extends StatelessWidget {
     );
   }
 
-  Widget _buildDayPillBar() {
+  Widget _buildDayPillBar(BuildContext context) {
     return Container(
-      color: AppColors.surface,
+      color: context.surfaceColor,
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
       child: Row(
         children: [
@@ -105,12 +105,12 @@ class TimetableMobileTimeline extends StatelessWidget {
                         constraints: const BoxConstraints(minHeight: 44, minWidth: 56),
                         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                         decoration: BoxDecoration(
-                          color: isSelected ? AppColors.primary : AppColors.background,
+                          color: isSelected ? AppColors.primary : context.backgroundColor,
                           borderRadius: BorderRadius.circular(AppRadius.pill),
                           border: Border.all(
                             color: isSelected
                                 ? AppColors.primary
-                                : (isToday ? AppColors.primary.withValues(alpha: 0.45) : AppColors.border),
+                                : (isToday ? AppColors.primary.withValues(alpha: 0.45) : context.borderColor),
                           ),
                         ),
                         alignment: Alignment.center,
@@ -122,7 +122,7 @@ class TimetableMobileTimeline extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.w500,
-                                color: isSelected ? Colors.white : AppColors.textPrimary,
+                                color: isSelected ? Colors.white : context.textPrimaryColor,
                               ),
                             ),
                             if (isToday) ...[
@@ -155,7 +155,7 @@ class TimetableMobileTimeline extends StatelessWidget {
     );
   }
 
-  Widget _buildTimeRail(TimetablePeriodInfo period, bool isCurrent) {
+  Widget _buildTimeRail(BuildContext context, TimetablePeriodInfo period, bool isCurrent) {
     return SizedBox(
       width: 78,
       child: Column(
@@ -166,7 +166,7 @@ class TimetableMobileTimeline extends StatelessWidget {
               Text(
                 'P${period.periodNumber}',
                 style: AppTypography.titleSmall.copyWith(
-                  color: isCurrent ? AppColors.primary : AppColors.textPrimary,
+                  color: isCurrent ? AppColors.primary : context.textPrimaryColor,
                 ),
               ),
               if (isCurrent) ...[

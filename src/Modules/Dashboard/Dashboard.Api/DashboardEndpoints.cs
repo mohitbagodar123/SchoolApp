@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using School.Attendance.Contracts.DTOs;
 using School.Dashboard.Application.Commands;
 using School.Dashboard.Application.Queries;
 using School.Dashboard.Contracts.DTOs;
@@ -29,6 +30,18 @@ public static class DashboardEndpoints
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).WithName("GetSchoolAdminDashboard");
+
+        adminGroup.MapGet("/attendance-trend", async (
+            int? days,
+            DateOnly? endDate,
+            IQueryHandler<GetAttendanceTrendQuery, List<DailyAttendanceTrendPointDto>> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(new GetAttendanceTrendQuery(days ?? 6, endDate), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("GetAttendanceTrend");
 
         adminGroup.MapGet("/financial-growth", async (
             string? period,

@@ -178,19 +178,19 @@ class _SubstitutionAssignDialogState extends ConsumerState<SubstitutionAssignDia
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Assign Proxy / Substitute Teacher',
-                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
                         ),
                         Text(
                           '${widget.classSectionLabel} • Period ${widget.periodNumber} (${widget.subjectName})',
-                          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                          style: TextStyle(fontSize: 13, color: context.textSecondaryColor),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                    icon: Icon(Icons.close, color: context.textSecondaryColor),
                     onPressed: () => Navigator.of(context).pop(false),
                   ),
                 ],
@@ -212,7 +212,7 @@ class _SubstitutionAssignDialogState extends ConsumerState<SubstitutionAssignDia
                     Expanded(
                       child: Text(
                         'Original Teacher: ${widget.originalTeacherName} is unavailable.',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.textPrimaryColor),
                       ),
                     ),
                   ],
@@ -230,25 +230,25 @@ class _SubstitutionAssignDialogState extends ConsumerState<SubstitutionAssignDia
               ],
 
               // Substitute Selection
-              const Text(
+              Text(
                 'Select Free Substitute Teacher:',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
               ),
               const SizedBox(height: 8),
 
               if (_isLoading)
                 const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
               else if (_availableTeachers.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('No other teachers found in school directory.', style: TextStyle(color: AppColors.textSecondary)),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text('No other teachers found in school directory.', style: TextStyle(color: context.textSecondaryColor)),
                 )
               else
                 Container(
                   constraints: const BoxConstraints(maxHeight: 220),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.divider),
+                    border: Border.all(color: context.dividerColor),
                   ),
                   child: ListView.separated(
                     shrinkWrap: true,
@@ -280,10 +280,10 @@ class _SubstitutionAssignDialogState extends ConsumerState<SubstitutionAssignDia
                                       children: [
                                         Text(t.fullName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                                         const SizedBox(width: 6),
-                                        Text('(${t.employeeCode})', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                        Text('(${t.employeeCode})', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                                       ],
                                     ),
-                                    Text('${t.designation} • ${t.totalPeriodsToday} period(s) today', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                    Text('${t.designation} • ${t.totalPeriodsToday} period(s) today', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                                   ],
                                 ),
                               ),

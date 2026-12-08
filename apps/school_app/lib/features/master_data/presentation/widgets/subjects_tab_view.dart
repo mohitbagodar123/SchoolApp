@@ -45,12 +45,12 @@ class SubjectsTabView extends ConsumerWidget {
                   children: [
                     Text(
                       '${subjects.length} Subjects in Catalog',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       'Standardized curriculum subjects with official CBSE codes.',
-                      style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 13, color: context.textSecondaryColor),
                     ),
                   ],
                 ),
@@ -76,16 +76,16 @@ class SubjectsTabView extends ConsumerWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.menu_book_outlined, size: 56, color: AppColors.textSecondary),
+                      Icon(Icons.menu_book_outlined, size: 56, color: context.textSecondaryColor),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'No subjects configured',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'Add subjects to enable marks entry, report cards, and teacher assignments.',
-                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        style: TextStyle(fontSize: 13, color: context.textSecondaryColor),
                       ),
                       const SizedBox(height: 16),
                       ElevatedButton.icon(
@@ -101,7 +101,7 @@ class SubjectsTabView extends ConsumerWidget {
                   itemCount: subjects.length,
                   itemBuilder: (context, index) {
                     final item = subjects[index];
-                    return _buildSubjectCard(item);
+                    return _buildSubjectCard(context, item);
                   },
                 ),
         ),
@@ -109,13 +109,13 @@ class SubjectsTabView extends ConsumerWidget {
     );
   }
 
-  Widget _buildSubjectCard(SubjectItem item) {
+  Widget _buildSubjectCard(BuildContext context, SubjectItem item) {
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.divider),
+        side: BorderSide(color: context.dividerColor),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -134,17 +134,17 @@ class SubjectsTabView extends ConsumerWidget {
         ),
         title: Text(
           item.name,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.textPrimary),
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: context.textPrimaryColor),
         ),
         subtitle: Row(
           children: [
             if (item.code.isNotEmpty) ...[
-              Text('Code: ${item.code}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+              Text('Code: ${item.code}', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
               const SizedBox(width: 8),
-              const Text('•', style: TextStyle(color: AppColors.textSecondary)),
+              Text('•', style: TextStyle(color: context.textSecondaryColor)),
               const SizedBox(width: 8),
             ],
-            Text('Order: ${item.displayOrder}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            Text('Order: ${item.displayOrder}', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
           ],
         ),
         trailing: Container(

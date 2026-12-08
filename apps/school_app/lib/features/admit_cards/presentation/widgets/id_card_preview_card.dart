@@ -20,7 +20,7 @@ class IdCardPreviewCard extends StatelessWidget {
       elevation: 4,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
       clipBehavior: Clip.antiAlias,
@@ -98,23 +98,21 @@ class IdCardPreviewCard extends StatelessWidget {
                       width: 80,
                       height: 96,
                       decoration: BoxDecoration(
-                        color: AppColors.background,
+                        color: context.backgroundColor,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.border, width: 1.5),
+                        border: Border.all(color: context.borderColor, width: 1.5),
                       ),
                       child: card.photoUrl != null
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(7),
-                              child: Image.network(card.photoUrl!, fit: BoxFit.cover),
+                              child: Image.network(
+                                card.photoUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    _photoPlaceholder(context),
+                              ),
                             )
-                          : const Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.person, size: 44, color: AppColors.textSecondary),
-                                SizedBox(height: 2),
-                                Text('PHOTO', style: TextStyle(fontSize: 8, color: AppColors.textSecondary)),
-                              ],
-                            ),
+                          : _photoPlaceholder(context),
                     ),
                     const SizedBox(height: 6),
                     Container(
@@ -153,7 +151,7 @@ class IdCardPreviewCard extends StatelessWidget {
                         card.fullName,
                         style: AppTypography.titleMedium.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                          color: context.textPrimaryColor,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -173,19 +171,19 @@ class IdCardPreviewCard extends StatelessWidget {
           // Bottom Barcode & Footer
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppColors.background,
+            color: context.backgroundColor,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.qr_code, size: 28, color: Colors.black54),
+                    Icon(Icons.qr_code, size: 28, color: context.textSecondaryColor),
                     const SizedBox(width: 8),
                     Text(
                       'Helpline: ${card.schoolPhone}',
                       style: AppTypography.bodySmall.copyWith(
                         fontSize: 10,
-                        color: AppColors.textSecondary,
+                        color: context.textSecondaryColor,
                       ),
                     ),
                   ],
@@ -198,14 +196,14 @@ class IdCardPreviewCard extends StatelessWidget {
                       style: AppTypography.bodySmall.copyWith(
                         fontWeight: FontWeight.bold,
                         fontSize: 10,
-                        color: AppColors.textPrimary,
+                        color: context.textPrimaryColor,
                       ),
                     ),
                     Text(
                       'Authorized Signatory',
                       style: AppTypography.bodySmall.copyWith(
                         fontSize: 8,
-                        color: AppColors.textSecondary,
+                        color: context.textSecondaryColor,
                       ),
                     ),
                   ],
@@ -229,7 +227,7 @@ class IdCardPreviewCard extends StatelessWidget {
               label,
               style: AppTypography.bodySmall.copyWith(
                 fontSize: 11,
-                color: AppColors.textSecondary,
+                color: context.textSecondaryColor,
               ),
             ),
           ),
@@ -242,12 +240,23 @@ class IdCardPreviewCard extends StatelessWidget {
               style: AppTypography.bodyMedium.copyWith(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                color: context.textPrimaryColor,
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _photoPlaceholder(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.person, size: 44, color: context.textSecondaryColor),
+        const SizedBox(height: 2),
+        Text('PHOTO', style: TextStyle(fontSize: 8, color: context.textSecondaryColor)),
+      ],
     );
   }
 }

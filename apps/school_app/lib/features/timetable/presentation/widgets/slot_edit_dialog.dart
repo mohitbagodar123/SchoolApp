@@ -246,17 +246,17 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
                           children: [
                             Text(
                               '${_getDayName(widget.dayOfWeek)} • Period ${widget.periodNumber}',
-                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
                             ),
-                            const Text(
+                            Text(
                               'Assign curriculum subject and teacher',
-                              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                              style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                        icon: Icon(Icons.close, color: context.textSecondaryColor),
                         onPressed: () => Navigator.of(context).pop(false),
                       ),
                     ],
@@ -353,37 +353,51 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
                   const SizedBox(height: 24),
 
                   // Action Buttons
-                  Row(
-                    children: [
-                      if (widget.existingSlot != null)
-                        TextButton.icon(
-                          onPressed: _isSubmitting ? null : _deleteSlot,
-                          icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.error),
-                          label: const Text('Clear', style: TextStyle(color: AppColors.error)),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: widget.existingSlot != null
+                          ? WrapAlignment.spaceBetween
+                          : WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (widget.existingSlot != null)
+                          TextButton.icon(
+                            onPressed: _isSubmitting ? null : _deleteSlot,
+                            icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.error),
+                            label: const Text('Clear', style: TextStyle(color: AppColors.error)),
+                          ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            TextButton(
+                              onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
+                              child: const Text('Cancel'),
+                            ),
+                            ElevatedButton(
+                              onPressed: _isSubmitting ? null : _submit,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              child: _isSubmitting
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Text('Save Period'),
+                            ),
+                          ],
                         ),
-                      const Spacer(),
-                      TextButton(
-                        onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
-                        child: const Text('Cancel'),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        onPressed: _isSubmitting ? null : _submit,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: _isSubmitting
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                              )
-                            : const Text('Save Period'),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),

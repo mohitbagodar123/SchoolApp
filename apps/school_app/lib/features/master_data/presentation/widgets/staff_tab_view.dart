@@ -246,10 +246,10 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                             : null,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         filled: true,
-                        fillColor: AppColors.surface,
+                        fillColor: context.surfaceColor,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.divider),
+                          borderSide: BorderSide(color: context.dividerColor),
                         ),
                       ),
                       onSubmitted: (_) => _loadStaff(),
@@ -282,14 +282,14 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                         selected: isSelected,
                         label: Text(role == 'All' ? 'All Roles (${_staffList.length})' : role),
                         labelStyle: TextStyle(
-                          color: isSelected ? Colors.white : AppColors.textPrimary,
+                          color: isSelected ? Colors.white : context.textPrimaryColor,
                           fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                           fontSize: 13,
                         ),
                         selectedColor: AppColors.primary,
-                        backgroundColor: AppColors.surface,
+                        backgroundColor: context.surfaceColor,
                         side: BorderSide(
-                          color: isSelected ? AppColors.primary : AppColors.divider,
+                          color: isSelected ? AppColors.primary : context.dividerColor,
                         ),
                         onSelected: (val) {
                           if (val) {
@@ -327,16 +327,16 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Icons.people_outline, size: 56, color: AppColors.textSecondary),
+                              Icon(Icons.people_outline, size: 56, color: context.textSecondaryColor),
                               const SizedBox(height: 12),
-                              const Text(
+                              Text(
                                 'No staff members found',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: context.textPrimaryColor),
                               ),
                               const SizedBox(height: 8),
-                              const Text(
+                              Text(
                                 'Tap "Add Staff" to create teachers, admins, or accountants.',
-                                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                                style: TextStyle(fontSize: 13, color: context.textSecondaryColor),
                               ),
                               const SizedBox(height: 16),
                               ElevatedButton.icon(
@@ -394,7 +394,7 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.divider),
+        side: BorderSide(color: context.dividerColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -421,7 +421,7 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                           Flexible(
                             child: Text(
                               staff.fullName,
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: context.textPrimaryColor),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -429,13 +429,13 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: AppColors.surface,
+                              color: context.surfaceColor,
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: AppColors.divider),
+                              border: Border.all(color: context.dividerColor),
                             ),
                             child: Text(
                               staff.employeeCode,
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.textSecondaryColor),
                             ),
                           ),
                         ],
@@ -455,17 +455,17 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.email_outlined, size: 14, color: AppColors.textSecondary),
+                              Icon(Icons.email_outlined, size: 14, color: context.textSecondaryColor),
                               const SizedBox(width: 4),
-                              Text(staff.email, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                              Text(staff.email, style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                             ],
                           ),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.phone_outlined, size: 14, color: AppColors.textSecondary),
+                              Icon(Icons.phone_outlined, size: 14, color: context.textSecondaryColor),
                               const SizedBox(width: 4),
-                              Text(staff.mobile, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                              Text(staff.mobile, style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                             ],
                           ),
                         ],
@@ -474,7 +474,7 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                   ),
                 ),
                 PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, color: AppColors.textSecondary),
+                  icon: Icon(Icons.more_vert, color: context.textSecondaryColor),
                   onSelected: (val) {
                     if (val == 'allocate') _openAllocation(staff);
                     if (val == 'credentials') _issueCredentials(staff);
@@ -520,13 +520,13 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
               const Divider(height: 24),
               Row(
                 children: [
-                  const Icon(Icons.school_outlined, size: 16, color: AppColors.textSecondary),
+                  Icon(Icons.school_outlined, size: 16, color: context.textSecondaryColor),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Classroom & Subject Allocations:',
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.textSecondaryColor),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -555,13 +555,13 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: assignment.isClassTeacher
-                          ? const Color(0xFFFFF8E1)
-                          : AppColors.surface,
+                          ? (context.isDarkMode ? AppColors.warning.withValues(alpha: 0.16) : const Color(0xFFFFF8E1))
+                          : context.surfaceColor,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: assignment.isClassTeacher
                             ? const Color(0xFFFFB300)
-                            : AppColors.divider,
+                            : context.dividerColor,
                       ),
                     ),
                     child: Row(
@@ -570,19 +570,23 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                         if (assignment.isClassTeacher) ...[
                           const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF57F17)),
                           const SizedBox(width: 4),
-                          const Text(
+                          Text(
                             'Class Teacher: ',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFE65100)),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: context.isDarkMode ? AppColors.secondaryLight : const Color(0xFFE65100),
+                            ),
                           ),
                         ],
                         Text(
                           '$sectionLabel ($subjectLabel)',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.textPrimaryColor),
                         ),
                         const SizedBox(width: 6),
                         InkWell(
                           onTap: () => _removeAllocation(assignment.id),
-                          child: const Icon(Icons.close, size: 14, color: AppColors.textSecondary),
+                          child: Icon(Icons.close, size: 14, color: context.textSecondaryColor),
                         ),
                       ],
                     ),

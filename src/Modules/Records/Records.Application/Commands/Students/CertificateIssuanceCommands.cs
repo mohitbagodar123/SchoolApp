@@ -4,6 +4,7 @@ using School.Identity.Contracts;
 using School.Records.Application.Common;
 using School.Records.Domain.Entities;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.CQRS.Idempotency;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
 
@@ -15,7 +16,8 @@ public record IssueCertificateCommand(
     string ClassName,
     string Details,
     string? AcademicYear = null,
-    string Language = "en") : ICommand<IssuedCertificateDto>;
+    string Language = "en",
+    Guid OpId = default) : IIdempotentCommand<IssuedCertificateDto>;
 
 public record IssuedCertificateDto(
     Guid Id,
@@ -42,10 +44,13 @@ public class IssueCertificateCommandValidator : AbstractValidator<IssueCertifica
     public IssueCertificateCommandValidator()
     {
         RuleFor(x => x.StudentId).NotEmpty();
+        RuleFor(x => x.OpId).NotEmpty();
         RuleFor(x => x.Type).Must(type => Enum.TryParse<CertificateType>(type, true, out _))
             .WithMessage("Certificate type must be Bonafide or Transfer.");
         RuleFor(x => x.ClassName).NotEmpty().MaximumLength(120);
         RuleFor(x => x.Details).NotEmpty().MaximumLength(300);
+        RuleFor(x => x.AcademicYear).NotEmpty().MaximumLength(20)
+            .When(x => string.Equals(x.Type, nameof(CertificateType.Bonafide), StringComparison.OrdinalIgnoreCase));
         RuleFor(x => x.AcademicYear).MaximumLength(20);
         RuleFor(x => x.Language).Must(language =>
             string.Equals(language, "en", StringComparison.OrdinalIgnoreCase) ||
@@ -95,6 +100,13 @@ public class IssueCertificateCommandHandler : ICommandHandler<IssueCertificateCo
             return Result<IssuedCertificateDto>.Failure(Error.Validation("INVALID_CERTIFICATE_TYPE", "Certificate type must be Bonafide or Transfer."));
         }
 
+        var existing = await _db.CertificateIssuances.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.TenantId == tenantId.Value && x.OperationId == command.OpId, cancellationToken);
+        if (existing is not null)
+        {
+            return Result<IssuedCertificateDto>.Success(Map(existing));
+        }
+
         var student = await _db.Students.AsNoTracking()
             .FirstOrDefaultAsync(s => s.TenantId == tenantId.Value && s.Id == command.StudentId, cancellationToken);
         if (student is null)
@@ -120,6 +132,7 @@ public class IssueCertificateCommandHandler : ICommandHandler<IssueCertificateCo
 
         var issuance = CertificateIssuance.Create(
             issuanceId,
+            command.OpId,
             certificateNumber,
             tenantId.Value,
             student.Id,

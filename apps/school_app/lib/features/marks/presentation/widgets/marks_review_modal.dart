@@ -68,7 +68,7 @@ class MarksReviewModal extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.border,
+                color: context.borderColor,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -122,7 +122,7 @@ class MarksReviewModal extends StatelessWidget {
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
-                            side: const BorderSide(color: AppColors.border),
+                            side: BorderSide(color: context.borderColor),
                           ),
                           child: ListTile(
                             leading: CircleAvatar(

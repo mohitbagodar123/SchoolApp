@@ -85,7 +85,6 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     final isParent = ref.watch(authProvider.select((s) => s.role == 'Parent'));
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -110,7 +109,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       isParent
                           ? 'Please replace the temporary onboarding PIN provided by your school before continuing.'
                           : 'For security, please replace your temporary onboarding password before continuing.',
-                      style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                      style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 24),

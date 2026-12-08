@@ -184,6 +184,7 @@ public class RecordsDbContext : DbContext, IRecordsDbContext
             b.ToTable("certificate_issuances");
             b.HasKey(x => x.Id);
             b.Property(x => x.StudentName).HasMaxLength(200).IsRequired();
+            b.HasIndex(x => new { x.TenantId, x.OperationId }).IsUnique();
             b.Property(x => x.AdmissionNumber).HasMaxLength(50).IsRequired();
             b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20).IsRequired();
             b.Property(x => x.CertificateNumber).HasMaxLength(32).IsRequired();

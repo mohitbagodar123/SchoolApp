@@ -106,13 +106,25 @@ abstract final class TimetableStyle {
     SubjectColorStyle(background: Color(0xFFF1F5F9), accent: Color(0xFF334155)), // Slate
   ];
 
-  static SubjectColorStyle subjectColor(String key) {
-    if (key.isEmpty) return _palette.first;
+  static const List<SubjectColorStyle> _darkPalette = [
+    SubjectColorStyle(background: Color(0xFF1E2246), accent: Color(0xFF818CF8)), // Indigo
+    SubjectColorStyle(background: Color(0xFF132E29), accent: Color(0xFF34D399)), // Emerald
+    SubjectColorStyle(background: Color(0xFF13293D), accent: Color(0xFF38BDF8)), // Sky
+    SubjectColorStyle(background: Color(0xFF2B1D42), accent: Color(0xFFC084FC)), // Purple
+    SubjectColorStyle(background: Color(0xFF36192C), accent: Color(0xFFFB7185)), // Rose
+    SubjectColorStyle(background: Color(0xFF332714), accent: Color(0xFFFBBF24)), // Amber
+    SubjectColorStyle(background: Color(0xFF362115), accent: Color(0xFFFB923C)), // Orange
+    SubjectColorStyle(background: Color(0xFF1E293B), accent: Color(0xFF94A3B8)), // Slate
+  ];
+
+  static SubjectColorStyle subjectColor(String key, {bool isDark = false}) {
+    final palette = isDark ? _darkPalette : _palette;
+    if (key.isEmpty) return palette.first;
     var hash = 0;
     for (final unit in key.codeUnits) {
       hash = (hash * 31 + unit) & 0x7fffffff;
     }
-    return _palette[hash % _palette.length];
+    return palette[hash % palette.length];
   }
 }
 
@@ -133,9 +145,9 @@ class BreakDividerBand extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppColors.divider,
+        color: context.dividerColor,
         borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.borderColor),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -143,14 +155,14 @@ class BreakDividerBand extends StatelessWidget {
           Icon(
             period.isLunchBreak ? Icons.restaurant_outlined : Icons.coffee_outlined,
             size: 15,
-            color: AppColors.textSecondary,
+            color: context.textSecondaryColor,
           ),
           const SizedBox(width: AppSpacing.sm),
           Flexible(
             child: Text(
               '${period.breakAfterTime} • $label',
               style: AppTypography.bodySmall.copyWith(
-                color: AppColors.textSecondary,
+                color: context.textSecondaryColor,
                 fontWeight: FontWeight.w600,
               ),
               overflow: TextOverflow.ellipsis,

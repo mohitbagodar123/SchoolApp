@@ -143,14 +143,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               Center(
                 child: Text(
                   isHindi ? 'विद्यालय प्रबंधन मंच' : 'School Management Platform',
-                  style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+                  style: AppTypography.bodyMedium.copyWith(color: context.textSecondaryColor),
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
               TabBar(
                 controller: _tabController,
                 labelColor: AppColors.primary,
-                unselectedLabelColor: AppColors.textSecondary,
+                unselectedLabelColor: context.textSecondaryColor,
                 indicatorColor: AppColors.primary,
                 tabs: [
                   Tab(text: l10n.parentLoginTab),
@@ -244,7 +244,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 Expanded(
                   child: Text(
                     'Platform Operator verification required for ${authState.pendingMfaEmail ?? 'SuperAdmin'}.',
-                    style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary),
+                    style: AppTypography.bodySmall.copyWith(color: context.textPrimaryColor),
                   ),
                 ),
               ],
@@ -338,7 +338,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     final isWide = MediaQuery.sizeOf(context).width >= 900;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: isWide
           ? Row(
               children: [

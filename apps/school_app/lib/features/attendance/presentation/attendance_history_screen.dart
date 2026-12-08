@@ -238,7 +238,6 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
     final availableSections = selectedClass?.sections ?? const <SectionItem>[];
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
           l10n.isHindi ? 'छात्र विवरण एवं उपस्थिति इतिहास' : 'Student Profile & Attendance History',
@@ -284,7 +283,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
-                            side: const BorderSide(color: AppColors.border),
+                            side: BorderSide(color: context.borderColor),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(12),
@@ -387,7 +386,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
-                            side: const BorderSide(color: AppColors.border),
+                            side: BorderSide(color: context.borderColor),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(20),
@@ -425,7 +424,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                                       const SizedBox(height: 4),
                                       Text(
                                         '$classLabel • $sectionLabel • Adm No: $admNo',
-                                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                                       ),
                                       if (dob != null || gender != null) ...[
                                         const SizedBox(height: 4),
@@ -451,7 +450,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
-                            side: const BorderSide(color: AppColors.border),
+                            side: BorderSide(color: context.borderColor),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(20),
@@ -468,7 +467,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                                         const SizedBox(height: 4),
                                         Text(
                                           '$_presentDays present out of $_totalDays recorded sessions',
-                                          style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                                          style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                                         ),
                                       ],
                                     ),
@@ -487,7 +486,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                                   child: LinearProgressIndicator(
                                     value: (_percentage / 100.0).clamp(0.0, 1.0),
                                     minHeight: 8,
-                                    backgroundColor: AppColors.border,
+                                    backgroundColor: context.borderColor,
                                     valueColor: AlwaysStoppedAnimation<Color>(
                                       _percentage >= 75.0 ? AppColors.success : AppColors.error,
                                     ),
@@ -551,14 +550,14 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
-                              side: const BorderSide(color: AppColors.border),
+                              side: BorderSide(color: context.borderColor),
                             ),
-                            child: const Padding(
-                              padding: EdgeInsets.all(24),
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
                               child: Center(
                                 child: Text(
                                   'No attendance sessions recorded for this student yet.',
-                                  style: TextStyle(color: AppColors.textSecondary),
+                                  style: TextStyle(color: context.textSecondaryColor),
                                 ),
                               ),
                             ),
@@ -583,7 +582,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  side: const BorderSide(color: AppColors.border),
+                                  side: BorderSide(color: context.borderColor),
                                 ),
                                 child: ListTile(
                                   leading: CircleAvatar(
@@ -602,7 +601,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                                     style: AppTypography.titleSmall,
                                   ),
                                   subtitle: item.remarks != null && item.remarks!.isNotEmpty
-                                      ? Text(item.remarks!, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary))
+                                      ? Text(item.remarks!, style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor))
                                       : null,
                                   trailing: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -649,7 +648,7 @@ class _MetricItem extends StatelessWidget {
         children: [
           Text(value, style: AppTypography.titleLarge.copyWith(color: color, fontWeight: FontWeight.bold)),
           const SizedBox(height: 2),
-          Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary, fontSize: 11)),
+          Text(label, style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor, fontSize: 11)),
         ],
       ),
     );

@@ -132,6 +132,11 @@ public class TestAttendanceService : IAttendanceService
         return Task.FromResult(new DailyAttendanceSummaryDto(100, 95, 5, 95.0));
     }
 
+    public Task<List<DailyAttendanceTrendPointDto>> GetAttendanceTrendAsync(Guid tenantId, DateOnly endDate, int days = 6, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(new List<DailyAttendanceTrendPointDto>());
+    }
+
     public Task<ClassAttendanceReportDto?> GetClassAttendanceReportAsync(Guid tenantId, Guid sectionId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default)
     {
         return Task.FromResult<ClassAttendanceReportDto?>(null);

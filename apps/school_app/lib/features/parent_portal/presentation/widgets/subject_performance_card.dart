@@ -131,7 +131,7 @@ class SubjectPerformanceCard extends StatelessWidget {
                         child: LinearProgressIndicator(
                           value: pct / 100.0,
                           minHeight: 7,
-                          backgroundColor: AppColors.background,
+                          backgroundColor: context.backgroundColor,
                           valueColor: AlwaysStoppedAnimation<Color>(barColor),
                         ),
                       ),

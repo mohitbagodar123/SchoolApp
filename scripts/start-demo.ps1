@@ -31,8 +31,9 @@ function Wait-ForTunnelUrl {
     while ((Get-Date) -lt $deadline) {
         if (Test-Path $LogPath) {
             $content = Get-Content $LogPath -Raw -ErrorAction SilentlyContinue
-            if ($content -match 'https://[a-z0-9-]+\.trycloudflare\.com') {
-                $url = $Matches[0]
+            $urlMatches = [regex]::Matches($content, 'https://[a-z0-9-]+\.trycloudflare\.com')
+            if ($urlMatches.Count -gt 0) {
+                $url = $urlMatches[$urlMatches.Count - 1].Value
                 $hostName = ([System.Uri]$url).Host
                 for ($r = 0; $r -lt 10; $r++) {
                     try {
@@ -104,10 +105,11 @@ try {
         Write-Host "      Host.Api is listening on port 5000." -ForegroundColor Green
     }
 
+    $RunId = Get-Date -Format "yyyyMMdd-HHmmss"
+
     # 3. Start Cloudflare Tunnel for API (:5000)
     Write-Host "[3/6] Starting Cloudflare Tunnel for API (:5000)..." -ForegroundColor Cyan
-    $apiTunnelLog = Join-Path $LogDir "tunnel-api.log"
-    Remove-Item $apiTunnelLog -ErrorAction SilentlyContinue
+    $apiTunnelLog = Join-Path $LogDir "tunnel-api-$RunId.log"
     $apiTunnelProc = Start-Process -FilePath "cloudflared" `
         -ArgumentList "tunnel --url http://localhost:5000 --logfile `"$apiTunnelLog`"" `
         -PassThru -WindowStyle Hidden
@@ -144,8 +146,7 @@ try {
 
     # 6. Start Cloudflare Tunnel for Web (:8080)
     Write-Host "[6/6] Starting Cloudflare Tunnel for Web (:8080)..." -ForegroundColor Cyan
-    $webTunnelLog = Join-Path $LogDir "tunnel-web.log"
-    Remove-Item $webTunnelLog -ErrorAction SilentlyContinue
+    $webTunnelLog = Join-Path $LogDir "tunnel-web-$RunId.log"
     $webTunnelProc = Start-Process -FilePath "cloudflared" `
         -ArgumentList "tunnel --url http://localhost:8080 --logfile `"$webTunnelLog`"" `
         -PassThru -WindowStyle Hidden

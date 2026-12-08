@@ -7,7 +7,9 @@ import '../../../core/widgets/profile_avatar.dart';
 import '../../../core/widgets/signature_capture_dialog.dart';
 
 class PrincipalStaffBoardScreen extends ConsumerStatefulWidget {
-  const PrincipalStaffBoardScreen({super.key});
+  final int initialTab;
+
+  const PrincipalStaffBoardScreen({super.key, this.initialTab = 0});
 
   @override
   ConsumerState<PrincipalStaffBoardScreen> createState() => _PrincipalStaffBoardScreenState();
@@ -20,13 +22,26 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
   Map<String, dynamic>? _board;
   List<dynamic> _overrides = [];
   List<dynamic> _leaves = [];
+  String _leaveStatusFilter = 'Pending';
   DateTime _selectedDate = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: widget.initialTab.clamp(0, 2),
+    );
     _loadData();
+  }
+
+  @override
+  void didUpdateWidget(covariant PrincipalStaffBoardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      _tabController.animateTo(widget.initialTab.clamp(0, 2));
+    }
   }
 
   @override
@@ -45,7 +60,10 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
       final results = await Future.wait([
         api.getDailyStaffPresenceBoard(date: _fmtDate(_selectedDate)),
         api.getStaffOverrideRequests(status: 'Pending'),
-        api.getStaffLeaveRequests(status: 'Pending', onlyMine: false),
+        api.getStaffLeaveRequests(
+          status: _leaveStatusFilter == 'All' ? null : _leaveStatusFilter,
+          onlyMine: false,
+        ),
       ]);
       if (!mounted) return;
       setState(() {
@@ -146,7 +164,7 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
           tabs: [
             const Tab(text: 'Daily Board'),
             Tab(text: 'Overrides (${_overrides.length})'),
-            Tab(text: 'Leaves (${_leaves.length})'),
+            Tab(text: 'Staff Leaves (${_leaves.length})'),
           ],
         ),
         actions: [
@@ -277,35 +295,144 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
                           );
                         },
                       ),
-                _leaves.isEmpty
-                    ? const Center(child: Text('No pending staff leave requests.'))
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: _leaves.length,
-                        itemBuilder: (_, i) {
-                          final l = _leaves[i] as Map<String, dynamic>;
-                          return Card(
-                            child: ListTile(
-                              title: Text('${l['staffName']} — ${l['leaveType']} (${l['days']}d)'),
-                              subtitle: Text('${l['startDate']} to ${l['endDate']}\n${l['reason']}'),
-                              isThreeLine: true,
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.check_circle, color: AppColors.success),
-                                    onPressed: () => _decideLeave(l['id'].toString(), true),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.cancel, color: AppColors.error),
-                                    onPressed: () => _decideLeave(l['id'].toString(), false),
-                                  ),
-                                ],
-                              ),
-                            ),
+                Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                      child: Wrap(
+                        spacing: 8,
+                        children: ['Pending', 'Approved', 'Rejected', 'All'].map((status) {
+                          final selected = _leaveStatusFilter == status;
+                          return ChoiceChip(
+                            label: Text(status),
+                            selected: selected,
+                            onSelected: (val) {
+                              if (!val || _leaveStatusFilter == status) return;
+                              setState(() => _leaveStatusFilter = status);
+                              _loadData();
+                            },
                           );
-                        },
+                        }).toList(),
                       ),
+                    ),
+                    Expanded(
+                      child: _leaves.isEmpty
+                          ? Center(
+                              child: Text(
+                                _leaveStatusFilter == 'All'
+                                    ? 'No staff leave requests found.'
+                                    : 'No ${_leaveStatusFilter.toLowerCase()} staff leave requests.',
+                              ),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(12),
+                              itemCount: _leaves.length,
+                              itemBuilder: (_, i) {
+                                final l = _leaves[i] as Map<String, dynamic>;
+                                final status = l['status']?.toString() ?? 'Pending';
+                                final empCode = l['employeeCode']?.toString() ?? '';
+                                final staffTitle = empCode.isNotEmpty
+                                    ? '${l['staffName']} ($empCode)'
+                                    : '${l['staffName']}';
+                                final statusColor = switch (status) {
+                                  'Approved' => AppColors.success,
+                                  'Rejected' => AppColors.error,
+                                  _ => AppColors.warning,
+                                };
+                                final notes = l['decisionNotes']?.toString() ?? '';
+                                return Card(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: Colors.indigo.withValues(alpha: 0.12),
+                                                borderRadius: BorderRadius.circular(12),
+                                              ),
+                                              child: const Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(Icons.badge_outlined, size: 14, color: Colors.indigo),
+                                                  SizedBox(width: 4),
+                                                  Text(
+                                                    'Staff Leave',
+                                                    style: TextStyle(
+                                                      color: Colors.indigo,
+                                                      fontWeight: FontWeight.w600,
+                                                      fontSize: 12,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: statusColor.withValues(alpha: 0.12),
+                                                borderRadius: BorderRadius.circular(12),
+                                              ),
+                                              child: Text(
+                                                status,
+                                                style: TextStyle(
+                                                  color: statusColor,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ),
+                                            const Spacer(),
+                                            if (status == 'Pending')
+                                              Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  IconButton(
+                                                    icon: const Icon(Icons.check_circle, color: AppColors.success),
+                                                    tooltip: 'Approve Staff Leave',
+                                                    onPressed: () => _decideLeave(l['id'].toString(), true),
+                                                  ),
+                                                  IconButton(
+                                                    icon: const Icon(Icons.cancel, color: AppColors.error),
+                                                    tooltip: 'Reject Staff Leave',
+                                                    onPressed: () => _decideLeave(l['id'].toString(), false),
+                                                  ),
+                                                ],
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          '$staffTitle — ${l['leaveType']} (${l['days']}d)',
+                                          style: const TextStyle(fontWeight: FontWeight.w600),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${l['startDate']} to ${l['endDate']}',
+                                          style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(l['reason']?.toString() ?? ''),
+                                        if (notes.isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Note: $notes',
+                                            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
               ],
             ),
     );

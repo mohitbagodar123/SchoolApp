@@ -168,7 +168,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: context.backgroundColor,
         appBar: AppBar(
           title: Text(
             isHindi ? 'समय सारिणी एवं शिक्षक प्रतिस्थापन' : 'Timetable & Proxy Substitution',
@@ -184,7 +184,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
           bottom: TabBar(
             indicatorColor: AppColors.primary,
             labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textSecondary,
+            unselectedLabelColor: context.textSecondaryColor,
             labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             tabs: [
               Tab(
@@ -218,7 +218,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                           // Responsive Class & Section Selector Bar
                           Container(
                             width: double.infinity,
-                            color: AppColors.surface,
+                            color: context.surfaceColor,
                             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                             child: Wrap(
                               spacing: AppSpacing.md,
@@ -239,9 +239,9 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: AppColors.background,
+                                    color: context.backgroundColor,
                                     borderRadius: BorderRadius.circular(AppRadius.sm),
-                                    border: Border.all(color: AppColors.border),
+                                    border: Border.all(color: context.borderColor),
                                   ),
                                   child: DropdownButtonHideUnderline(
                                     child: DropdownButton<String>(
@@ -267,9 +267,9 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: AppColors.background,
+                                      color: context.backgroundColor,
                                       borderRadius: BorderRadius.circular(AppRadius.sm),
-                                      border: Border.all(color: AppColors.border),
+                                      border: Border.all(color: context.borderColor),
                                     ),
                                     child: DropdownButtonHideUnderline(
                                       child: DropdownButton<String>(

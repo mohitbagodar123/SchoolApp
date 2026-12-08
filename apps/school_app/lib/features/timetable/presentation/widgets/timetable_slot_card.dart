@@ -35,17 +35,20 @@ class TimetableSlotCard extends StatelessWidget {
       );
     }
 
+    final isDark = context.isDarkMode;
     final hasProxy = substitution != null;
     final subjectStyle = TimetableStyle.subjectColor(
       currentSlot.subjectCode.isNotEmpty ? currentSlot.subjectCode : currentSlot.subjectName,
+      isDark: isDark,
     );
     final cardBg = hasProxy
-        ? AppColors.secondary.withValues(alpha: 0.10)
+        ? AppColors.secondary.withValues(alpha: isDark ? 0.18 : 0.10)
         : subjectStyle.background;
     final accentColor = hasProxy ? AppColors.secondary : subjectStyle.accent;
+    final primaryColor = isDark ? AppColors.primaryLight : AppColors.primary;
     final borderColor = isCurrentPeriod
-        ? AppColors.primary
-        : (hasProxy ? AppColors.secondary.withValues(alpha: 0.5) : AppColors.border);
+        ? primaryColor
+        : (hasProxy ? AppColors.secondary.withValues(alpha: 0.5) : context.borderColor);
 
     return Material(
       color: cardBg,
@@ -73,11 +76,11 @@ class TimetableSlotCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _buildHeader(currentSlot, hasProxy),
+                          _buildHeader(context, currentSlot, hasProxy),
                           const SizedBox(height: AppSpacing.xs),
-                          _buildTeacherRow(currentSlot, substitution),
+                          _buildTeacherRow(context, currentSlot, substitution),
                           const SizedBox(height: AppSpacing.xs),
-                          _buildFooter(currentSlot),
+                          _buildFooter(context, currentSlot),
                         ],
                       ),
                     ),
@@ -91,14 +94,17 @@ class TimetableSlotCard extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(TimetableSlotItem currentSlot, bool hasProxy) {
+  Widget _buildHeader(BuildContext context, TimetableSlotItem currentSlot, bool hasProxy) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Text(
             currentSlot.subjectName,
-            style: AppTypography.titleSmall.copyWith(height: isHindi ? 1.35 : 1.2),
+            style: AppTypography.titleSmall.copyWith(
+              color: context.textPrimaryColor,
+              height: isHindi ? 1.35 : 1.2,
+            ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
@@ -121,6 +127,7 @@ class TimetableSlotCard extends StatelessWidget {
   }
 
   Widget _buildTeacherRow(
+    BuildContext context,
     TimetableSlotItem currentSlot,
     TeacherSubstitutionItem? activeSub,
   ) {
@@ -145,7 +152,7 @@ class TimetableSlotCard extends StatelessWidget {
                 child: Text(
                   activeSub.substituteTeacherName,
                   style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textPrimary,
+                    color: context.textPrimaryColor,
                     fontWeight: FontWeight.bold,
                   ),
                   maxLines: 1,
@@ -160,12 +167,12 @@ class TimetableSlotCard extends StatelessWidget {
 
     return Row(
       children: [
-        const Icon(Icons.person_outline, size: 14, color: AppColors.textSecondary),
+        Icon(Icons.person_outline, size: 14, color: context.textSecondaryColor),
         const SizedBox(width: 4),
         Expanded(
           child: Text(
             currentSlot.teacherName,
-            style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+            style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -174,21 +181,21 @@ class TimetableSlotCard extends StatelessWidget {
     );
   }
 
-  Widget _buildFooter(TimetableSlotItem currentSlot) {
+  Widget _buildFooter(BuildContext context, TimetableSlotItem currentSlot) {
     return Row(
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
-            color: AppColors.surface.withValues(alpha: 0.85),
+            color: context.surfaceColor.withValues(alpha: 0.85),
             borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: context.borderColor),
           ),
           child: Text(
             currentSlot.roomNumber?.isNotEmpty == true
                 ? currentSlot.roomNumber!
                 : (isHindi ? 'कक्ष' : 'Room'),
-            style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 10, color: context.textSecondaryColor),
           ),
         ),
         const Spacer(),
@@ -201,14 +208,18 @@ class TimetableSlotCard extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.swap_horiz_rounded, size: 13, color: AppColors.primary),
+                  Icon(
+                    Icons.swap_horiz_rounded,
+                    size: 13,
+                    color: context.isDarkMode ? AppColors.primaryLight : AppColors.primary,
+                  ),
                   const SizedBox(width: 3),
                   Text(
                     isHindi ? 'प्रॉक्सी' : 'Proxy',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
+                      color: context.isDarkMode ? AppColors.primaryLight : AppColors.primary,
                     ),
                   ),
                 ],
@@ -236,7 +247,7 @@ class _EmptySlotCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: isToday ? AppColors.primary.withValues(alpha: 0.02) : AppColors.surface,
+      color: isToday ? AppColors.primary.withValues(alpha: 0.02) : context.surfaceColor,
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -247,7 +258,7 @@ class _EmptySlotCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(
-              color: isCurrentPeriod ? AppColors.primary : AppColors.border,
+              color: isCurrentPeriod ? AppColors.primary : context.borderColor,
               width: isCurrentPeriod ? 2 : 1,
             ),
           ),

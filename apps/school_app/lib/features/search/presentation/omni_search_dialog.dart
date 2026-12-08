@@ -107,7 +107,7 @@ class _OmniSearchDialogState extends ConsumerState<OmniSearchDialog> {
             maxHeight: MediaQuery.of(context).size.height * 0.78,
           ),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: context.surfaceColor,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
@@ -116,7 +116,7 @@ class _OmniSearchDialogState extends ConsumerState<OmniSearchDialog> {
                 offset: const Offset(0, 12),
               ),
             ],
-            border: Border.all(color: AppColors.divider),
+            border: Border.all(color: context.borderColor),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -154,7 +154,7 @@ class _OmniSearchDialogState extends ConsumerState<OmniSearchDialog> {
                       )
                     else if (_searchController.text.isNotEmpty)
                       IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.textSecondary),
+                        icon: Icon(Icons.close_rounded, size: 20, color: context.textSecondaryColor),
                         onPressed: () {
                           _searchController.clear();
                           ref.read(omniSearchStateProvider.notifier).setQuery('');
@@ -163,9 +163,9 @@ class _OmniSearchDialogState extends ConsumerState<OmniSearchDialog> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: context.cardColor,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: context.borderColor),
                       ),
                       child: const Text(
                         'ESC',
@@ -208,11 +208,11 @@ class _OmniSearchDialogState extends ConsumerState<OmniSearchDialog> {
                           labelStyle: TextStyle(
                             fontSize: 12,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            color: isSelected ? Colors.white : AppColors.textPrimary,
+                            color: isSelected ? Colors.white : context.textPrimaryColor,
                           ),
                           selectedColor: AppColors.primary,
-                          backgroundColor: AppColors.background,
-                          side: BorderSide(color: isSelected ? AppColors.primary : AppColors.divider),
+                          backgroundColor: context.backgroundColor,
+                          side: BorderSide(color: isSelected ? AppColors.primary : context.borderColor),
                           visualDensity: VisualDensity.compact,
                           onSelected: (val) {
                             if (val) {
@@ -275,18 +275,18 @@ class _OmniSearchDialogState extends ConsumerState<OmniSearchDialog> {
               // Footer Bar with Keyboard Shortcuts
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: const BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
-                  border: Border(top: BorderSide(color: AppColors.divider)),
+                decoration: BoxDecoration(
+                  color: context.backgroundColor,
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+                  border: Border(top: BorderSide(color: context.borderColor)),
                 ),
                 child: Row(
                   children: [
-                    _buildShortcutHint('↑↓', 'Navigate'),
+                    _buildShortcutHint(context, '↑↓', 'Navigate'),
                     const SizedBox(width: 16),
-                    _buildShortcutHint('↵', 'Open / Select'),
+                    _buildShortcutHint(context, '↵', 'Open / Select'),
                     const SizedBox(width: 16),
-                    _buildShortcutHint('ESC', 'Close'),
+                    _buildShortcutHint(context, 'ESC', 'Close'),
                     const Spacer(),
                     const Text(
                       'Omni-Search Hub',
@@ -302,24 +302,24 @@ class _OmniSearchDialogState extends ConsumerState<OmniSearchDialog> {
     );
   }
 
-  Widget _buildShortcutHint(String keyLabel, String desc) {
+  Widget _buildShortcutHint(BuildContext context, String keyLabel, String desc) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: context.cardColor,
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: context.borderColor),
           ),
           child: Text(
             keyLabel,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: context.textSecondaryColor),
           ),
         ),
         const SizedBox(width: 5),
-        Text(desc, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+        Text(desc, style: TextStyle(fontSize: 11, color: context.textSecondaryColor)),
       ],
     );
   }

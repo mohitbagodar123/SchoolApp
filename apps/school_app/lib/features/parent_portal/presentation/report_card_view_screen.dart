@@ -57,7 +57,7 @@ class ReportCardViewScreen extends StatelessWidget {
     final l10n = VidyalayaLocalizations.of(context);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.backgroundColor,
       appBar: AppBar(
         title: Text(l10n.reportCard, style: AppTypography.titleMedium),
         actions: [
@@ -82,9 +82,9 @@ class ReportCardViewScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.surfaceColor,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Column(
                 children: [
@@ -101,7 +101,7 @@ class ReportCardViewScreen extends StatelessWidget {
                     ),
                     child: Text(examName, style: AppTypography.labelLarge.copyWith(color: AppColors.primary)),
                   ),
-                  const Divider(height: 24, color: AppColors.border),
+                  Divider(height: 24, color: context.borderColor),
                   // Student Details Row
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -132,7 +132,7 @@ class ReportCardViewScreen extends StatelessWidget {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: context.borderColor),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -149,11 +149,11 @@ class ReportCardViewScreen extends StatelessWidget {
                         3: FlexColumnWidth(1),
                       },
                       border: TableBorder(
-                        horizontalInside: BorderSide(color: AppColors.divider, width: 1),
+                        horizontalInside: BorderSide(color: context.dividerColor, width: 1),
                       ),
                       children: [
                         TableRow(
-                          decoration: BoxDecoration(color: AppColors.background),
+                          decoration: BoxDecoration(color: context.backgroundColor),
                           children: [
                             Padding(padding: const EdgeInsets.all(8), child: Text('Subject', style: AppTypography.labelLarge)),
                             Padding(padding: const EdgeInsets.all(8), child: Text('Marks', style: AppTypography.labelLarge, textAlign: TextAlign.center)),
@@ -193,7 +193,7 @@ class ReportCardViewScreen extends StatelessWidget {
                             )),
                       ],
                     ),
-                    const Divider(height: 24, color: AppColors.border),
+                    Divider(height: 24, color: context.borderColor),
                     // Grand Total & Percentage
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -216,7 +216,7 @@ class ReportCardViewScreen extends StatelessWidget {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: context.borderColor),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -231,7 +231,7 @@ class ReportCardViewScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    const Divider(height: 1, color: AppColors.border),
+                    Divider(height: 1, color: context.borderColor),
                     const SizedBox(height: 12),
                     Text(l10n.isHindi ? 'अध्यापक की टिप्पणी' : 'Class Teacher Remarks:', style: AppTypography.labelLarge),
                     const SizedBox(height: 4),

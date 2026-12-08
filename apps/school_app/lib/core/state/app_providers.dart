@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:cryptography/cryptography.dart';
@@ -272,8 +273,13 @@ class AuthState {
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
+  static const Duration inactivityTimeout = Duration(minutes: 30);
+  static const String _lastActiveKey = 'vidyalaya_last_active_ms';
+
   final VidyalayaApiClient _apiClient;
   final TokenStorage _tokenStorage;
+  DateTime? _lastActiveAt;
+  DateTime? _lastPersistedAt;
 
   AuthNotifier(this._apiClient, this._tokenStorage) : super(const AuthState()) {
     _restoreSession();
@@ -282,13 +288,73 @@ class AuthNotifier extends StateNotifier<AuthState> {
   String get _platformName =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows ? 'Windows' : 'Android';
 
+  Future<void> recordActivity({bool force = false}) async {
+    final now = DateTime.now();
+    _lastActiveAt = now;
+    if (!force &&
+        _lastPersistedAt != null &&
+        now.difference(_lastPersistedAt!) < const Duration(seconds: 30)) {
+      return;
+    }
+    _lastPersistedAt = now;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_lastActiveKey, now.millisecondsSinceEpoch);
+    } catch (_) {
+      // Best-effort persistence
+    }
+  }
+
+  Future<Duration?> remainingSessionTime() async {
+    var lastActive = _lastActiveAt;
+    if (lastActive == null) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final ms = prefs.getInt(_lastActiveKey);
+        if (ms != null) {
+          lastActive = DateTime.fromMillisecondsSinceEpoch(ms);
+          _lastActiveAt = lastActive;
+        }
+      } catch (_) {
+        return null;
+      }
+    }
+    if (lastActive == null) return null;
+    final elapsed = DateTime.now().difference(lastActive);
+    final remaining = inactivityTimeout - elapsed;
+    return remaining.isNegative ? Duration.zero : remaining;
+  }
+
+  Future<bool> isSessionIdleExpired() async {
+    final remaining = await remainingSessionTime();
+    return remaining != null && remaining == Duration.zero;
+  }
+
+  Future<void> _clearLastActive() async {
+    _lastActiveAt = null;
+    _lastPersistedAt = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_lastActiveKey);
+    } catch (_) {
+      // Best-effort cleanup
+    }
+  }
+
   Future<void> _restoreSession() async {
     final token = await _tokenStorage.getAccessToken();
     if (token == null || token.isEmpty) return;
 
+    if (await isSessionIdleExpired()) {
+      await _tokenStorage.clearTokens();
+      await _clearLastActive();
+      return;
+    }
+
     try {
       final me = await _apiClient.getMe();
       final memberships = await _fetchMembershipsSafe();
+      await recordActivity(force: true);
       state = AuthState(
         isAuthenticated: true,
         role: me['role'] as String?,
@@ -479,6 +545,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
 
     final memberships = await _fetchMembershipsSafe();
+    await recordActivity(force: true);
 
     state = AuthState(
       isAuthenticated: true,
@@ -510,6 +577,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   void enterDemoMode({String role = 'SchoolAdmin'}) {
     if (!kDebugMode) return;
+    unawaited(recordActivity(force: true));
     state = AuthState(
       isAuthenticated: true,
       isDemoMode: true,
@@ -518,9 +586,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
-  Future<void> logout() async {
+  Future<void> logout({String? reason}) async {
     await _tokenStorage.clearTokens();
-    state = const AuthState();
+    await _clearLastActive();
+    state = AuthState(errorMessage: reason);
   }
 }
 

@@ -257,14 +257,14 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
                         child: const Icon(Icons.person_add_alt_1_rounded, color: AppColors.primary, size: 24),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'New Student Enrolment / Admission',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: context.textPrimaryColor),
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                        icon: Icon(Icons.close, color: context.textSecondaryColor),
                         onPressed: () => Navigator.of(context).pop(false),
                       ),
                     ],
@@ -380,7 +380,7 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
                             ),
                             child: Text(
                               '${_dateOfBirth.day}/${_dateOfBirth.month}/${_dateOfBirth.year}',
-                              style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+                              style: TextStyle(fontSize: 14, color: context.textPrimaryColor),
                             ),
                           ),
                         ),

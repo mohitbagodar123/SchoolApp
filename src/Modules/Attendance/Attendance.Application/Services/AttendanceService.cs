@@ -117,6 +117,46 @@ public class AttendanceService : IAttendanceService
         return new DailyAttendanceSummaryDto(total, present, absent, pct);
     }
 
+    public async Task<List<DailyAttendanceTrendPointDto>> GetAttendanceTrendAsync(
+        Guid tenantId,
+        DateOnly endDate,
+        int days = 6,
+        CancellationToken cancellationToken = default)
+    {
+        var count = Math.Clamp(days, 1, 30);
+        var windowStart = endDate.AddDays(-(count * 3 + 7));
+
+        using var scope = _systemScope.Begin("Cross-module attendance trend lookup");
+
+        var sessions = await _db.Sessions
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(s => s.Entries)
+            .Where(s => s.TenantId == tenantId && s.Date >= windowStart && s.Date <= endDate)
+            .ToListAsync(cancellationToken);
+
+        return sessions
+            .GroupBy(s => s.Date)
+            .Select(g =>
+            {
+                var entries = g.SelectMany(s => s.Entries).ToList();
+                var total = entries.Count;
+                var present = entries.Count(e => e.Status == AttendanceStatus.Present || e.Status == AttendanceStatus.Late);
+                var pct = total > 0 ? Math.Round(((double)present / total) * 100.0, 1) : 0.0;
+                return new DailyAttendanceTrendPointDto(
+                    g.Key,
+                    g.Key.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture),
+                    total,
+                    present,
+                    pct);
+            })
+            .Where(p => p.TotalStudents > 0)
+            .OrderByDescending(p => p.Date)
+            .Take(count)
+            .OrderBy(p => p.Date)
+            .ToList();
+    }
+
     public async Task<ClassAttendanceReportDto?> GetClassAttendanceReportAsync(Guid tenantId, Guid sectionId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default)
     {
         using var scope = _systemScope.Begin("Cross-module Class attendance report lookup");

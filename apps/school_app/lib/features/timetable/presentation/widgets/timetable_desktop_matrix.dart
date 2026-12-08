@@ -106,9 +106,9 @@ class _TimetableDesktopMatrixState extends State<TimetableDesktopMatrix> {
           width: _periodColWidth,
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.md, horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: context.surfaceColor,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: context.borderColor),
           ),
           alignment: Alignment.center,
           child: Text(widget.isHindi ? 'कालांश' : 'Period', style: AppTypography.titleSmall),
@@ -257,10 +257,10 @@ class _DayHeaderCell extends StatelessWidget {
       width: width,
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.md, horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
-        color: isToday ? AppColors.primary.withValues(alpha: 0.08) : AppColors.surface,
+        color: isToday ? AppColors.primary.withValues(alpha: 0.08) : context.surfaceColor,
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
-          color: isToday ? AppColors.primary.withValues(alpha: 0.4) : AppColors.border,
+          color: isToday ? AppColors.primary.withValues(alpha: 0.4) : context.borderColor,
         ),
       ),
       child: Row(
@@ -270,7 +270,7 @@ class _DayHeaderCell extends StatelessWidget {
             child: Text(
               day.label(isHindi),
               style: AppTypography.titleSmall.copyWith(
-                color: isToday ? AppColors.primary : AppColors.textPrimary,
+                color: isToday ? AppColors.primary : context.textPrimaryColor,
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -313,9 +313,9 @@ class _PeriodRailCell extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
       decoration: BoxDecoration(
-        color: isCurrent ? AppColors.primary.withValues(alpha: 0.08) : AppColors.surface,
+        color: isCurrent ? AppColors.primary.withValues(alpha: 0.08) : context.surfaceColor,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: isCurrent ? AppColors.primary : AppColors.border),
+        border: Border.all(color: isCurrent ? AppColors.primary : context.borderColor),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -326,7 +326,7 @@ class _PeriodRailCell extends StatelessWidget {
             Text(
               isHindi ? 'कालांश ${period.periodNumber}' : 'Period ${period.periodNumber}',
               style: AppTypography.titleSmall.copyWith(
-                color: isCurrent ? AppColors.primary : AppColors.textPrimary,
+                color: isCurrent ? AppColors.primary : context.textPrimaryColor,
               ),
               textAlign: TextAlign.center,
             ),

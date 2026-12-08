@@ -356,7 +356,7 @@ class _ExamScheduleDialogState extends State<ExamScheduleDialog> {
                             if (clashes.hasClassClash) l10n.clashWarningClass,
                             if (clashes.hasRoomClash) l10n.clashWarningRoom,
                           ].join('\n'),
-                          style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary),
+                          style: AppTypography.bodySmall.copyWith(color: context.textPrimaryColor),
                         ),
                       ),
                     ],

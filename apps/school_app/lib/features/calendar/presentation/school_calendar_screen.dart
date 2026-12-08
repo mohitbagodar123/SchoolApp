@@ -424,7 +424,6 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
     final isWide = MediaQuery.sizeOf(context).width >= 960;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('School Calendar & Holidays', style: AppTypography.titleMedium),
         actions: [
@@ -458,7 +457,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
           // Month Navigation Bar
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: AppColors.surface,
+            color: context.surfaceColor,
             child: Row(
               children: [
                 IconButton(
@@ -491,7 +490,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
               ],
             ),
           ),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: context.borderColor),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -502,14 +501,14 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Expanded(flex: 3, child: _buildMonthGrid(isAdmin)),
-                              const VerticalDivider(width: 1, color: AppColors.border),
+                              VerticalDivider(width: 1, color: context.borderColor),
                               SizedBox(width: 360, child: _buildSelectedDayPanel(isAdmin)),
                             ],
                           )
                         : Column(
                             children: [
                               Expanded(flex: 3, child: _buildMonthGrid(isAdmin)),
-                              const Divider(height: 1, color: AppColors.border),
+                              Divider(height: 1, color: context.borderColor),
                               Expanded(flex: 2, child: _buildSelectedDayPanel(isAdmin)),
                             ],
                           ),
@@ -541,7 +540,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                           textAlign: TextAlign.center,
                           style: AppTypography.bodySmall.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
+                            color: context.textSecondaryColor,
                           ),
                         ),
                       ),
@@ -562,7 +561,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                 if (dayNum < 1 || dayNum > daysInMonth) {
                   return Container(
                     decoration: BoxDecoration(
-                      color: AppColors.background.withValues(alpha: 0.4),
+                      color: context.backgroundColor.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(10),
                     ),
                   );
@@ -582,12 +581,12 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                     decoration: BoxDecoration(
                       color: isSelected
                           ? AppColors.primary.withValues(alpha: 0.08)
-                          : AppColors.surface,
+                          : context.surfaceColor,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: isSelected
                             ? AppColors.primary
-                            : (isToday ? AppColors.success : AppColors.border),
+                            : (isToday ? AppColors.success : context.borderColor),
                         width: isSelected ? 1.8 : 1,
                       ),
                     ),
@@ -609,7 +608,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                                 '$dayNum',
                                 style: AppTypography.bodySmall.copyWith(
                                   fontWeight: FontWeight.w700,
-                                  color: isToday ? Colors.white : AppColors.textPrimary,
+                                  color: isToday ? Colors.white : context.textPrimaryColor,
                                 ),
                               ),
                             ),
@@ -618,7 +617,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                                 '+${dayItems.length - 2}',
                                 style: AppTypography.bodySmall.copyWith(
                                   fontSize: 10,
-                                  color: AppColors.textSecondary,
+                                  color: context.textSecondaryColor,
                                 ),
                               ),
                           ],
@@ -663,7 +662,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
     final dateLabel = '${_selectedDate.day} ${_monthNames[_selectedDate.month - 1]} ${_selectedDate.year}';
 
     return Container(
-      color: AppColors.surface,
+      color: context.surfaceColor,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -698,7 +697,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
             ),
           ],
           const SizedBox(height: 12),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: context.borderColor),
           const SizedBox(height: 12),
           Expanded(
             child: dayItems.isEmpty
@@ -708,7 +707,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                           ? 'No events or holidays on this date.\nClick "Add Event" or "Add Holiday" above.'
                           : 'No events or holidays scheduled on this date.',
                       textAlign: TextAlign.center,
-                      style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                      style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                     ),
                   )
                 : ListView.separated(
@@ -745,7 +744,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: ListTile(
         leading: CircleAvatar(

@@ -92,7 +92,7 @@ class HomeworkStreakCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: ratio,
                   minHeight: 8,
-                  backgroundColor: AppColors.background,
+                  backgroundColor: context.backgroundColor,
                   valueColor: const AlwaysStoppedAnimation<Color>(AppColors.success),
                 ),
               ),

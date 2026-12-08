@@ -82,14 +82,14 @@ class _AddClassDialogState extends ConsumerState<AddClassDialog> {
                       child: const Icon(Icons.school_rounded, color: AppColors.primary, size: 24),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Create Academic Class',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: context.textPrimaryColor),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                      icon: Icon(Icons.close, color: context.textSecondaryColor),
                       onPressed: () => Navigator.of(context).pop(false),
                     ),
                   ],

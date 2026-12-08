@@ -56,12 +56,12 @@ class SubjectApprovalCard extends StatelessWidget {
     );
   }
 
-  Widget _buildMetric(String label, String value) {
+  Widget _buildMetric(BuildContext context, String label, String value) {
     return Column(
       children: [
         Text(value, style: AppTypography.titleSmall.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 2),
-        Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary, fontSize: 11)),
+        Text(label, style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor, fontSize: 11)),
       ],
     );
   }
@@ -74,7 +74,7 @@ class SubjectApprovalCard extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -95,7 +95,7 @@ class SubjectApprovalCard extends StatelessWidget {
                       ),
                       Text(
                         'Max Marks: ${item.maxMarks.toInt()} • Pass Marks: ${item.passingMarks.toInt()}',
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                       ),
                     ],
                   ),
@@ -109,17 +109,17 @@ class SubjectApprovalCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.surfaceColor,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _buildMetric('Evaluated', '${item.entries.length}'),
-                  _buildMetric('Average', '${item.averageScore.toStringAsFixed(1)}/${item.maxMarks.toInt()}'),
-                  _buildMetric('Highest', item.highestScore.toStringAsFixed(0)),
-                  _buildMetric('Pass Rate', '${item.passPercentage.toStringAsFixed(0)}%'),
+                  _buildMetric(context, 'Evaluated', '${item.entries.length}'),
+                  _buildMetric(context, 'Average', '${item.averageScore.toStringAsFixed(1)}/${item.maxMarks.toInt()}'),
+                  _buildMetric(context, 'Highest', item.highestScore.toStringAsFixed(0)),
+                  _buildMetric(context, 'Pass Rate', '${item.passPercentage.toStringAsFixed(0)}%'),
                 ],
               ),
             ),

@@ -197,7 +197,7 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
                         ),
                       ),
                     ] else ...[
-                      Text('No active shift open.', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                      Text('No active shift open.', style: AppTypography.bodyMedium.copyWith(color: context.textSecondaryColor)),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _amountController,

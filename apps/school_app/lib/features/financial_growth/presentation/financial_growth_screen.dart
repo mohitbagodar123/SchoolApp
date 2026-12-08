@@ -383,7 +383,6 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
     final isProfit = (summary?.netProfit ?? 0) >= 0;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
           isHindi ? 'वित्तीय विकास एवं खर्च' : 'Financial Growth & Expenses',
@@ -493,7 +492,7 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
-                      side: const BorderSide(color: AppColors.border),
+                      side: BorderSide(color: context.borderColor),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -521,7 +520,7 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(color: AppColors.border),
+                        side: BorderSide(color: context.borderColor),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -555,7 +554,7 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
-                      side: const BorderSide(color: AppColors.border),
+                      side: BorderSide(color: context.borderColor),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -571,7 +570,7 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
                               ),
                               Text(
                                 '${_expenses.length} entries',
-                                style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                                style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                               ),
                             ],
                           ),
@@ -582,7 +581,7 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
                               child: Center(
                                 child: Text(
                                   isHindi ? 'अभी कोई खर्च दर्ज नहीं है।' : 'No expenses recorded yet. Click "Record Expense" to add one.',
-                                  style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+                                  style: AppTypography.bodyMedium.copyWith(color: context.textSecondaryColor),
                                 ),
                               ),
                             )
@@ -661,7 +660,7 @@ class _KpiCard extends StatelessWidget {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: context.borderColor),
         ),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -683,7 +682,7 @@ class _KpiCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                      style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -697,7 +696,7 @@ class _KpiCard extends StatelessWidget {
                     if (subtitle != null)
                       Text(
                         subtitle!,
-                        style: AppTypography.bodySmall.copyWith(fontSize: 11, color: AppColors.textSecondary),
+                        style: AppTypography.bodySmall.copyWith(fontSize: 11, color: context.textSecondaryColor),
                       ),
                   ],
                 ),

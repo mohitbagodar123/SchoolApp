@@ -167,7 +167,7 @@ class _TeacherScheduleViewState extends ConsumerState<TeacherScheduleView> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -210,16 +210,16 @@ class _TeacherScheduleViewState extends ConsumerState<TeacherScheduleView> {
                       selected: isSelected,
                       label: Text(isToday ? '${d.shortLabel(isHindi)} •' : d.label(isHindi)),
                       labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : AppColors.textPrimary,
+                        color: isSelected ? Colors.white : context.textPrimaryColor,
                         fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.normal,
                         fontSize: 12,
                       ),
                       selectedColor: AppColors.primary,
-                      backgroundColor: AppColors.background,
+                      backgroundColor: context.backgroundColor,
                       side: BorderSide(
                         color: isSelected
                             ? AppColors.primary
-                            : (isToday ? AppColors.primary.withValues(alpha: 0.45) : AppColors.border),
+                            : (isToday ? AppColors.primary.withValues(alpha: 0.45) : context.borderColor),
                       ),
                       onSelected: (val) {
                         if (val) setState(() => _selectedDay = d.dayOfWeek);
@@ -270,9 +270,9 @@ class _SummaryChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.borderColor),
       ),
       child: Row(
         children: [

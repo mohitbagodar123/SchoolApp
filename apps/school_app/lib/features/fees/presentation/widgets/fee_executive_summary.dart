@@ -18,9 +18,9 @@ class FeeExecutiveSummary extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.borderColor),
       ),
       child: Column(
         children: [
@@ -30,7 +30,7 @@ class FeeExecutiveSummary extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Total Billed', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                  Text('Total Billed', style: TextStyle(color: context.textSecondaryColor, fontSize: 12)),
                   const SizedBox(height: 2),
                   Text('₹ ${billed.toStringAsFixed(0)}', style: AppTypography.titleMedium.copyWith(fontWeight: FontWeight.bold)),
                 ],
@@ -54,7 +54,7 @@ class FeeExecutiveSummary extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text('Invoices', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                  Text('Invoices', style: TextStyle(color: context.textSecondaryColor, fontSize: 12)),
                   const SizedBox(height: 2),
                   Text('$invoicesCount', style: AppTypography.titleMedium.copyWith(fontWeight: FontWeight.bold)),
                 ],
@@ -67,7 +67,7 @@ class FeeExecutiveSummary extends StatelessWidget {
             child: LinearProgressIndicator(
               value: (pct / 100).clamp(0.0, 1.0),
               minHeight: 8,
-              backgroundColor: AppColors.border,
+              backgroundColor: context.borderColor,
               valueColor: const AlwaysStoppedAnimation<Color>(AppColors.success),
             ),
           ),
@@ -76,7 +76,7 @@ class FeeExecutiveSummary extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('${pct.toStringAsFixed(1)}% Recovery', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.success)),
-              Text('School Target: 100%', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Text('School Target: 100%', style: TextStyle(fontSize: 11, color: context.textSecondaryColor)),
             ],
           ),
         ],

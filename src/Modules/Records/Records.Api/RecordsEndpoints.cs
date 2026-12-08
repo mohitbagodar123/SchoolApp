@@ -364,7 +364,8 @@ public static class RecordsEndpoints
                 request.ClassName,
                 request.Details,
                 request.AcademicYear,
-            request.Language);
+                request.Language,
+                request.OpId);
             var result = await dispatcher.SendAsync(command, ct);
             return result.IsSuccess
                 ? Results.Created($"/api/v1/records/certificates/{result.Value.Id}/pdf", result.Value)
@@ -543,4 +544,5 @@ public record IssueCertificateRequest(
     string ClassName,
     string Details,
     string? AcademicYear = null,
-    string Language = "en");
+    string Language = "en",
+    Guid OpId = default);

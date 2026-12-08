@@ -44,26 +44,26 @@ Future<void> showIssuedStaffCredentialsDialog(
               existingLinked
                   ? '$staffName already has an active Vidyalaya account. Their school membership has been linked without changing their existing password.'
                   : 'Share these credentials with $staffName. They will be prompted to set a new password on first login.',
-              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 13, color: ctx.textSecondaryColor),
             ),
             const SizedBox(height: 16),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: ctx.surfaceColor,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: ctx.borderColor),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Login Email', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                  Text('Login Email', style: TextStyle(fontSize: 11, color: ctx.textSecondaryColor)),
                   const SizedBox(height: 2),
                   SelectableText(email, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   if (tempPassword != null && tempPassword.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    const Text('Temporary Password', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                    Text('Temporary Password', style: TextStyle(fontSize: 11, color: ctx.textSecondaryColor)),
                     const SizedBox(height: 2),
                     SelectableText(
                       tempPassword,
@@ -132,7 +132,7 @@ Future<String?> showResetStaffCredentialsDialog(
               children: [
                 Text(
                   'Issue a new temporary password for $staffName. They will be required to change it on their next login.',
-                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 13, color: ctx.textSecondaryColor),
                 ),
                 const SizedBox(height: 12),
                 SwitchListTile(

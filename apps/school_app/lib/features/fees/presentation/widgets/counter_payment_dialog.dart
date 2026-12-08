@@ -69,7 +69,7 @@ class _CounterPaymentDialogState extends State<CounterPaymentDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Class: ${widget.invoice['className']} • Month: ${widget.invoice['termName']}', style: AppTypography.bodySmall),
-              Text('Invoice: ${widget.invoice['invoiceNumber']}', style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+              Text('Invoice: ${widget.invoice['invoiceNumber']}', style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 value: _method,

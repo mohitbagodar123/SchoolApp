@@ -112,8 +112,10 @@ class _PdfPreviewDialogState extends State<PdfPreviewDialog> {
   Widget build(BuildContext context) {
     final isHindi = VidyalayaLocalizations.of(context).isHindi;
     final screenSize = MediaQuery.sizeOf(context);
-    final dialogWidth = (screenSize.width * 0.85).clamp(340.0, 920.0);
-    final dialogHeight = (screenSize.height * 0.85).clamp(400.0, 780.0);
+    final maxAvailableWidth = (screenSize.width - 32).clamp(260.0, 920.0);
+    final maxAvailableHeight = (screenSize.height - 48).clamp(320.0, 780.0);
+    final dialogWidth = (screenSize.width * 0.92).clamp(260.0, maxAvailableWidth);
+    final dialogHeight = (screenSize.height * 0.85).clamp(320.0, maxAvailableHeight);
 
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
@@ -187,30 +189,34 @@ class _PdfPreviewDialogState extends State<PdfPreviewDialog> {
             // Footer Actions
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(isHindi ? 'बंद करें' : 'Close'),
-                  ),
-                  if (_bytes != null) ...[
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: _print,
-                      icon: const Icon(Icons.print_outlined, size: 18),
-                      label: Text(isHindi ? 'प्रिंट' : 'Print'),
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(isHindi ? 'बंद करें' : 'Close'),
                     ),
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: _saving ? null : _download,
-                      icon: _saving
-                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Icon(Icons.download, size: 18),
-                      label: Text(isHindi ? 'PDF डाउनलोड करें' : 'Download PDF'),
-                    ),
+                    if (_bytes != null) ...[
+                      OutlinedButton.icon(
+                        onPressed: _print,
+                        icon: const Icon(Icons.print_outlined, size: 18),
+                        label: Text(isHindi ? 'प्रिंट' : 'Print'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: _saving ? null : _download,
+                        icon: _saving
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.download, size: 18),
+                        label: Text(isHindi ? 'PDF डाउनलोड करें' : 'Download PDF'),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ],

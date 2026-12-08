@@ -42,6 +42,7 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
   List<StudentIdCardItem> _idCards = [];
   List<StudentReportCardItem> _reportCards = [];
   bool _isPublishingReports = false;
+  bool _mobileFiltersExpanded = false;
 
   @override
   void initState() {
@@ -583,32 +584,51 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
 
     final auth = ref.watch(authProvider);
     final isPrincipalOrAdmin = !auth.isParent && !auth.isTeacher;
+    final isCompact = MediaQuery.sizeOf(context).width < 700;
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: isCompact ? 48 : kToolbarHeight,
         title: Text(
           isHindi ? 'पत्र एवं रिपोर्ट कार्ड' : 'Cards & Report Cards',
           style: AppTypography.titleLarge.copyWith(fontWeight: FontWeight.bold),
         ),
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: isCompact,
+          tabAlignment: isCompact ? TabAlignment.start : TabAlignment.fill,
           labelColor: AppColors.primary,
-          unselectedLabelColor: AppColors.textSecondary,
+          unselectedLabelColor: context.textSecondaryColor,
           indicatorColor: AppColors.primary,
-          tabs: [
-            Tab(
-              icon: const Icon(Icons.badge_outlined),
-              text: isHindi ? 'प्रवेश पत्र (Hall Tickets)' : 'Exam Admit Cards',
-            ),
-            Tab(
-              icon: const Icon(Icons.credit_card_outlined),
-              text: isHindi ? 'छात्र पहचान पत्र' : 'Student ID Cards',
-            ),
-            Tab(
-              icon: const Icon(Icons.assessment_outlined),
-              text: isHindi ? 'रिपोर्ट कार्ड' : 'Report Cards',
-            ),
-          ],
+          tabs: isCompact
+              ? [
+                  _compactTab(
+                    Icons.badge_outlined,
+                    isHindi ? 'प्रवेश पत्र' : 'Admit Cards',
+                  ),
+                  _compactTab(
+                    Icons.credit_card_outlined,
+                    isHindi ? 'पहचान पत्र' : 'ID Cards',
+                  ),
+                  _compactTab(
+                    Icons.assessment_outlined,
+                    isHindi ? 'रिपोर्ट कार्ड' : 'Report Cards',
+                  ),
+                ]
+              : [
+                  Tab(
+                    icon: const Icon(Icons.badge_outlined),
+                    text: isHindi ? 'प्रवेश पत्र (Hall Tickets)' : 'Exam Admit Cards',
+                  ),
+                  Tab(
+                    icon: const Icon(Icons.credit_card_outlined),
+                    text: isHindi ? 'छात्र पहचान पत्र' : 'Student ID Cards',
+                  ),
+                  Tab(
+                    icon: const Icon(Icons.assessment_outlined),
+                    text: isHindi ? 'रिपोर्ट कार्ड' : 'Report Cards',
+                  ),
+                ],
         ),
       ),
       body: Column(
@@ -628,183 +648,15 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
               },
             ),
           // Filter Toolbar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: const BoxDecoration(
-              color: AppColors.background,
-              border: Border(bottom: BorderSide(color: AppColors.border)),
-            ),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                // Exam Dropdown (Visible on Admit Cards & Report Cards tabs)
-                if ((_tabController.index == 0 || _tabController.index == 2) && _exams.isNotEmpty)
-                  DropdownButton<String>(
-                    value: _selectedExamId,
-                    hint: const Text('Select Exam'),
-                    items: _exams.map((ex) {
-                      return DropdownMenuItem<String>(
-                        value: ex['id']?.toString(),
-                        child: Text(ex['name']?.toString() ?? 'Exam'),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _selectedExamId = val);
-                        _fetchActiveData();
-                      }
-                    },
-                  ),
-
-                // Class Dropdown (Staff only)
-                if (!ref.watch(authProvider).isParent && _classes.isNotEmpty)
-                  DropdownButton<String>(
-                    value: _selectedClassId,
-                    hint: const Text('Select Class'),
-                    items: _classes.map((c) {
-                      return DropdownMenuItem<String>(
-                        value: c.id,
-                        child: Text(c.name),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() {
-                          _selectedClassId = val;
-                          final cls = _classes.firstWhere((c) => c.id == val);
-                          _selectedSectionId = cls.sections.isNotEmpty ? cls.sections.first.id : null;
-                        });
-                        _fetchActiveData();
-                      }
-                    },
-                  ),
-
-                // Section Dropdown (Staff only)
-                if (!ref.watch(authProvider).isParent && availableSections.isNotEmpty)
-                  DropdownButton<String>(
-                    value: _selectedSectionId,
-                    hint: const Text('Section'),
-                    items: availableSections.map((s) {
-                      return DropdownMenuItem<String>(
-                        value: s.id,
-                        child: Text('Section ${s.name}'),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _selectedSectionId = val);
-                        _fetchActiveData();
-                      }
-                    },
-                  ),
-
-                // Search Field
-                SizedBox(
-                  width: 200,
-                  height: 38,
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: 'Filter candidate...',
-                      prefixIcon: const Icon(Icons.search, size: 18),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 8),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onChanged: (v) => setState(() => _searchQuery = v),
-                  ),
-                ),
-
-                // Bulk Preview & Download Action Buttons
-                if (_tabController.index == 0) ...[
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      final examId = _selectedExamId;
-                      final sectionId = _selectedSectionId;
-                      if (examId == null || sectionId == null) return;
-                      final client = ref.read(apiClientProvider);
-                      final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
-                      showPdfPreviewDialog(
-                        context,
-                        title: isHindi ? 'प्रवेश पत्र पूर्वावलोकन' : 'Admit Cards Preview',
-                        fileName: 'admit-cards-section.pdf',
-                        fetchPdfBytes: () => client.downloadAdmitCardPdf(examId: examId, sectionId: sectionId, lang: lang),
-                      );
-                    },
-                    icon: const Icon(Icons.visibility_outlined, size: 18),
-                    label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
-                  ),
-                  FilledButton.icon(
-                    onPressed: _downloadBulkAdmitCards,
-                    icon: const Icon(Icons.print, size: 18),
-                    label: Text(isHindi ? 'सभी प्रवेश पत्र (PDF)' : 'Print All Admit Cards (PDF)'),
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                  ),
-                ] else if (_tabController.index == 1) ...[
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      final sectionId = _selectedSectionId;
-                      if (sectionId == null) return;
-                      final client = ref.read(apiClientProvider);
-                      showPdfPreviewDialog(
-                        context,
-                        title: isHindi ? 'पहचान पत्र पूर्वावलोकन' : 'Section ID Cards Preview',
-                        fileName: 'id-cards-section.pdf',
-                        fetchPdfBytes: () => client.downloadStudentIdCardPdf(sectionId: sectionId),
-                      );
-                    },
-                    icon: const Icon(Icons.visibility_outlined, size: 18),
-                    label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
-                  ),
-                  FilledButton.icon(
-                    onPressed: _downloadBulkIdCards,
-                    icon: const Icon(Icons.badge, size: 18),
-                    label: Text(isHindi ? 'सभी पहचान पत्र (PDF)' : 'Print Section ID Cards (PDF)'),
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                  ),
-                ] else ...[
-                  OutlinedButton.icon(
-                    onPressed: filteredReportCards.isEmpty
-                        ? null
-                        : () {
-                            final examId = _selectedExamId;
-                            final sectionId = _selectedSectionId;
-                            if (examId == null || sectionId == null) return;
-                            final client = ref.read(apiClientProvider);
-                            final lang = VidyalayaLocalizations.of(context).isHindi ? 'hi' : 'en';
-                            showPdfPreviewDialog(
-                              context,
-                              title: isHindi ? 'रिपोर्ट कार्ड पूर्वावलोकन' : 'Report Cards Preview',
-                              fileName: 'report-cards-section.pdf',
-                              fetchPdfBytes: () => client.downloadSectionReportCardPdf(examId: examId, sectionId: sectionId, lang: lang),
-                            );
-                          },
-                    icon: const Icon(Icons.visibility_outlined, size: 18),
-                    label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
-                  ),
-                  FilledButton.icon(
-                    onPressed: filteredReportCards.isEmpty ? null : _downloadBulkReportCards,
-                    icon: const Icon(Icons.print, size: 18),
-                    label: Text(isHindi ? 'सभी रिपोर्ट कार्ड (PDF)' : 'Print All Report Cards (PDF)'),
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                  ),
-                  if (isPrincipalOrAdmin)
-                    OutlinedButton.icon(
-                      onPressed: (_isPublishingReports || filteredReportCards.isEmpty)
-                          ? null
-                          : _publishReportCardsToParents,
-                      icon: _isPublishingReports
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.send_outlined, size: 18),
-                      label: Text(isHindi ? 'अभिभावकों को भेजें' : 'Publish to Parents'),
-                    ),
-                ],
-              ],
-            ),
+          _buildFilterToolbar(
+            context: context,
+            isCompact: isCompact,
+            isHindi: isHindi,
+            isParent: auth.isParent,
+            isPrincipalOrAdmin: isPrincipalOrAdmin,
+            selectedClass: selectedClass,
+            availableSections: availableSections,
+            hasReportCards: filteredReportCards.isNotEmpty,
           ),
 
           // Main View Tabs
@@ -950,5 +802,361 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
         ],
       ),
     );
+  }
+
+  Tab _compactTab(IconData icon, String label) {
+    return Tab(
+      height: 40,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 17),
+          const SizedBox(width: 6),
+          Text(label),
+        ],
+      ),
+    );
+  }
+
+  String _selectionSummary(
+    ClassRoomItem? selectedClass,
+    List<SectionItem> availableSections,
+    bool isHindi,
+  ) {
+    final parts = <String>[];
+    if (_tabController.index != 1 && _exams.isNotEmpty) {
+      final exam = _exams.where((e) => e['id']?.toString() == _selectedExamId).firstOrNull;
+      final examName = exam?['name']?.toString();
+      if (examName != null && examName.isNotEmpty) parts.add(examName);
+    }
+    if (selectedClass != null) {
+      final sec = availableSections.where((s) => s.id == _selectedSectionId).firstOrNull;
+      parts.add(sec != null ? '${selectedClass.name} • ${sec.name}' : selectedClass.name);
+    }
+    if (_searchQuery.isNotEmpty) {
+      parts.add('"$_searchQuery"');
+    }
+    if (parts.isEmpty) {
+      return isHindi ? 'फ़िल्टर' : 'Filters';
+    }
+    return parts.join(' · ');
+  }
+
+  void _openBulkPreview(BuildContext context, bool isHindi) {
+    final examId = _selectedExamId;
+    final sectionId = _selectedSectionId;
+    final client = ref.read(apiClientProvider);
+    final lang = isHindi ? 'hi' : 'en';
+
+    if (_tabController.index == 0) {
+      if (examId == null || sectionId == null) return;
+      showPdfPreviewDialog(
+        context,
+        title: isHindi ? 'प्रवेश पत्र पूर्वावलोकन' : 'Admit Cards Preview',
+        fileName: 'admit-cards-section.pdf',
+        fetchPdfBytes: () => client.downloadAdmitCardPdf(examId: examId, sectionId: sectionId, lang: lang),
+      );
+    } else if (_tabController.index == 1) {
+      if (sectionId == null) return;
+      showPdfPreviewDialog(
+        context,
+        title: isHindi ? 'पहचान पत्र पूर्वावलोकन' : 'Section ID Cards Preview',
+        fileName: 'id-cards-section.pdf',
+        fetchPdfBytes: () => client.downloadStudentIdCardPdf(sectionId: sectionId),
+      );
+    } else {
+      if (examId == null || sectionId == null) return;
+      showPdfPreviewDialog(
+        context,
+        title: isHindi ? 'रिपोर्ट कार्ड पूर्वावलोकन' : 'Report Cards Preview',
+        fileName: 'report-cards-section.pdf',
+        fetchPdfBytes: () => client.downloadSectionReportCardPdf(examId: examId, sectionId: sectionId, lang: lang),
+      );
+    }
+  }
+
+  void _downloadBulkActiveTab() {
+    if (_tabController.index == 0) {
+      _downloadBulkAdmitCards();
+    } else if (_tabController.index == 1) {
+      _downloadBulkIdCards();
+    } else {
+      _downloadBulkReportCards();
+    }
+  }
+
+  Widget _buildFilterToolbar({
+    required BuildContext context,
+    required bool isCompact,
+    required bool isHindi,
+    required bool isParent,
+    required bool isPrincipalOrAdmin,
+    required ClassRoomItem? selectedClass,
+    required List<SectionItem> availableSections,
+    required bool hasReportCards,
+  }) {
+    final filterControls = _buildFilterControls(
+      isCompact: isCompact,
+      isHindi: isHindi,
+      isParent: isParent,
+      availableSections: availableSections,
+    );
+
+    if (!isCompact) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: context.backgroundColor,
+          border: Border(bottom: BorderSide(color: context.borderColor)),
+        ),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ...filterControls,
+            ..._buildBulkActionButtons(
+              context: context,
+              isHindi: isHindi,
+              isPrincipalOrAdmin: isPrincipalOrAdmin,
+              hasReportCards: hasReportCards,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final disableReportActions = _tabController.index == 2 && !hasReportCards;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: context.backgroundColor,
+        border: Border(bottom: BorderSide(color: context.borderColor)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => setState(() => _mobileFiltersExpanded = !_mobileFiltersExpanded),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: context.surfaceColor,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: _mobileFiltersExpanded ? AppColors.primary : context.borderColor,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.tune, size: 17, color: AppColors.primary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _selectionSummary(selectedClass, availableSections, isHindi),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodySmall.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        Icon(
+                          _mobileFiltersExpanded ? Icons.expand_less : Icons.expand_more,
+                          size: 18,
+                          color: context.textSecondaryColor,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                onPressed: disableReportActions ? null : () => _openBulkPreview(context, isHindi),
+                icon: const Icon(Icons.visibility_outlined, size: 20),
+                tooltip: isHindi ? 'पूर्वावलोकन' : 'Preview PDF',
+                visualDensity: VisualDensity.compact,
+              ),
+              IconButton(
+                onPressed: disableReportActions ? null : _downloadBulkActiveTab,
+                icon: const Icon(Icons.download_outlined, size: 20, color: AppColors.primary),
+                tooltip: isHindi ? 'सभी PDF डाउनलोड करें' : 'Download All PDF',
+                visualDensity: VisualDensity.compact,
+              ),
+              if (_tabController.index == 2 && isPrincipalOrAdmin)
+                IconButton(
+                  onPressed: (_isPublishingReports || !hasReportCards)
+                      ? null
+                      : _publishReportCardsToParents,
+                  icon: _isPublishingReports
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.send_outlined, size: 19),
+                  tooltip: isHindi ? 'अभिभावकों को भेजें' : 'Publish to Parents',
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
+          ),
+          if (_mobileFiltersExpanded) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: filterControls,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildFilterControls({
+    required bool isCompact,
+    required bool isHindi,
+    required bool isParent,
+    required List<SectionItem> availableSections,
+  }) {
+    return [
+      if ((_tabController.index == 0 || _tabController.index == 2) && _exams.isNotEmpty)
+        DropdownButton<String>(
+          value: _selectedExamId,
+          hint: Text(isHindi ? 'परीक्षा चुनें' : 'Select Exam'),
+          items: _exams.map((ex) {
+            return DropdownMenuItem<String>(
+              value: ex['id']?.toString(),
+              child: Text(ex['name']?.toString() ?? 'Exam'),
+            );
+          }).toList(),
+          onChanged: (val) {
+            if (val != null) {
+              setState(() => _selectedExamId = val);
+              _fetchActiveData();
+            }
+          },
+        ),
+      if (!isParent && _classes.isNotEmpty)
+        DropdownButton<String>(
+          value: _selectedClassId,
+          hint: Text(isHindi ? 'कक्षा चुनें' : 'Select Class'),
+          items: _classes.map((c) {
+            return DropdownMenuItem<String>(
+              value: c.id,
+              child: Text(c.name),
+            );
+          }).toList(),
+          onChanged: (val) {
+            if (val != null) {
+              setState(() {
+                _selectedClassId = val;
+                final cls = _classes.firstWhere((c) => c.id == val);
+                _selectedSectionId = cls.sections.isNotEmpty ? cls.sections.first.id : null;
+              });
+              _fetchActiveData();
+            }
+          },
+        ),
+      if (!isParent && availableSections.isNotEmpty)
+        DropdownButton<String>(
+          value: _selectedSectionId,
+          hint: Text(isHindi ? 'अनुभाग' : 'Section'),
+          items: availableSections.map((s) {
+            return DropdownMenuItem<String>(
+              value: s.id,
+              child: Text('Section ${s.name}'),
+            );
+          }).toList(),
+          onChanged: (val) {
+            if (val != null) {
+              setState(() => _selectedSectionId = val);
+              _fetchActiveData();
+            }
+          },
+        ),
+      SizedBox(
+        width: isCompact ? double.infinity : 200,
+        height: 38,
+        child: TextField(
+          decoration: InputDecoration(
+            hintText: isHindi ? 'छात्र खोजें...' : 'Filter candidate...',
+            prefixIcon: const Icon(Icons.search, size: 18),
+            contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 8),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+          onChanged: (v) => setState(() => _searchQuery = v),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildBulkActionButtons({
+    required BuildContext context,
+    required bool isHindi,
+    required bool isPrincipalOrAdmin,
+    required bool hasReportCards,
+  }) {
+    if (_tabController.index == 0) {
+      return [
+        OutlinedButton.icon(
+          onPressed: () => _openBulkPreview(context, isHindi),
+          icon: const Icon(Icons.visibility_outlined, size: 18),
+          label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
+        ),
+        FilledButton.icon(
+          onPressed: _downloadBulkAdmitCards,
+          icon: const Icon(Icons.print, size: 18),
+          label: Text(isHindi ? 'सभी प्रवेश पत्र (PDF)' : 'Print All Admit Cards (PDF)'),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+        ),
+      ];
+    }
+    if (_tabController.index == 1) {
+      return [
+        OutlinedButton.icon(
+          onPressed: () => _openBulkPreview(context, isHindi),
+          icon: const Icon(Icons.visibility_outlined, size: 18),
+          label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
+        ),
+        FilledButton.icon(
+          onPressed: _downloadBulkIdCards,
+          icon: const Icon(Icons.badge, size: 18),
+          label: Text(isHindi ? 'सभी पहचान पत्र (PDF)' : 'Print Section ID Cards (PDF)'),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+        ),
+      ];
+    }
+    return [
+      OutlinedButton.icon(
+        onPressed: !hasReportCards ? null : () => _openBulkPreview(context, isHindi),
+        icon: const Icon(Icons.visibility_outlined, size: 18),
+        label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
+      ),
+      FilledButton.icon(
+        onPressed: !hasReportCards ? null : _downloadBulkReportCards,
+        icon: const Icon(Icons.print, size: 18),
+        label: Text(isHindi ? 'सभी रिपोर्ट कार्ड (PDF)' : 'Print All Report Cards (PDF)'),
+        style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+      ),
+      if (isPrincipalOrAdmin)
+        OutlinedButton.icon(
+          onPressed: (_isPublishingReports || !hasReportCards)
+              ? null
+              : _publishReportCardsToParents,
+          icon: _isPublishingReports
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.send_outlined, size: 18),
+          label: Text(isHindi ? 'अभिभावकों को भेजें' : 'Publish to Parents'),
+        ),
+    ];
   }
 }

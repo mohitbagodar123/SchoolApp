@@ -164,7 +164,7 @@ class _SubstitutionsTabViewState extends ConsumerState<SubstitutionsTabView> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-      color: AppColors.surface,
+      color: context.surfaceColor,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -188,7 +188,7 @@ class _SubstitutionsTabViewState extends ConsumerState<SubstitutionsTabView> {
                       ),
                       Text(
                         '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year} • ${_substitutions.length} ${isHindi ? 'प्रॉक्सी दर्ज' : 'proxy duties'}',
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                       ),
                     ],
                   ),
@@ -270,7 +270,7 @@ class _SubstitutionsTabViewState extends ConsumerState<SubstitutionsTabView> {
           const SizedBox(height: 6),
           Text(
             isHindi ? 'इस तिथि के लिए कोई प्रतिस्थापन नहीं मिला।' : 'No proxy substitutions matching this filter.',
-            style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+            style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
           ),
         ],
       ),

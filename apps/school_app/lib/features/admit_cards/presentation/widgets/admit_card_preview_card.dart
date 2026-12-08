@@ -20,7 +20,7 @@ class AdmitCardPreviewCard extends StatelessWidget {
       elevation: 3,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.borderColor),
       ),
       margin: const EdgeInsets.symmetric(vertical: 10),
       child: Padding(
@@ -29,10 +29,15 @@ class AdmitCardPreviewCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Top action bar
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -48,33 +53,32 @@ class AdmitCardPreviewCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppColors.background,
+                        color: context.backgroundColor,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         'ADM: ${card.admissionNumber}',
                         style: AppTypography.labelLarge.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.textSecondaryColor,
                         ),
                       ),
                     ),
                   ],
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (onPreviewPdf != null) ...[
+                    if (onPreviewPdf != null)
                       OutlinedButton.icon(
                         onPressed: onPreviewPdf,
                         icon: const Icon(Icons.visibility_outlined, size: 16),
                         label: const Text('Preview'),
                       ),
-                      const SizedBox(width: 8),
-                    ],
                     FilledButton.icon(
                       onPressed: onDownloadPdf,
                       icon: const Icon(Icons.picture_as_pdf, size: 16),
@@ -107,7 +111,7 @@ class AdmitCardPreviewCard extends StatelessWidget {
                     card.schoolAffiliation,
                     textAlign: TextAlign.center,
                     style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
+                      color: context.textSecondaryColor,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -136,9 +140,9 @@ class AdmitCardPreviewCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.background,
+                color: context.backgroundColor,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -165,23 +169,21 @@ class AdmitCardPreviewCard extends StatelessWidget {
                         width: 72,
                         height: 84,
                         decoration: BoxDecoration(
-                          color: AppColors.border.withValues(alpha: 0.3),
+                          color: context.borderColor.withValues(alpha: 0.3),
                           borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: context.borderColor),
                         ),
                         child: card.photoUrl != null
                             ? ClipRRect(
                                 borderRadius: BorderRadius.circular(4),
-                                child: Image.network(card.photoUrl!, fit: BoxFit.cover),
+                                child: Image.network(
+                                  card.photoUrl!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      _photoPlaceholder(context),
+                                ),
                               )
-                            : Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.person, size: 36, color: AppColors.textSecondary),
-                                  const SizedBox(height: 2),
-                                  Text('PHOTO', style: AppTypography.bodySmall.copyWith(fontSize: 9)),
-                                ],
-                              ),
+                            : _photoPlaceholder(context),
                       ),
                       const SizedBox(height: 4),
                       Container(
@@ -189,12 +191,12 @@ class AdmitCardPreviewCard extends StatelessWidget {
                         height: 22,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: context.borderColor),
                           borderRadius: BorderRadius.circular(2),
                         ),
                         child: Text(
                           'Candidate Sign',
-                          style: AppTypography.bodySmall.copyWith(fontSize: 8, color: AppColors.textSecondary),
+                          style: AppTypography.bodySmall.copyWith(fontSize: 8, color: context.textSecondaryColor),
                         ),
                       ),
                     ],
@@ -260,7 +262,7 @@ class AdmitCardPreviewCard extends StatelessWidget {
                       Text(
                         'IMPORTANT INSTRUCTIONS FOR CANDIDATES',
                         style: AppTypography.bodySmall.copyWith(
-                          color: Colors.orange.shade900,
+                          color: context.isDarkMode ? Colors.orange.shade300 : Colors.orange.shade900,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -272,13 +274,19 @@ class AdmitCardPreviewCard extends StatelessWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('• ', style: TextStyle(color: Colors.orange.shade900, fontWeight: FontWeight.bold)),
+                            Text(
+                              '• ',
+                              style: TextStyle(
+                                color: context.isDarkMode ? Colors.orange.shade300 : Colors.orange.shade900,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             Expanded(
                               child: Text(
                                 inst,
                                 style: AppTypography.bodySmall.copyWith(
                                   fontSize: 11,
-                                  color: AppColors.textPrimary,
+                                  color: context.textPrimaryColor,
                                 ),
                               ),
                             ),
@@ -301,7 +309,7 @@ class AdmitCardPreviewCard extends StatelessWidget {
                     Text(
                       'Controller of Examinations',
                       style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
+                        color: context.textSecondaryColor,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -314,7 +322,7 @@ class AdmitCardPreviewCard extends StatelessWidget {
                     Text(
                       'Principal / Head of Institution',
                       style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
+                        color: context.textSecondaryColor,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -337,7 +345,7 @@ class AdmitCardPreviewCard extends StatelessWidget {
           child: Text(
             label,
             style: AppTypography.bodySmall.copyWith(
-              color: AppColors.textSecondary,
+              color: context.textSecondaryColor,
             ),
           ),
         ),
@@ -347,10 +355,21 @@ class AdmitCardPreviewCard extends StatelessWidget {
             value,
             style: AppTypography.bodyMedium.copyWith(
               fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
-              color: AppColors.textPrimary,
+              color: context.textPrimaryColor,
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _photoPlaceholder(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.person, size: 36, color: context.textSecondaryColor),
+        const SizedBox(height: 2),
+        Text('PHOTO', style: AppTypography.bodySmall.copyWith(fontSize: 9)),
       ],
     );
   }

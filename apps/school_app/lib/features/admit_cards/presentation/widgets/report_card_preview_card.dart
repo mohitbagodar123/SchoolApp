@@ -24,7 +24,7 @@ class ReportCardPreviewCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border, width: 1.2),
+        side: BorderSide(color: context.borderColor, width: 1.2),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -32,66 +32,96 @@ class ReportCardPreviewCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // School & Exam Header
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.school_outlined, color: AppColors.primary),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 560;
+                final schoolInfo = Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.school_outlined, color: AppColors.primary),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            card.schoolName,
+                            style: AppTypography.titleMedium.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          Text(
+                            '${card.examName} • ${card.academicYearName}',
+                            style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+
+                final actions = Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (card.isProvisional)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.warning.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+                        ),
+                        child: Text(
+                          isHindi ? 'अनंतिम' : 'Provisional',
+                          style: AppTypography.bodySmall.copyWith(
+                            fontSize: 11,
+                            color: AppColors.warning,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    if (onPreviewPdf != null)
+                      OutlinedButton.icon(
+                        onPressed: onPreviewPdf,
+                        icon: const Icon(Icons.visibility_outlined, size: 18),
+                        label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
+                      ),
+                    FilledButton.tonalIcon(
+                      onPressed: onDownloadPdf,
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                      label: Text(isHindi ? 'PDF डाउनलोड' : 'Download PDF'),
+                    ),
+                  ],
+                );
+
+                if (isCompact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        card.schoolName,
-                        style: AppTypography.titleMedium.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        '${card.examName} • ${card.academicYearName}',
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
-                      ),
+                      schoolInfo,
+                      const SizedBox(height: 12),
+                      actions,
                     ],
-                  ),
-                ),
-                if (card.isProvisional)
-                  Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.warning.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
-                    ),
-                    child: Text(
-                      isHindi ? 'अनंतिम' : 'Provisional',
-                      style: AppTypography.bodySmall.copyWith(
-                        fontSize: 11,
-                        color: AppColors.warning,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                if (onPreviewPdf != null) ...[
-                  OutlinedButton.icon(
-                    onPressed: onPreviewPdf,
-                    icon: const Icon(Icons.visibility_outlined, size: 18),
-                    label: Text(isHindi ? 'पूर्वावलोकन' : 'Preview'),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                FilledButton.tonalIcon(
-                  onPressed: onDownloadPdf,
-                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                  label: Text(isHindi ? 'PDF डाउनलोड' : 'Download PDF'),
-                ),
-              ],
+                  );
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: schoolInfo),
+                    const SizedBox(width: 12),
+                    actions,
+                  ],
+                );
+              },
             ),
             const Divider(height: 24),
 
@@ -114,7 +144,7 @@ class ReportCardPreviewCard extends StatelessWidget {
             // Subject Scores Table
             Container(
               decoration: BoxDecoration(
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: ClipRRect(
@@ -129,19 +159,19 @@ class ReportCardPreviewCard extends StatelessWidget {
                   },
                   children: [
                     TableRow(
-                      decoration: const BoxDecoration(color: AppColors.background),
+                      decoration: BoxDecoration(color: context.backgroundColor),
                       children: [
-                        _headerCell(isHindi ? 'विषय' : 'Subject'),
-                        _headerCell(isHindi ? 'पूर्णांक' : 'Max', center: true),
-                        _headerCell(isHindi ? 'प्राप्तांक' : 'Marks', center: true),
-                        _headerCell(isHindi ? 'ग्रेड' : 'Grade', center: true),
-                        _headerCell(isHindi ? 'स्थिति' : 'Status', center: true),
+                        _headerCell(context, isHindi ? 'विषय' : 'Subject'),
+                        _headerCell(context, isHindi ? 'पूर्णांक' : 'Max', center: true),
+                        _headerCell(context, isHindi ? 'प्राप्तांक' : 'Marks', center: true),
+                        _headerCell(context, isHindi ? 'ग्रेड' : 'Grade', center: true),
+                        _headerCell(context, isHindi ? 'स्थिति' : 'Status', center: true),
                       ],
                     ),
                     for (final sub in card.subjects)
                       TableRow(
-                        decoration: const BoxDecoration(
-                          border: Border(top: BorderSide(color: AppColors.border)),
+                        decoration: BoxDecoration(
+                          border: Border(top: BorderSide(color: context.borderColor)),
                         ),
                         children: [
                           Padding(
@@ -189,7 +219,7 @@ class ReportCardPreviewCard extends StatelessWidget {
                               style: AppTypography.bodySmall.copyWith(
                                 fontSize: 11,
                                 color: sub.isPending
-                                    ? AppColors.textSecondary
+                                    ? context.textSecondaryColor
                                     : sub.isProvisional
                                         ? AppColors.warning
                                         : AppColors.success,
@@ -209,9 +239,9 @@ class ReportCardPreviewCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: AppColors.background,
+                color: context.backgroundColor,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.borderColor),
               ),
               child: Wrap(
                 spacing: 24,
@@ -245,7 +275,7 @@ class ReportCardPreviewCard extends StatelessWidget {
     );
   }
 
-  Widget _headerCell(String text, {bool center = false}) {
+  Widget _headerCell(BuildContext context, String text, {bool center = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Text(
@@ -254,7 +284,7 @@ class ReportCardPreviewCard extends StatelessWidget {
         style: AppTypography.bodySmall.copyWith(
           fontSize: 11,
           fontWeight: FontWeight.bold,
-          color: AppColors.textSecondary,
+          color: context.textSecondaryColor,
         ),
       ),
     );
@@ -271,11 +301,11 @@ class _InfoChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return RichText(
       text: TextSpan(
-        style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary),
+        style: AppTypography.bodySmall.copyWith(color: context.textPrimaryColor),
         children: [
           TextSpan(
             text: '$label: ',
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: context.textSecondaryColor),
           ),
           TextSpan(
             text: value,
@@ -305,13 +335,13 @@ class _SummaryMetric extends StatelessWidget {
       children: [
         Text(
           label,
-          style: AppTypography.bodySmall.copyWith(fontSize: 11, color: AppColors.textSecondary),
+          style: AppTypography.bodySmall.copyWith(fontSize: 11, color: context.textSecondaryColor),
         ),
         Text(
           value,
           style: AppTypography.titleSmall.copyWith(
             fontWeight: FontWeight.bold,
-            color: highlight ? AppColors.primary : AppColors.textPrimary,
+            color: highlight ? AppColors.primary : context.textPrimaryColor,
           ),
         ),
       ],

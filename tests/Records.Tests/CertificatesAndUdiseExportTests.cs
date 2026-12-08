@@ -56,17 +56,23 @@ public class CertificatesAndUdiseExportTests
         var currentUser = new CertificateTestCurrentUser(issuerId);
         var handler = new IssueCertificateCommandHandler(db, tc, currentUser, transferQuery, bonafideQuery);
 
-        var result = await handler.HandleAsync(new IssueCertificateCommand(
+        var command = new IssueCertificateCommand(
             student.Id,
             type,
             "Class 8-A",
             type == "Bonafide" ? "Scholarship application" : "Family relocation",
             "2026-27",
-            "en"));
+            "en",
+            Guid.CreateVersion7());
+        var result = await handler.HandleAsync(command);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.CertificateNumber.Should().StartWith(numberPrefix);
         result.Value.IssuedByUserId.Should().Be(issuerId);
+
+        var replay = await handler.HandleAsync(command);
+        replay.IsSuccess.Should().BeTrue();
+        replay.Value.Id.Should().Be(result.Value.Id);
 
         var saved = await db.CertificateIssuances.SingleAsync();
         saved.PdfBytes.Should().StartWith(new byte[] { (byte)'%', (byte)'P', (byte)'D', (byte)'F' });

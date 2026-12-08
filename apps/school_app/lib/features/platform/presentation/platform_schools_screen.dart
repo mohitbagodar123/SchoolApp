@@ -305,7 +305,6 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
     final filtered = _filteredSchools;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Platform Schools Console', style: AppTypography.titleMedium),
         actions: [
@@ -339,7 +338,7 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                           const SizedBox(height: 4),
                           Text(
                             'Signed in as Platform Operator (${auth.identifier ?? 'SuperAdmin'})',
-                            style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                            style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                           ),
                         ],
                       ),
@@ -446,7 +445,7 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(Icons.apartment_outlined, size: 48, color: AppColors.textSecondary),
+                                      Icon(Icons.apartment_outlined, size: 48, color: context.textSecondaryColor),
                                       const SizedBox(height: 12),
                                       Text(
                                         _schools.isEmpty
@@ -481,7 +480,7 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                                       elevation: 0,
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(14),
-                                        side: const BorderSide(color: AppColors.border),
+                                        side: BorderSide(color: context.borderColor),
                                       ),
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -522,7 +521,7 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                                                   const SizedBox(height: 4),
                                                   Text(
                                                     '$board  •  $studentCount students  •  $activeUsers active users',
-                                                    style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                                                    style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                                                   ),
                                                 ],
                                               ),
@@ -581,9 +580,9 @@ class _OverviewStatCard extends StatelessWidget {
       width: 204,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.borderColor),
       ),
       child: Row(
         children: [
@@ -601,7 +600,7 @@ class _OverviewStatCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(value, style: AppTypography.titleMedium),
-                Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+                Text(label, style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
               ],
             ),
           ),

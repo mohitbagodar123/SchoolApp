@@ -18,16 +18,17 @@ class AppSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = context.isDarkMode;
     return Skeletonizer(
       enabled: enabled,
       ignoreContainers: ignoreContainers,
-      effect: const ShimmerEffect(
-        baseColor: AppColors.divider,
-        highlightColor: AppColors.surface,
-        duration: Duration(milliseconds: 1200),
+      effect: ShimmerEffect(
+        baseColor: isDark ? AppColors.darkBorder : AppColors.divider,
+        highlightColor: isDark ? AppColors.darkCard : AppColors.surface,
+        duration: const Duration(milliseconds: 1200),
       ),
       textBoneBorderRadius: const TextBoneBorderRadius.fromHeightFactor(0.45),
-      containersColor: AppColors.background,
+      containersColor: context.backgroundColor,
       child: child,
     );
   }
@@ -48,9 +49,9 @@ class AppSkeletonCard extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: AppSpacing.sm),
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: context.cardColor,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: context.borderColor),
         ),
         child: Row(
           children: [

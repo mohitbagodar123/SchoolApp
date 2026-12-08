@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using School.Academics.Contracts;
 using School.Attendance.Contracts;
+using School.Attendance.Contracts.DTOs;
 using School.Dashboard.Application.Common;
 using School.Dashboard.Contracts.DTOs;
 using School.Messaging.Contracts;
@@ -236,5 +237,41 @@ public class GetPlatformSchoolsQueryHandler : IQueryHandler<GetPlatformSchoolsQu
             .ToList();
 
         return Result<List<PlatformSchoolSummaryDto>>.Success(summaries);
+    }
+}
+
+public record GetAttendanceTrendQuery(int Days = 6, DateOnly? EndDate = null) : IQuery<List<DailyAttendanceTrendPointDto>>;
+
+public class GetAttendanceTrendQueryHandler : IQueryHandler<GetAttendanceTrendQuery, List<DailyAttendanceTrendPointDto>>
+{
+    private readonly ITenantContext _tenantContext;
+    private readonly IAttendanceService _attendanceService;
+
+    public GetAttendanceTrendQueryHandler(ITenantContext tenantContext, IAttendanceService attendanceService)
+    {
+        _tenantContext = tenantContext;
+        _attendanceService = attendanceService;
+    }
+
+    public async Task<Result<List<DailyAttendanceTrendPointDto>>> HandleAsync(
+        GetAttendanceTrendQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<List<DailyAttendanceTrendPointDto>>.Failure(
+                Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var endDate = query.EndDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var points = await _attendanceService.GetAttendanceTrendAsync(
+            tenantId.Value,
+            endDate,
+            query.Days,
+            cancellationToken);
+
+        return Result<List<DailyAttendanceTrendPointDto>>.Success(points);
     }
 }

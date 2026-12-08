@@ -1,11 +1,9 @@
-import 'dart:typed_data';
 import 'package:design_system/design_system.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/state/app_providers.dart';
-import '../../../../core/utils/file_download_helper.dart';
 import '../../../../core/widgets/pdf_preview_dialog.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import '../../../master_data/models/class_item.dart';
@@ -118,9 +116,9 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
 
     return Container(
       height: screenHeight * 0.88,
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: context.surfaceColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
         children: [
@@ -130,7 +128,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
             width: 44,
             height: 4,
             decoration: BoxDecoration(
-              color: AppColors.divider,
+              color: context.dividerColor,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -161,7 +159,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
               controller: _tabController,
               indicatorColor: AppColors.primary,
               labelColor: AppColors.primary,
-              unselectedLabelColor: AppColors.textSecondary,
+              unselectedLabelColor: context.textSecondaryColor,
               labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               tabs: const [
                 Tab(icon: Icon(Icons.person_pin_outlined, size: 18), text: 'Profile & Family'),
@@ -215,38 +213,6 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
     }
   }
 
-  Future<void> _downloadBonafideCertificate() async {
-    final s = _student;
-    if (s == null) return;
-    if (ref.read(authProvider).isDemoMode) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Demo: Bonafide PDF available in live mode.')),
-      );
-      return;
-    }
-
-    try {
-      final classLabel = _resolveClassSectionLabel(s.classRoomId, s.sectionId);
-      final bytes = await ref.read(apiClientProvider).downloadStudentBonafidePdf(
-            widget.studentId,
-            className: classLabel,
-          );
-      final saved = await saveDownloadedBytes(
-        'bonafide-${s.admissionNumber}.pdf',
-        Uint8List.fromList(bytes),
-      );
-      if (!mounted || saved == null) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bonafide certificate saved.'), backgroundColor: AppColors.success),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to download Bonafide PDF: $e'), backgroundColor: AppColors.error),
-      );
-    }
-  }
-
   Widget _buildProfileHeader() {
     final s = _student!;
     final classLabel = _resolveClassSectionLabel(s.classRoomId, s.sectionId);
@@ -273,7 +239,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                     Flexible(
                       child: Text(
                         s.fullName,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -294,15 +260,15 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Text('Adm: ${s.admissionNumber}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    Text('Adm: ${s.admissionNumber}', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                     const SizedBox(width: 8),
-                    const Text('•', style: TextStyle(color: AppColors.textSecondary)),
+                    Text('•', style: TextStyle(color: context.textSecondaryColor)),
                     const SizedBox(width: 8),
-                    Text('Roll: ${s.rollNumber ?? 'N/A'}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    Text('Roll: ${s.rollNumber ?? 'N/A'}', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                     const SizedBox(width: 8),
-                    const Text('•', style: TextStyle(color: AppColors.textSecondary)),
+                    Text('•', style: TextStyle(color: context.textSecondaryColor)),
                     const SizedBox(width: 8),
-                    Text(s.gender ?? 'N/A', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    Text(s.gender ?? 'N/A', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                   ],
                 ),
               ],
@@ -327,9 +293,11 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
             },
           ),
           IconButton(
-            tooltip: 'Download Bonafide Certificate',
+            tooltip: 'Issue Bonafide Certificate',
             icon: const Icon(Icons.verified_outlined, color: AppColors.primary),
-            onPressed: _downloadBonafideCertificate,
+            onPressed: () => context.push(
+              '/certificates?studentId=${Uri.encodeQueryComponent(widget.studentId)}&type=Bonafide',
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.close),
@@ -351,7 +319,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppColors.divider),
+            side: BorderSide(color: context.dividerColor),
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -376,7 +344,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppColors.divider),
+            side: BorderSide(color: context.dividerColor),
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -389,19 +357,19 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                     const SizedBox(width: 8),
                     const Text('Parent / Guardian Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                     const Spacer(),
-                    Text('${s.guardians.length} linked', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    Text('${s.guardians.length} linked', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                   ],
                 ),
                 const SizedBox(height: 12),
                 if (s.guardians.isEmpty)
-                  const Text('No guardian records linked yet.', style: TextStyle(fontSize: 13, color: AppColors.textSecondary))
+                  Text('No guardian records linked yet.', style: TextStyle(fontSize: 13, color: context.textSecondaryColor))
                 else
                   ...s.guardians.map((g) {
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.background,
+                        color: context.backgroundColor,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
@@ -423,9 +391,9 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                                       decoration: BoxDecoration(
-                                        color: AppColors.surface,
+                                        color: context.surfaceColor,
                                         borderRadius: BorderRadius.circular(4),
-                                        border: Border.all(color: AppColors.divider),
+                                        border: Border.all(color: context.dividerColor),
                                       ),
                                       child: Text(g.relationship, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                                     ),
@@ -443,7 +411,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                                   ],
                                 ),
                                 const SizedBox(height: 2),
-                                Text(g.mobile, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                Text(g.mobile, style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                               ],
                             ),
                           ),
@@ -488,7 +456,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                     CircularProgressIndicator(
                       value: overallPct / 100.0,
                       strokeWidth: 6,
-                      backgroundColor: AppColors.divider,
+                      backgroundColor: context.dividerColor,
                       valueColor: AlwaysStoppedAnimation<Color>(
                         overallPct >= 75 ? AppColors.success : AppColors.error,
                       ),
@@ -545,15 +513,15 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.surfaceColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.divider),
+        border: Border.all(color: context.dividerColor),
       ),
       child: Column(
         children: [
           Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
           const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+          Text(label, style: TextStyle(fontSize: 11, color: context.textSecondaryColor)),
         ],
       ),
     );
@@ -569,7 +537,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
             const SizedBox(height: 12),
             const Text('No exam marks published yet', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
-            const Text('Scores will appear once marks are entered & approved by the principal.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            Text('Scores will appear once marks are entered & approved by the principal.', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
           ],
         ),
       );
@@ -591,7 +559,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
           margin: const EdgeInsets.only(bottom: 8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
-            side: const BorderSide(color: AppColors.divider),
+            side: BorderSide(color: context.dividerColor),
           ),
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -604,7 +572,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                       Text(subName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                       const SizedBox(height: 2),
                       Text('${marks.toStringAsFixed(1)} / ${maxMarks.toStringAsFixed(0)} marks (${pct.toStringAsFixed(1)}%)',
-                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                          style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                     ],
                   ),
                 ),
@@ -665,7 +633,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                     const SizedBox(height: 2),
                     Text(
                       totalOutstanding > 0 ? 'Collect fee at counter or share UPI QR code.' : 'No outstanding dues for current session.',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
                     ),
                   ],
                 ),
@@ -703,7 +671,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
               margin: const EdgeInsets.only(bottom: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
-                side: const BorderSide(color: AppColors.divider),
+                side: BorderSide(color: context.dividerColor),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -715,7 +683,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                         children: [
                           Text('$invNum (${inv['termName'] ?? 'Session'})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                           const SizedBox(height: 4),
-                          Text('Total: ₹ ${total.toStringAsFixed(0)} • Paid: ₹ ${paid.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                          Text('Total: ₹ ${total.toStringAsFixed(0)} • Paid: ₹ ${paid.toStringAsFixed(0)}', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                         ],
                       ),
                     ),
@@ -751,10 +719,10 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
         children: [
           SizedBox(
             width: 140,
-            child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+            child: Text(label, style: TextStyle(fontSize: 13, color: context.textSecondaryColor)),
           ),
           Expanded(
-            child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+            child: Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.textPrimaryColor)),
           ),
         ],
       ),

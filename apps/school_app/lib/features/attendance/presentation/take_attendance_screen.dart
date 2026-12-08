@@ -1,11 +1,14 @@
 import 'dart:convert';
 
+import 'package:api_client/api_client.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sync_engine/sync_engine.dart';
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/widgets/profile_avatar.dart';
 
@@ -461,8 +464,15 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
           description: '$sectionLabel ($_selectedDateIso): $_presentCount P, $_absentCount A',
         );
         return;
-      } catch (_) {
-        // Fall back to offline sync queue on transient network error
+      } catch (e) {
+        final errInfo = ApiErrorMapper.toErrorInfo(e);
+        if (errInfo.category != ApiErrorCategory.network) {
+          if (!mounted) return;
+          setState(() => _isSubmitting = false);
+          ErrorPresenter.showSnackBar(context, e);
+          return;
+        }
+        // Fall back to offline sync queue only on transient network error
       }
     }
 
@@ -487,11 +497,23 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 
+    final rejectedOp = syncManager.queuedOperations
+        .where((o) => o.opId == op.opId && (o.status == SyncStatus.rejected || o.status == SyncStatus.conflict))
+        .firstOrNull;
+
     if (syncedNow) {
       AppToast.success(
         context,
         title: 'Attendance synced',
         description: '$sectionLabel: $_presentCount P, $_absentCount A',
+      );
+    } else if (rejectedOp != null) {
+      await syncManager.discardNeedsAttention();
+      if (!mounted) return;
+      AppToast.error(
+        context,
+        title: 'Attendance rejected',
+        description: rejectedOp.lastError ?? 'Server rejected this attendance submission.',
       );
     } else {
       AppToast.warning(
@@ -514,7 +536,6 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
     final titleText = activeSection?.label ?? '${widget.className} - ${widget.sectionName}';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(titleText, style: AppTypography.titleMedium),
         actions: [
@@ -530,7 +551,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
           // Class/Section & Date selector bar
           Container(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            color: AppColors.surface,
+            color: context.surfaceColor,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -595,12 +616,12 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
               ],
             ),
           ),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: context.borderColor),
 
           // Header summary cards
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: AppColors.surface,
+            color: context.surfaceColor,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -631,7 +652,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
               ],
             ),
           ),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: context.borderColor),
 
           // Instructions & Cutoff Banner
           Container(
@@ -646,7 +667,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
                     l10n.isHindi
                         ? 'अंगूठे से टैप करके अनुपस्थिति / देरी बदलें (कट-ऑफ: 11:00 AM)'
                         : 'Tap status to cycle: Present → Absent → Late (Cut-off: 11:00 AM)',
-                    style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                    style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                   ),
                 ),
               ],
@@ -663,7 +684,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
                           visibleSections.isEmpty
                               ? (l10n.isHindi ? 'कोई कक्षा/वर्ग उपलब्ध नहीं है।' : 'No classes or sections found.')
                               : (l10n.isHindi ? 'इस वर्ग में कोई छात्र नहीं मिला।' : 'No students enrolled in this section.'),
-                          style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+                          style: AppTypography.bodyMedium.copyWith(color: context.textSecondaryColor),
                         ),
                       )
                     : ListView.separated(
@@ -681,7 +702,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.surfaceColor,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.05),
@@ -732,7 +753,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
             ),
           ],
         ),
-        Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+        Text(label, style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
       ],
     );
   }
@@ -770,10 +791,10 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: student.status == AttendanceStatusState.absent ? AppColors.error.withValues(alpha: 0.4) : AppColors.border,
+          color: student.status == AttendanceStatusState.absent ? AppColors.error.withValues(alpha: 0.4) : context.borderColor,
         ),
       ),
-      color: student.status == AttendanceStatusState.absent ? AppColors.error.withValues(alpha: 0.04) : AppColors.surface,
+      color: student.status == AttendanceStatusState.absent ? AppColors.error.withValues(alpha: 0.04) : context.surfaceColor,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         onTap: () {
@@ -782,7 +803,8 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
           );
         },
         leading: ProfileAvatar(
-          resolvedPhotoUrl: student.photoUrl,
+          resolvedPhotoUrl:
+              ref.read(apiClientProvider).resolveMediaUrl(student.photoUrl),
           fallbackText: ProfileAvatar.initialsFromName(student.name),
           radius: 20,
         ),

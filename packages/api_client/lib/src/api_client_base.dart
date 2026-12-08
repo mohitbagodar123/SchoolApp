@@ -606,8 +606,8 @@ class VidyalayaApiClient {
     return response.data as Map<String, dynamic>;
   }
 
-  Future<void> markNotificationRead(String notificationId) async {
-    await dio.post('/api/v1/notifications/$notificationId/read');
+  Future<void> markNotificationRead(String deliveryId) async {
+    await dio.post('/api/v1/notifications/$deliveryId/read');
   }
 
   Future<void> markAllNotificationsRead() async {
