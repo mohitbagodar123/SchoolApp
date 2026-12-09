@@ -1,0 +1,201 @@
+AdmissionNumber,FirstName,LastName,RollNumber,Class,Section,DateOfBirth,Gender,GuardianName,GuardianRelationship,GuardianMobile,Address
+ADM-2026-001,Aarav,Sharma,1,Class 1,A,2019-01-04,Male,Vikram Sharma,Father,+919810000001,Sector 4 Bokaro
+ADM-2026-002,Ananya,Singh,2,Class 1,A,2019-02-07,Female,Meera Singh,Mother,+919810000004,Sector 3A Bokaro
+ADM-2026-003,Aditya,Pandey,3,Class 1,A,2019-03-10,Male,Suman Pandey,Mother,+919810000008,Sector 9D Bokaro
+ADM-2026-004,Saanvi,Nair,4,Class 1,A,2019-04-13,Female,Pankaj Nair,Father,+919810000013,Sector 2B Bokaro
+ADM-2026-005,Arjun,Chauhan,5,Class 1,A,2019-05-16,Male,Tarun Chauhan,Father,+919810000018,Sector 9D Bokaro
+ADM-2026-006,Myra,Gupta,6,Class 1,A,2019-06-19,Female,Sandeep Gupta,Father,+919810000023,Sector 2B Bokaro
+ADM-2026-007,Reyansh,Pandey,7,Class 1,A,2019-07-22,Male,Suman Pandey,Mother,+919810000028,Sector 9D Bokaro
+ADM-2026-008,Ira,Sinha,8,Class 1,A,2019-08-25,Female,Savita Sinha,Mother,+919810000036,Sector 6A Bokaro
+ADM-2026-009,Krishna,Patel,9,Class 1,A,2019-09-28,Male,Ashok Patel,Father,+919810000046,Sector 6A Bokaro
+ADM-2026-010,Kiara,Sinha,10,Class 1,A,2019-10-03,Female,Savita Sinha,Mother,+919810000056,Sector 6A Bokaro
+ADM-2026-011,Shaurya,Patel,11,Class 1,A,2019-11-06,Male,Ashok Patel,Father,+919810000066,Sector 6A Bokaro
+ADM-2026-012,Prisha,Sinha,12,Class 1,A,2019-12-09,Female,Savita Sinha,Mother,+919810000076,Sector 6A Bokaro
+ADM-2026-013,Advik,Patel,13,Class 1,A,2019-01-12,Male,Ashok Patel,Father,+919810000086,Sector 6A Bokaro
+ADM-2026-014,Kavya,Sinha,14,Class 1,A,2019-02-15,Female,Savita Sinha,Mother,+919810000096,Sector 6A Bokaro
+ADM-2026-015,Dhruv,Patel,15,Class 1,A,2019-03-18,Male,Ashok Patel,Father,+919810000106,Sector 6A Bokaro
+ADM-2026-016,Sara,Sinha,16,Class 1,A,2019-04-21,Female,Savita Sinha,Mother,+919810000116,Sector 6A Bokaro
+ADM-2026-017,Ritvik,Patel,17,Class 1,A,2019-05-24,Male,Ashok Patel,Father,+919810000126,Sector 6A Bokaro
+ADM-2026-018,Pooja,Sinha,18,Class 1,A,2019-06-27,Female,Savita Sinha,Mother,+919810000136,Sector 6A Bokaro
+ADM-2026-019,Karan,Patel,19,Class 1,A,2019-07-02,Male,Ashok Patel,Father,+919810000146,Sector 6A Bokaro
+ADM-2026-020,Tanvi,Sinha,20,Class 1,A,2019-08-05,Female,Savita Sinha,Mother,+919810000156,Sector 6A Bokaro
+ADM-2026-021,Yash,Sharma,1,Class 2,A,2018-09-08,Male,Vikram Sharma,Father,+919810000001,Sector 4 Bokaro
+ADM-2026-022,Shreya,Singh,2,Class 2,A,2018-10-11,Female,Meera Singh,Mother,+919810000004,Sector 3A Bokaro
+ADM-2026-023,Dev,Tiwari,3,Class 2,A,2018-11-14,Male,Mukesh Tiwari,Father,+919810000009,Chas Bokaro
+ADM-2026-024,Nandini,Iyer,4,Class 2,A,2018-12-17,Female,Alok Iyer,Father,+919810000014,Sector 3A Bokaro
+ADM-2026-025,Ansh,Agarwal,5,Class 2,A,2018-01-20,Male,Kishore Agarwal,Father,+919810000019,Chas Bokaro
+ADM-2026-026,Kriti,Singh,6,Class 2,A,2018-02-23,Female,Meera Singh,Mother,+919810000024,Sector 3A Bokaro
+ADM-2026-027,Lakshya,Tiwari,7,Class 2,A,2018-03-26,Male,Mukesh Tiwari,Father,+919810000029,Chas Bokaro
+ADM-2026-028,Ishita,Thakur,8,Class 2,A,2018-04-01,Female,Abhishek Thakur,Father,+919810000037,Sector 8B Bokaro
+ADM-2026-029,Tanmay,Mishra,9,Class 2,A,2018-05-04,Male,Dinesh Mishra,Father,+919810000047,Sector 8B Bokaro
+ADM-2026-030,Palak,Thakur,10,Class 2,A,2018-06-07,Female,Abhishek Thakur,Father,+919810000057,Sector 8B Bokaro
+ADM-2026-031,Aarav,Mishra,11,Class 2,A,2018-07-10,Male,Dinesh Mishra,Father,+919810000067,Sector 8B Bokaro
+ADM-2026-032,Ananya,Thakur,12,Class 2,A,2018-08-13,Female,Abhishek Thakur,Father,+919810000077,Sector 8B Bokaro
+ADM-2026-033,Aditya,Mishra,13,Class 2,A,2018-09-16,Male,Dinesh Mishra,Father,+919810000087,Sector 8B Bokaro
+ADM-2026-034,Saanvi,Thakur,14,Class 2,A,2018-10-19,Female,Abhishek Thakur,Father,+919810000097,Sector 8B Bokaro
+ADM-2026-035,Arjun,Mishra,15,Class 2,A,2018-11-22,Male,Dinesh Mishra,Father,+919810000107,Sector 8B Bokaro
+ADM-2026-036,Myra,Thakur,16,Class 2,A,2018-12-25,Female,Abhishek Thakur,Father,+919810000117,Sector 8B Bokaro
+ADM-2026-037,Reyansh,Mishra,17,Class 2,A,2018-01-28,Male,Dinesh Mishra,Father,+919810000127,Sector 8B Bokaro
+ADM-2026-038,Ira,Thakur,18,Class 2,A,2018-02-03,Female,Abhishek Thakur,Father,+919810000137,Sector 8B Bokaro
+ADM-2026-039,Krishna,Mishra,19,Class 2,A,2018-03-06,Male,Dinesh Mishra,Father,+919810000147,Sector 8B Bokaro
+ADM-2026-040,Kiara,Thakur,20,Class 2,A,2018-04-09,Female,Abhishek Thakur,Father,+919810000157,Sector 8B Bokaro
+ADM-2026-041,Shaurya,Sharma,1,Class 3,A,2017-05-12,Male,Vikram Sharma,Father,+919810000001,Sector 4 Bokaro
+ADM-2026-042,Prisha,Kumar,2,Class 3,A,2017-06-15,Female,Rakesh Kumar,Father,+919810000005,Sector 5C Bokaro
+ADM-2026-043,Advik,Tiwari,3,Class 3,A,2017-07-18,Male,Mukesh Tiwari,Father,+919810000009,Chas Bokaro
+ADM-2026-044,Kavya,Iyer,4,Class 3,A,2017-08-21,Female,Alok Iyer,Father,+919810000014,Sector 3A Bokaro
+ADM-2026-045,Dhruv,Agarwal,5,Class 3,A,2017-09-24,Male,Kishore Agarwal,Father,+919810000019,Chas Bokaro
+ADM-2026-046,Sara,Singh,6,Class 3,A,2017-10-27,Female,Meera Singh,Mother,+919810000024,Sector 3A Bokaro
+ADM-2026-047,Ritvik,Tiwari,7,Class 3,A,2017-11-02,Male,Mukesh Tiwari,Father,+919810000029,Chas Bokaro
+ADM-2026-048,Pooja,Chauhan,8,Class 3,A,2017-12-05,Female,Tarun Chauhan,Father,+919810000038,Sector 9D Bokaro
+ADM-2026-049,Karan,Pandey,9,Class 3,A,2017-01-08,Male,Suman Pandey,Mother,+919810000048,Sector 9D Bokaro
+ADM-2026-050,Tanvi,Chauhan,10,Class 3,A,2017-02-11,Female,Tarun Chauhan,Father,+919810000058,Sector 9D Bokaro
+ADM-2026-051,Yash,Pandey,11,Class 3,A,2017-03-14,Male,Suman Pandey,Mother,+919810000068,Sector 9D Bokaro
+ADM-2026-052,Shreya,Chauhan,12,Class 3,A,2017-04-17,Female,Tarun Chauhan,Father,+919810000078,Sector 9D Bokaro
+ADM-2026-053,Dev,Pandey,13,Class 3,A,2017-05-20,Male,Suman Pandey,Mother,+919810000088,Sector 9D Bokaro
+ADM-2026-054,Nandini,Chauhan,14,Class 3,A,2017-06-23,Female,Tarun Chauhan,Father,+919810000098,Sector 9D Bokaro
+ADM-2026-055,Ansh,Pandey,15,Class 3,A,2017-07-26,Male,Suman Pandey,Mother,+919810000108,Sector 9D Bokaro
+ADM-2026-056,Kriti,Chauhan,16,Class 3,A,2017-08-01,Female,Tarun Chauhan,Father,+919810000118,Sector 9D Bokaro
+ADM-2026-057,Lakshya,Pandey,17,Class 3,A,2017-09-04,Male,Suman Pandey,Mother,+919810000128,Sector 9D Bokaro
+ADM-2026-058,Ishita,Chauhan,18,Class 3,A,2017-10-07,Female,Tarun Chauhan,Father,+919810000138,Sector 9D Bokaro
+ADM-2026-059,Tanmay,Pandey,19,Class 3,A,2017-11-10,Male,Suman Pandey,Mother,+919810000148,Sector 9D Bokaro
+ADM-2026-060,Palak,Chauhan,20,Class 3,A,2017-12-13,Female,Tarun Chauhan,Father,+919810000158,Sector 9D Bokaro
+ADM-2026-061,Aarav,Verma,1,Class 4,A,2016-01-16,Male,Rajiv Verma,Father,+919810000002,Sector 1C Bokaro
+ADM-2026-062,Ananya,Kumar,2,Class 4,A,2016-02-19,Female,Rakesh Kumar,Father,+919810000005,Sector 5C Bokaro
+ADM-2026-063,Aditya,Yadav,3,Class 4,A,2016-03-22,Male,Naresh Yadav,Father,+919810000010,Co-operative Colony Bokaro
+ADM-2026-064,Saanvi,Rao,4,Class 4,A,2016-04-25,Female,Nitin Rao,Father,+919810000015,Sector 5C Bokaro
+ADM-2026-065,Arjun,Deshmukh,5,Class 4,A,2016-05-28,Male,Reema Deshmukh,Mother,+919810000020,Co-operative Colony Bokaro
+ADM-2026-066,Myra,Kumar,6,Class 4,A,2016-06-03,Female,Rakesh Kumar,Father,+919810000025,Sector 5C Bokaro
+ADM-2026-067,Reyansh,Yadav,7,Class 4,A,2016-07-06,Male,Naresh Yadav,Father,+919810000030,Co-operative Colony Bokaro
+ADM-2026-068,Ira,Agarwal,8,Class 4,A,2016-08-09,Female,Kishore Agarwal,Father,+919810000039,Chas Bokaro
+ADM-2026-069,Krishna,Tiwari,9,Class 4,A,2016-09-12,Male,Mukesh Tiwari,Father,+919810000049,Chas Bokaro
+ADM-2026-070,Kiara,Agarwal,10,Class 4,A,2016-10-15,Female,Kishore Agarwal,Father,+919810000059,Chas Bokaro
+ADM-2026-071,Shaurya,Tiwari,11,Class 4,A,2016-11-18,Male,Mukesh Tiwari,Father,+919810000069,Chas Bokaro
+ADM-2026-072,Prisha,Agarwal,12,Class 4,A,2016-12-21,Female,Kishore Agarwal,Father,+919810000079,Chas Bokaro
+ADM-2026-073,Advik,Tiwari,13,Class 4,A,2016-01-24,Male,Mukesh Tiwari,Father,+919810000089,Chas Bokaro
+ADM-2026-074,Kavya,Agarwal,14,Class 4,A,2016-02-27,Female,Kishore Agarwal,Father,+919810000099,Chas Bokaro
+ADM-2026-075,Dhruv,Tiwari,15,Class 4,A,2016-03-02,Male,Mukesh Tiwari,Father,+919810000109,Chas Bokaro
+ADM-2026-076,Sara,Agarwal,16,Class 4,A,2016-04-05,Female,Kishore Agarwal,Father,+919810000119,Chas Bokaro
+ADM-2026-077,Ritvik,Tiwari,17,Class 4,A,2016-05-08,Male,Mukesh Tiwari,Father,+919810000129,Chas Bokaro
+ADM-2026-078,Pooja,Agarwal,18,Class 4,A,2016-06-11,Female,Kishore Agarwal,Father,+919810000139,Chas Bokaro
+ADM-2026-079,Karan,Tiwari,19,Class 4,A,2016-07-14,Male,Mukesh Tiwari,Father,+919810000149,Chas Bokaro
+ADM-2026-080,Tanvi,Agarwal,20,Class 4,A,2016-08-17,Female,Kishore Agarwal,Father,+919810000159,Chas Bokaro
+ADM-2026-081,Yash,Verma,1,Class 5,A,2015-09-20,Male,Rajiv Verma,Father,+919810000002,Sector 1C Bokaro
+ADM-2026-082,Shreya,Kumar,2,Class 5,A,2015-10-23,Female,Rakesh Kumar,Father,+919810000005,Sector 5C Bokaro
+ADM-2026-083,Dev,Yadav,3,Class 5,A,2015-11-26,Male,Naresh Yadav,Father,+919810000010,Co-operative Colony Bokaro
+ADM-2026-084,Nandini,Rao,4,Class 5,A,2015-12-01,Female,Nitin Rao,Father,+919810000015,Sector 5C Bokaro
+ADM-2026-085,Ansh,Deshmukh,5,Class 5,A,2015-01-04,Male,Reema Deshmukh,Mother,+919810000020,Co-operative Colony Bokaro
+ADM-2026-086,Kriti,Kumar,6,Class 5,A,2015-02-07,Female,Rakesh Kumar,Father,+919810000025,Sector 5C Bokaro
+ADM-2026-087,Lakshya,Yadav,7,Class 5,A,2015-03-10,Male,Naresh Yadav,Father,+919810000030,Co-operative Colony Bokaro
+ADM-2026-088,Ishita,Deshmukh,8,Class 5,A,2015-04-13,Female,Reema Deshmukh,Mother,+919810000040,Co-operative Colony Bokaro
+ADM-2026-089,Tanmay,Yadav,9,Class 5,A,2015-05-16,Male,Naresh Yadav,Father,+919810000050,Co-operative Colony Bokaro
+ADM-2026-090,Palak,Deshmukh,10,Class 5,A,2015-06-19,Female,Reema Deshmukh,Mother,+919810000060,Co-operative Colony Bokaro
+ADM-2026-091,Aarav,Yadav,11,Class 5,A,2015-07-22,Male,Naresh Yadav,Father,+919810000070,Co-operative Colony Bokaro
+ADM-2026-092,Ananya,Deshmukh,12,Class 5,A,2015-08-25,Female,Reema Deshmukh,Mother,+919810000080,Co-operative Colony Bokaro
+ADM-2026-093,Aditya,Yadav,13,Class 5,A,2015-09-28,Male,Naresh Yadav,Father,+919810000090,Co-operative Colony Bokaro
+ADM-2026-094,Saanvi,Deshmukh,14,Class 5,A,2015-10-03,Female,Reema Deshmukh,Mother,+919810000100,Co-operative Colony Bokaro
+ADM-2026-095,Arjun,Yadav,15,Class 5,A,2015-11-06,Male,Naresh Yadav,Father,+919810000110,Co-operative Colony Bokaro
+ADM-2026-096,Myra,Deshmukh,16,Class 5,A,2015-12-09,Female,Reema Deshmukh,Mother,+919810000120,Co-operative Colony Bokaro
+ADM-2026-097,Reyansh,Yadav,17,Class 5,A,2015-01-12,Male,Naresh Yadav,Father,+919810000130,Co-operative Colony Bokaro
+ADM-2026-098,Ira,Deshmukh,18,Class 5,A,2015-02-15,Female,Reema Deshmukh,Mother,+919810000140,Co-operative Colony Bokaro
+ADM-2026-099,Krishna,Yadav,19,Class 5,A,2015-03-18,Male,Naresh Yadav,Father,+919810000150,Co-operative Colony Bokaro
+ADM-2026-100,Kiara,Deshmukh,20,Class 5,A,2015-04-21,Female,Reema Deshmukh,Mother,+919810000160,Co-operative Colony Bokaro
+ADM-2026-101,Shaurya,Verma,1,Class 6,A,2014-05-24,Male,Rajiv Verma,Father,+919810000002,Sector 1C Bokaro
+ADM-2026-102,Prisha,Patel,2,Class 6,A,2014-06-27,Female,Ashok Patel,Father,+919810000006,Sector 6A Bokaro
+ADM-2026-103,Advik,Joshi,3,Class 6,A,2014-07-02,Male,Harish Joshi,Father,+919810000011,Sector 4 Bokaro
+ADM-2026-104,Kavya,Sinha,4,Class 6,A,2014-08-05,Female,Savita Sinha,Mother,+919810000016,Sector 6A Bokaro
+ADM-2026-105,Dhruv,Sharma,5,Class 6,A,2014-09-08,Male,Vikram Sharma,Father,+919810000021,Sector 4 Bokaro
+ADM-2026-106,Sara,Patel,6,Class 6,A,2014-10-11,Female,Ashok Patel,Father,+919810000026,Sector 6A Bokaro
+ADM-2026-107,Ritvik,Joshi,7,Class 6,A,2014-11-14,Male,Harish Joshi,Father,+919810000031,Sector 4 Bokaro
+ADM-2026-108,Pooja,Sharma,8,Class 6,A,2014-12-17,Female,Vikram Sharma,Father,+919810000041,Sector 4 Bokaro
+ADM-2026-109,Karan,Joshi,9,Class 6,A,2014-01-20,Male,Harish Joshi,Father,+919810000051,Sector 4 Bokaro
+ADM-2026-110,Tanvi,Sharma,10,Class 6,A,2014-02-23,Female,Vikram Sharma,Father,+919810000061,Sector 4 Bokaro
+ADM-2026-111,Yash,Joshi,11,Class 6,A,2014-03-26,Male,Harish Joshi,Father,+919810000071,Sector 4 Bokaro
+ADM-2026-112,Shreya,Sharma,12,Class 6,A,2014-04-01,Female,Vikram Sharma,Father,+919810000081,Sector 4 Bokaro
+ADM-2026-113,Dev,Joshi,13,Class 6,A,2014-05-04,Male,Harish Joshi,Father,+919810000091,Sector 4 Bokaro
+ADM-2026-114,Nandini,Sharma,14,Class 6,A,2014-06-07,Female,Vikram Sharma,Father,+919810000101,Sector 4 Bokaro
+ADM-2026-115,Ansh,Joshi,15,Class 6,A,2014-07-10,Male,Harish Joshi,Father,+919810000111,Sector 4 Bokaro
+ADM-2026-116,Kriti,Sharma,16,Class 6,A,2014-08-13,Female,Vikram Sharma,Father,+919810000121,Sector 4 Bokaro
+ADM-2026-117,Lakshya,Joshi,17,Class 6,A,2014-09-16,Male,Harish Joshi,Father,+919810000131,Sector 4 Bokaro
+ADM-2026-118,Ishita,Sharma,18,Class 6,A,2014-10-19,Female,Vikram Sharma,Father,+919810000141,Sector 4 Bokaro
+ADM-2026-119,Tanmay,Joshi,19,Class 6,A,2014-11-22,Male,Harish Joshi,Father,+919810000151,Sector 4 Bokaro
+ADM-2026-120,Palak,Sharma,20,Class 6,A,2014-12-25,Female,Vikram Sharma,Father,+919810000161,Sector 4 Bokaro
+ADM-2026-121,Aarav,Gupta,1,Class 7,A,2013-01-28,Male,Sandeep Gupta,Father,+919810000003,Sector 2B Bokaro
+ADM-2026-122,Ananya,Patel,2,Class 7,A,2013-02-03,Female,Ashok Patel,Father,+919810000006,Sector 6A Bokaro
+ADM-2026-123,Aditya,Joshi,3,Class 7,A,2013-03-06,Male,Harish Joshi,Father,+919810000011,Sector 4 Bokaro
+ADM-2026-124,Saanvi,Sinha,4,Class 7,A,2013-04-09,Female,Savita Sinha,Mother,+919810000016,Sector 6A Bokaro
+ADM-2026-125,Arjun,Sharma,5,Class 7,A,2013-05-12,Male,Vikram Sharma,Father,+919810000021,Sector 4 Bokaro
+ADM-2026-126,Myra,Patel,6,Class 7,A,2013-06-15,Female,Ashok Patel,Father,+919810000026,Sector 6A Bokaro
+ADM-2026-127,Reyansh,Kulkarni,7,Class 7,A,2013-07-18,Male,Shilpa Kulkarni,Mother,+919810000032,Sector 1C Bokaro
+ADM-2026-128,Ira,Verma,8,Class 7,A,2013-08-21,Female,Rajiv Verma,Father,+919810000042,Sector 1C Bokaro
+ADM-2026-129,Krishna,Kulkarni,9,Class 7,A,2013-09-24,Male,Shilpa Kulkarni,Mother,+919810000052,Sector 1C Bokaro
+ADM-2026-130,Kiara,Verma,10,Class 7,A,2013-10-27,Female,Rajiv Verma,Father,+919810000062,Sector 1C Bokaro
+ADM-2026-131,Shaurya,Kulkarni,11,Class 7,A,2013-11-02,Male,Shilpa Kulkarni,Mother,+919810000072,Sector 1C Bokaro
+ADM-2026-132,Prisha,Verma,12,Class 7,A,2013-12-05,Female,Rajiv Verma,Father,+919810000082,Sector 1C Bokaro
+ADM-2026-133,Advik,Kulkarni,13,Class 7,A,2013-01-08,Male,Shilpa Kulkarni,Mother,+919810000092,Sector 1C Bokaro
+ADM-2026-134,Kavya,Verma,14,Class 7,A,2013-02-11,Female,Rajiv Verma,Father,+919810000102,Sector 1C Bokaro
+ADM-2026-135,Dhruv,Kulkarni,15,Class 7,A,2013-03-14,Male,Shilpa Kulkarni,Mother,+919810000112,Sector 1C Bokaro
+ADM-2026-136,Sara,Verma,16,Class 7,A,2013-04-17,Female,Rajiv Verma,Father,+919810000122,Sector 1C Bokaro
+ADM-2026-137,Ritvik,Kulkarni,17,Class 7,A,2013-05-20,Male,Shilpa Kulkarni,Mother,+919810000132,Sector 1C Bokaro
+ADM-2026-138,Pooja,Verma,18,Class 7,A,2013-06-23,Female,Rajiv Verma,Father,+919810000142,Sector 1C Bokaro
+ADM-2026-139,Karan,Kulkarni,19,Class 7,A,2013-07-26,Male,Shilpa Kulkarni,Mother,+919810000152,Sector 1C Bokaro
+ADM-2026-140,Tanvi,Verma,20,Class 7,A,2013-08-01,Female,Rajiv Verma,Father,+919810000162,Sector 1C Bokaro
+ADM-2026-141,Yash,Gupta,1,Class 8,A,2012-09-04,Male,Sandeep Gupta,Father,+919810000003,Sector 2B Bokaro
+ADM-2026-142,Shreya,Mishra,2,Class 8,A,2012-10-07,Female,Dinesh Mishra,Father,+919810000007,Sector 8B Bokaro
+ADM-2026-143,Dev,Kulkarni,3,Class 8,A,2012-11-10,Male,Shilpa Kulkarni,Mother,+919810000012,Sector 1C Bokaro
+ADM-2026-144,Nandini,Thakur,4,Class 8,A,2012-12-13,Female,Abhishek Thakur,Father,+919810000017,Sector 8B Bokaro
+ADM-2026-145,Ansh,Verma,5,Class 8,A,2012-01-16,Male,Rajiv Verma,Father,+919810000022,Sector 1C Bokaro
+ADM-2026-146,Kriti,Mishra,6,Class 8,A,2012-02-19,Female,Dinesh Mishra,Father,+919810000027,Sector 8B Bokaro
+ADM-2026-147,Lakshya,Nair,7,Class 8,A,2012-03-22,Male,Pankaj Nair,Father,+919810000033,Sector 2B Bokaro
+ADM-2026-148,Ishita,Gupta,8,Class 8,A,2012-04-25,Female,Sandeep Gupta,Father,+919810000043,Sector 2B Bokaro
+ADM-2026-149,Tanmay,Nair,9,Class 8,A,2012-05-28,Male,Pankaj Nair,Father,+919810000053,Sector 2B Bokaro
+ADM-2026-150,Palak,Gupta,10,Class 8,A,2012-06-03,Female,Sandeep Gupta,Father,+919810000063,Sector 2B Bokaro
+ADM-2026-151,Aarav,Nair,11,Class 8,A,2012-07-06,Male,Pankaj Nair,Father,+919810000073,Sector 2B Bokaro
+ADM-2026-152,Ananya,Gupta,12,Class 8,A,2012-08-09,Female,Sandeep Gupta,Father,+919810000083,Sector 2B Bokaro
+ADM-2026-153,Aditya,Nair,13,Class 8,A,2012-09-12,Male,Pankaj Nair,Father,+919810000093,Sector 2B Bokaro
+ADM-2026-154,Saanvi,Gupta,14,Class 8,A,2012-10-15,Female,Sandeep Gupta,Father,+919810000103,Sector 2B Bokaro
+ADM-2026-155,Arjun,Nair,15,Class 8,A,2012-11-18,Male,Pankaj Nair,Father,+919810000113,Sector 2B Bokaro
+ADM-2026-156,Myra,Gupta,16,Class 8,A,2012-12-21,Female,Sandeep Gupta,Father,+919810000123,Sector 2B Bokaro
+ADM-2026-157,Reyansh,Nair,17,Class 8,A,2012-01-24,Male,Pankaj Nair,Father,+919810000133,Sector 2B Bokaro
+ADM-2026-158,Ira,Gupta,18,Class 8,A,2012-02-27,Female,Sandeep Gupta,Father,+919810000143,Sector 2B Bokaro
+ADM-2026-159,Krishna,Nair,19,Class 8,A,2012-03-02,Male,Pankaj Nair,Father,+919810000153,Sector 2B Bokaro
+ADM-2026-160,Kiara,Gupta,20,Class 8,A,2012-04-05,Female,Sandeep Gupta,Father,+919810000163,Sector 2B Bokaro
+ADM-2026-161,Shaurya,Gupta,1,Class 9,A,2011-05-08,Male,Sandeep Gupta,Father,+919810000003,Sector 2B Bokaro
+ADM-2026-162,Prisha,Mishra,2,Class 9,A,2011-06-11,Female,Dinesh Mishra,Father,+919810000007,Sector 8B Bokaro
+ADM-2026-163,Advik,Kulkarni,3,Class 9,A,2011-07-14,Male,Shilpa Kulkarni,Mother,+919810000012,Sector 1C Bokaro
+ADM-2026-164,Kavya,Thakur,4,Class 9,A,2011-08-17,Female,Abhishek Thakur,Father,+919810000017,Sector 8B Bokaro
+ADM-2026-165,Dhruv,Verma,5,Class 9,A,2011-09-20,Male,Rajiv Verma,Father,+919810000022,Sector 1C Bokaro
+ADM-2026-166,Sara,Mishra,6,Class 9,A,2011-10-23,Female,Dinesh Mishra,Father,+919810000027,Sector 8B Bokaro
+ADM-2026-167,Ritvik,Iyer,7,Class 9,A,2011-11-26,Male,Alok Iyer,Father,+919810000034,Sector 3A Bokaro
+ADM-2026-168,Pooja,Singh,8,Class 9,A,2011-12-01,Female,Meera Singh,Mother,+919810000044,Sector 3A Bokaro
+ADM-2026-169,Karan,Iyer,9,Class 9,A,2011-01-04,Male,Alok Iyer,Father,+919810000054,Sector 3A Bokaro
+ADM-2026-170,Tanvi,Singh,10,Class 9,A,2011-02-07,Female,Meera Singh,Mother,+919810000064,Sector 3A Bokaro
+ADM-2026-171,Yash,Iyer,11,Class 9,A,2011-03-10,Male,Alok Iyer,Father,+919810000074,Sector 3A Bokaro
+ADM-2026-172,Shreya,Singh,12,Class 9,A,2011-04-13,Female,Meera Singh,Mother,+919810000084,Sector 3A Bokaro
+ADM-2026-173,Dev,Iyer,13,Class 9,A,2011-05-16,Male,Alok Iyer,Father,+919810000094,Sector 3A Bokaro
+ADM-2026-174,Nandini,Singh,14,Class 9,A,2011-06-19,Female,Meera Singh,Mother,+919810000104,Sector 3A Bokaro
+ADM-2026-175,Ansh,Iyer,15,Class 9,A,2011-07-22,Male,Alok Iyer,Father,+919810000114,Sector 3A Bokaro
+ADM-2026-176,Kriti,Singh,16,Class 9,A,2011-08-25,Female,Meera Singh,Mother,+919810000124,Sector 3A Bokaro
+ADM-2026-177,Lakshya,Iyer,17,Class 9,A,2011-09-28,Male,Alok Iyer,Father,+919810000134,Sector 3A Bokaro
+ADM-2026-178,Ishita,Singh,18,Class 9,A,2011-10-03,Female,Meera Singh,Mother,+919810000144,Sector 3A Bokaro
+ADM-2026-179,Tanmay,Iyer,19,Class 9,A,2011-11-06,Male,Alok Iyer,Father,+919810000154,Sector 3A Bokaro
+ADM-2026-180,Palak,Singh,20,Class 9,A,2011-12-09,Female,Meera Singh,Mother,+919810000164,Sector 3A Bokaro
+ADM-2026-181,Aarav,Singh,1,Class 10,A,2010-01-12,Male,Meera Singh,Mother,+919810000004,Sector 3A Bokaro
+ADM-2026-182,Ananya,Pandey,2,Class 10,A,2010-02-15,Female,Suman Pandey,Mother,+919810000008,Sector 9D Bokaro
+ADM-2026-183,Aditya,Nair,3,Class 10,A,2010-03-18,Male,Pankaj Nair,Father,+919810000013,Sector 2B Bokaro
+ADM-2026-184,Saanvi,Chauhan,4,Class 10,A,2010-04-21,Female,Tarun Chauhan,Father,+919810000018,Sector 9D Bokaro
+ADM-2026-185,Arjun,Gupta,5,Class 10,A,2010-05-24,Male,Sandeep Gupta,Father,+919810000023,Sector 2B Bokaro
+ADM-2026-186,Myra,Pandey,6,Class 10,A,2010-06-27,Female,Suman Pandey,Mother,+919810000028,Sector 9D Bokaro
+ADM-2026-187,Reyansh,Rao,7,Class 10,A,2010-07-02,Male,Nitin Rao,Father,+919810000035,Sector 5C Bokaro
+ADM-2026-188,Ira,Kumar,8,Class 10,A,2010-08-05,Female,Rakesh Kumar,Father,+919810000045,Sector 5C Bokaro
+ADM-2026-189,Krishna,Rao,9,Class 10,A,2010-09-08,Male,Nitin Rao,Father,+919810000055,Sector 5C Bokaro
+ADM-2026-190,Kiara,Kumar,10,Class 10,A,2010-10-11,Female,Rakesh Kumar,Father,+919810000065,Sector 5C Bokaro
+ADM-2026-191,Shaurya,Rao,11,Class 10,A,2010-11-14,Male,Nitin Rao,Father,+919810000075,Sector 5C Bokaro
+ADM-2026-192,Prisha,Kumar,12,Class 10,A,2010-12-17,Female,Rakesh Kumar,Father,+919810000085,Sector 5C Bokaro
+ADM-2026-193,Advik,Rao,13,Class 10,A,2010-01-20,Male,Nitin Rao,Father,+919810000095,Sector 5C Bokaro
+ADM-2026-194,Kavya,Kumar,14,Class 10,A,2010-02-23,Female,Rakesh Kumar,Father,+919810000105,Sector 5C Bokaro
+ADM-2026-195,Dhruv,Rao,15,Class 10,A,2010-03-26,Male,Nitin Rao,Father,+919810000115,Sector 5C Bokaro
+ADM-2026-196,Sara,Kumar,16,Class 10,A,2010-04-01,Female,Rakesh Kumar,Father,+919810000125,Sector 5C Bokaro
+ADM-2026-197,Ritvik,Rao,17,Class 10,A,2010-05-04,Male,Nitin Rao,Father,+919810000135,Sector 5C Bokaro
+ADM-2026-198,Pooja,Kumar,18,Class 10,A,2010-06-07,Female,Rakesh Kumar,Father,+919810000145,Sector 5C Bokaro
+ADM-2026-199,Karan,Rao,19,Class 10,A,2010-07-10,Male,Nitin Rao,Father,+919810000155,Sector 5C Bokaro
+ADM-2026-200,Tanvi,Kumar,20,Class 10,A,2010-08-13,Female,Rakesh Kumar,Father,+919810000165,Sector 5C Bokaro

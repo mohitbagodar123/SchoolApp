@@ -25,4 +25,19 @@ public class PrincipalPermissionsTests
     {
         Permissions.IsGranted("Principal", permission).Should().BeTrue();
     }
+
+    [Theory]
+    [InlineData(Permissions.ImportRun)]
+    [InlineData(Permissions.SensitiveRead)]
+    [InlineData(Permissions.AttendanceMark)]
+    [InlineData(Permissions.AttendanceEditAfterCutoff)]
+    [InlineData(Permissions.MarksReopen)]
+    [InlineData(Permissions.HomeworkPublish)]
+    [InlineData(Permissions.MessagesSendSection)]
+    [InlineData(Permissions.MessagesSendSchool)]
+    [InlineData(Permissions.MessagesStats)]
+    public void PrincipalRole_ShouldBeGrantedSchoolAdminOperationalPermissions(string permission)
+    {
+        Permissions.IsGranted("Principal", permission).Should().BeTrue();
+    }
 }

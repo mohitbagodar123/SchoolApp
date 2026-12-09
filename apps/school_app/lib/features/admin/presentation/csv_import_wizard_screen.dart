@@ -90,16 +90,31 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
     }
   }
 
+  Future<Uint8List> _readPickedFileBytes(PlatformFile file) async {
+    try {
+      final bytes = await file.readAsBytes();
+      if (bytes.isNotEmpty) return bytes;
+    } catch (_) {}
+    try {
+      final xBytes = await file.xFile.readAsBytes();
+      if (xBytes.isNotEmpty) return xBytes;
+    } catch (_) {}
+    final chunks = <int>[];
+    await for (final chunk in file.readAsByteStream()) {
+      chunks.addAll(chunk);
+    }
+    return Uint8List.fromList(chunks);
+  }
+
   Future<void> _pickCsvFile() async {
     try {
-      final files = await FilePicker.pickFiles(
+      final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const ['csv'],
       );
-      if (files.isEmpty) return;
+      if (file == null) return;
 
-      final file = files.first;
-      final bytes = await file.readAsBytes();
+      final bytes = await _readPickedFileBytes(file);
       if (bytes.isEmpty) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(

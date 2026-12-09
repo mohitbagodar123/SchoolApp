@@ -202,9 +202,10 @@ public class GetLinkedChildrenForParentQueryHandler : IQueryHandler<GetLinkedChi
 
         var cleanMobile = IndianMobileNormalizer.Normalize(query.Mobile);
 
-        // Enforce caller-owned mobile lookup unless caller is SchoolAdmin or SuperAdmin
+        // Enforce caller-owned mobile lookup unless caller is SchoolAdmin, Principal, or SuperAdmin
         if (_currentUser is { IsAuthenticated: true } &&
             !string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(_currentUser.Role, "Principal", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(_currentUser.Role, "SuperAdmin", StringComparison.OrdinalIgnoreCase))
         {
             var userMobile = _currentUser.UserId.HasValue && _userDirectory is not null

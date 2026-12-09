@@ -1,0 +1,21 @@
+EmployeeCode,FirstName,LastName,Email,Mobile,Role,Designation
+EMP-001,Sunita,Sharma,sunita.sharma@school.edu.in,+919876540001,Teacher,Senior Class Teacher
+EMP-002,Rajesh,Verma,rajesh.verma@school.edu.in,+919876540002,Principal,Principal
+EMP-003,Anil,Kulkarni,anil.kulkarni@school.edu.in,+919876540003,SchoolAdmin,School Administrator
+EMP-004,Meena,Gupta,meena.gupta@school.edu.in,+919876540004,Accountant,Senior Accountant
+EMP-005,Prakash,Joshi,prakash.joshi@school.edu.in,+919876540005,Librarian,Head Librarian
+EMP-006,Kavita,Nair,kavita.nair@school.edu.in,+919876540006,Clerk,Office Clerk
+EMP-007,Amit,Tiwari,amit.tiwari@school.edu.in,+919876540007,Teacher,TGT Mathematics
+EMP-008,Priya,Singh,priya.singh@school.edu.in,+919876540008,Teacher,TGT Science
+EMP-009,Suresh,Pandey,suresh.pandey@school.edu.in,+919876540009,Teacher,TGT Hindi
+EMP-010,Neha,Agarwal,neha.agarwal@school.edu.in,+919876540010,Teacher,TGT English
+EMP-011,Vikash,Mishra,vikash.mishra@school.edu.in,+919876540011,Teacher,TGT Social Studies
+EMP-012,Pooja,Chauhan,pooja.chauhan@school.edu.in,+919876540012,Teacher,PRT Primary
+EMP-013,Ramesh,Yadav,ramesh.yadav@school.edu.in,+919876540013,Teacher,PRT Primary
+EMP-014,Anjali,Deshmukh,anjali.deshmukh@school.edu.in,+919876540014,Teacher,Computer Science Teacher
+EMP-015,Deepak,Kumar,deepak.kumar@school.edu.in,+919876540015,Teacher,Physical Education Teacher
+EMP-016,Shweta,Patel,shweta.patel@school.edu.in,+919876540016,Teacher,PGT Physics
+EMP-017,Manoj,Sinha,manoj.sinha@school.edu.in,+919876540017,Teacher,PGT Chemistry
+EMP-018,Rekha,Iyer,rekha.iyer@school.edu.in,+919876540018,Teacher,PGT Biology
+EMP-019,Sanjay,Thakur,sanjay.thakur@school.edu.in,+919876540019,Teacher,Art & Craft Teacher
+EMP-020,Geeta,Rao,geeta.rao@school.edu.in,+919876540020,Teacher,Music Teacher
