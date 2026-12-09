@@ -401,7 +401,8 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
   }
 
   bool _canManageFees() {
-    return ref.read(authProvider).isAdmin;
+    final auth = ref.read(authProvider);
+    return auth.isAdmin || auth.role?.toLowerCase() == 'accountant';
   }
 
   Future<void> _payViaUpi(Map<String, dynamic> inv) async {
@@ -460,7 +461,10 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                 } catch (e) {
                   if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Verification error: $e'), backgroundColor: AppColors.error),
+                    SnackBar(
+                      content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to verify UPI payment.')),
+                      backgroundColor: AppColors.error,
+                    ),
                   );
                 }
               }
@@ -469,7 +473,10 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('UPI intent failed: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to initiate UPI payment.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -516,7 +523,10 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to record counter payment.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -584,19 +594,39 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
   }
 
   Future<void> _sendReminders() async {
+    if (ref.read(authProvider).isDemoMode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demo: Payment reminders queued for due invoices.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      return;
+    }
+
     try {
       final res = await ref.read(apiClientProvider).dispatchFeeReminders();
       if (!mounted) return;
+      final queued = (res['remindersQueued'] as num?)?.toInt() ??
+          (res['dispatchedReminders'] as num?)?.toInt() ??
+          0;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Reminders dispatched: ${res['dispatchedReminders']} app notifications queued.'),
-          backgroundColor: AppColors.success,
+          content: Text(
+            queued == 0
+                ? 'No due or overdue invoices found for payment reminders.'
+                : 'Reminders dispatched: $queued app notification(s) queued.',
+          ),
+          backgroundColor: queued == 0 ? AppColors.info : AppColors.success,
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Reminder dispatch failed: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to send payment reminders.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -633,14 +663,21 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
       final added = (res['totalLateFeeAdded'] as num?)?.toDouble() ?? 0;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Late fees applied to $updated invoice(s) (+₹${added.toStringAsFixed(0)}).'),
-          backgroundColor: AppColors.success,
+          content: Text(
+            updated == 0
+                ? 'No overdue invoices eligible for late fees.'
+                : 'Late fees applied to $updated invoice(s) (+₹${added.toStringAsFixed(0)}).',
+          ),
+          backgroundColor: updated == 0 ? AppColors.info : AppColors.success,
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to apply late fees: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to apply overdue late fees.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -688,7 +725,10 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to create fee structure: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to create fee structure.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -734,7 +774,10 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update fee structure: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to update fee structure.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -758,7 +801,10 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to remove fee structure: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to remove fee structure.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -790,7 +836,10 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Publish failed: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to publish fee invoices.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }

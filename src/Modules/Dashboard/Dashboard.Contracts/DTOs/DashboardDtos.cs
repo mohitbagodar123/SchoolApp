@@ -66,7 +66,8 @@ public record PlatformSchoolSummaryDto(
     string Status,
     int StudentCount,
     int ActiveUserCount,
-    DateTimeOffset? LastActivityAt);
+    DateTimeOffset? LastActivityAt,
+    int MaxStudents = 1500);
 
 public record PlatformOverviewDto(
     int TotalSchools,

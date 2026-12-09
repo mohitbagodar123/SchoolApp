@@ -9,5 +9,7 @@ public interface IStudentDirectory
     Task<List<StudentSummaryDto>> GetStudentsByClassAsync(Guid tenantId, Guid classRoomId, CancellationToken cancellationToken = default)
         => Task.FromResult(new List<StudentSummaryDto>());
     Task<int> GetActiveStudentCountAsync(Guid tenantId, CancellationToken cancellationToken = default);
+    Task<Dictionary<Guid, int>> GetActiveStudentCountsByTenantAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(new Dictionary<Guid, int>());
     Task<int> GetActiveStaffCountAsync(Guid tenantId, CancellationToken cancellationToken = default);
 }

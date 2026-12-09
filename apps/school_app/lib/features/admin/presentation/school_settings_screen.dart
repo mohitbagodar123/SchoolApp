@@ -9,6 +9,8 @@ import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/utils/image_bytes_validator.dart';
 import '../../../core/widgets/signature_capture_dialog.dart';
+import '../../timetable/models/timetable_item.dart';
+import '../../timetable/presentation/widgets/timetable_schedule_config_dialog.dart';
 
 class SchoolSettingsScreen extends ConsumerStatefulWidget {
   const SchoolSettingsScreen({super.key});
@@ -664,6 +666,68 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                           ),
                         );
                       }),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Timetable & Session Schedule Card
+              Card(
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: context.borderColor),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.schedule_outlined, color: AppColors.primary, size: 28),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Timetable & Session Schedule',
+                              style: AppTypography.titleMedium,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Configure school period timings, breaks, working days, and switch between Regular & Morning / Summer sessions.',
+                              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.tune, size: 18),
+                        label: const Text('Configure'),
+                        onPressed: () async {
+                          try {
+                            final raw = await ref.read(apiClientProvider).getTimetableSchedules();
+                            final schedules = raw
+                                .whereType<Map<String, dynamic>>()
+                                .map(TimetableScheduleProfileItem.fromJson)
+                                .toList();
+                            if (!context.mounted) return;
+                            await showDialog<bool>(
+                              context: context,
+                              builder: (_) => TimetableScheduleConfigDialog(schedules: schedules),
+                            );
+                          } catch (e) {
+                            if (context.mounted) {
+                              ErrorPresenter.showSnackBar(
+                                context,
+                                e,
+                                fallback: 'Unable to load timetable schedules.',
+                              );
+                            }
+                          }
+                        },
+                      ),
                     ],
                   ),
                 ),

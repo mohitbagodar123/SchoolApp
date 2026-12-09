@@ -34,6 +34,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
   final _principalEmailCtrl = TextEditingController();
   final _principalMobileCtrl = TextEditingController();
   final _principalTempPasswordCtrl = TextEditingController();
+  final _maxStudentsCtrl = TextEditingController(text: '1500');
   String _selectedBoard = 'CBSE';
 
   // Step 2: Academic Year
@@ -62,6 +63,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
     _principalEmailCtrl.dispose();
     _principalMobileCtrl.dispose();
     _principalTempPasswordCtrl.dispose();
+    _maxStudentsCtrl.dispose();
     _academicYearCtrl.dispose();
     _startDateCtrl.dispose();
     _endDateCtrl.dispose();
@@ -77,7 +79,7 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
         code: _schoolCodeCtrl.text.trim(),
         board: _selectedBoard,
         timeZone: 'Asia/Kolkata',
-        maxStudents: 1500,
+        maxStudents: int.tryParse(_maxStudentsCtrl.text.trim()) ?? 1500,
         contactEmail: _emailCtrl.text.trim(),
         contactMobile: _phoneCtrl.text.replaceAll(' ', ''),
         principalName: _principalNameCtrl.text.trim(),
@@ -322,6 +324,20 @@ class _SchoolOnboardingWizardScreenState extends ConsumerState<SchoolOnboardingW
                       decoration: const InputDecoration(
                         labelText: 'Affiliation / Registration No.',
                         border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _maxStudentsCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: AppInputFormatters.digitsOnly(maxLength: 6),
+                      validator: AppValidators.numberRange(l10n, 10, 50000),
+                      decoration: const InputDecoration(
+                        labelText: 'Max Student Capacity *',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.groups_outlined),
                       ),
                     ),
                   ),

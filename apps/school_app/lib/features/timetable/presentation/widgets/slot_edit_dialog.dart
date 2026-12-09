@@ -17,6 +17,8 @@ class SlotEditDialog extends ConsumerStatefulWidget {
   final TimetableSlotItem? existingSlot;
   final List<SubjectItem> subjects;
   final List<StaffItem> teachers;
+  final String? defaultStartTime;
+  final String? defaultEndTime;
 
   const SlotEditDialog({
     super.key,
@@ -28,6 +30,8 @@ class SlotEditDialog extends ConsumerStatefulWidget {
     this.existingSlot,
     required this.subjects,
     required this.teachers,
+    this.defaultStartTime,
+    this.defaultEndTime,
   });
 
   @override
@@ -58,8 +62,10 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
     } else {
       if (widget.subjects.isNotEmpty) _selectedSubjectId = widget.subjects.first.id;
       if (widget.teachers.isNotEmpty) _selectedTeacherId = widget.teachers.first.id;
-      _startTimeController.text = _getDefaultStartTime(widget.periodNumber);
-      _endTimeController.text = _getDefaultEndTime(widget.periodNumber);
+      _startTimeController.text =
+          widget.defaultStartTime ?? _getDefaultStartTime(widget.periodNumber);
+      _endTimeController.text =
+          widget.defaultEndTime ?? _getDefaultEndTime(widget.periodNumber);
       _roomNumberController.text = 'Room 101';
     }
   }

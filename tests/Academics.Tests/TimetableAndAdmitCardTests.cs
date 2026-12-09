@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using School.Academics.Application.Commands.Timetable;
 using School.Academics.Application.Queries.AdmitCards;
+using School.Academics.Application.Queries.Timetable;
 using School.Academics.Contracts.DTOs;
 using School.Academics.Domain.Entities;
 using School.Academics.Domain.Enums;
@@ -223,6 +224,60 @@ public class TimetableAndAdmitCardTests
         idCard.AdmissionNumber.Should().Be("DPS/2026/001");
         idCard.RollNumber.Should().Be("101");
         idCard.SchoolName.Should().Be("Delhi Public School");
+    }
+
+    [Fact]
+    public async Task GetTimetableSchedules_ShouldSeedRegularAndMorningDefaults_WhenNoneExist()
+    {
+        var (db, _, tenantContext) = TestContextFactory.CreateInMemory();
+        var handler = new GetTimetableSchedulesQueryHandler(db, tenantContext);
+
+        var result = await handler.HandleAsync(new GetTimetableSchedulesQuery());
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().HaveCount(2);
+        result.Value.Should().Contain(s => s.SessionType == "Regular" && s.IsActive);
+        result.Value.Should().Contain(s => s.SessionType == "Morning" && !s.IsActive);
+    }
+
+    [Fact]
+    public async Task ActivateTimetableSchedule_ShouldUpdateProjectedSectionTimetableTimes()
+    {
+        var (db, _, tenantContext) = TestContextFactory.CreateInMemory();
+        var schedulesHandler = new GetTimetableSchedulesQueryHandler(db, tenantContext);
+        var schedulesResult = await schedulesHandler.HandleAsync(new GetTimetableSchedulesQuery());
+        var morningProfile = schedulesResult.Value.Single(s => s.SessionType == "Morning");
+
+        var sectionId = Guid.CreateVersion7();
+        var slotHandler = new UpsertTimetableSlotCommandHandler(db, tenantContext);
+        await slotHandler.HandleAsync(new UpsertTimetableSlotCommand(
+            null,
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            sectionId,
+            DayOfWeek.Monday,
+            1,
+            "08:30",
+            "09:15",
+            Guid.CreateVersion7(),
+            "Science",
+            "086",
+            Guid.CreateVersion7(),
+            "Anita Verma",
+            "Lab 1"));
+
+        var activateHandler = new ActivateTimetableScheduleCommandHandler(db, tenantContext);
+        var activateResult = await activateHandler.HandleAsync(new ActivateTimetableScheduleCommand(morningProfile.Id));
+        activateResult.IsSuccess.Should().BeTrue();
+        activateResult.Value.IsActive.Should().BeTrue();
+
+        var queryHandler = new GetSectionTimetableQueryHandler(db, tenantContext);
+        var slotsResult = await queryHandler.HandleAsync(new GetSectionTimetableQuery(sectionId));
+
+        slotsResult.IsSuccess.Should().BeTrue();
+        slotsResult.Value.Should().ContainSingle();
+        slotsResult.Value[0].StartTime.Should().Be("07:30");
+        slotsResult.Value[0].EndTime.Should().Be("08:05");
     }
 }
 

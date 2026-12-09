@@ -105,6 +105,19 @@ public class StudentDirectoryService : IStudentDirectory
             .CountAsync(s => s.TenantId == tenantId && s.IsActive && s.DeletedAt == null, cancellationToken);
     }
 
+    public async Task<Dictionary<Guid, int>> GetActiveStudentCountsByTenantAsync(CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Active Student counts by tenant lookup");
+
+        return await _db.Students
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(s => s.IsActive && s.DeletedAt == null)
+            .GroupBy(s => s.TenantId)
+            .Select(g => new { TenantId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.TenantId, x => x.Count, cancellationToken);
+    }
+
     public async Task<int> GetActiveStaffCountAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         using var scope = _systemScope.Begin("Cross-module Active Staff count lookup");

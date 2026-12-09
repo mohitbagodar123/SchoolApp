@@ -12,17 +12,28 @@ public class PlatformConsoleTests
     public async Task GetPlatformOverview_ShouldAggregateSchoolCounts_PLT001()
     {
         // Arrange
+        var school1Id = Guid.NewGuid();
+        var school2Id = Guid.NewGuid();
+        var school3Id = Guid.NewGuid();
         var mockTenant = new MockTenantService
         {
             Schools =
             [
-                new SchoolDto(Guid.NewGuid(), "DPS Delhi", "DPS01", "CBSE", "Asia/Kolkata", ["en"], "Active", null, 1200, "info@dps.edu", "9876543210", DateTimeOffset.UtcNow),
-                new SchoolDto(Guid.NewGuid(), "KV Bangalore", "KV01", "CBSE", "Asia/Kolkata", ["en", "hi"], "Active", null, 800, "info@kv.edu", "9876543211", DateTimeOffset.UtcNow),
-                new SchoolDto(Guid.NewGuid(), "St. Xavier's", "STX01", "ICSE", "Asia/Kolkata", ["en"], "Suspended", "Payment overdue", 500, "info@stx.edu", "9876543212", DateTimeOffset.UtcNow)
+                new SchoolDto(school1Id, "DPS Delhi", "DPS01", "CBSE", "Asia/Kolkata", ["en"], "Active", null, 1200, "info@dps.edu", "9876543210", DateTimeOffset.UtcNow),
+                new SchoolDto(school2Id, "KV Bangalore", "KV01", "CBSE", "Asia/Kolkata", ["en", "hi"], "Active", null, 800, "info@kv.edu", "9876543211", DateTimeOffset.UtcNow),
+                new SchoolDto(school3Id, "St. Xavier's", "STX01", "ICSE", "Asia/Kolkata", ["en"], "Suspended", "Payment overdue", 500, "info@stx.edu", "9876543212", DateTimeOffset.UtcNow)
             ]
         };
+        var mockDirectory = new MockStudentDirectory
+        {
+            StudentCountsByTenant = new Dictionary<Guid, int>
+            {
+                [school1Id] = 420,
+                [school2Id] = 310,
+            }
+        };
 
-        var handler = new GetPlatformOverviewQueryHandler(mockTenant);
+        var handler = new GetPlatformOverviewQueryHandler(mockTenant, mockDirectory);
 
         // Act
         var result = await handler.HandleAsync(new GetPlatformOverviewQuery());
@@ -33,11 +44,11 @@ public class PlatformConsoleTests
         overview.TotalSchools.Should().Be(3);
         overview.ActiveSchools.Should().Be(2);
         overview.SuspendedSchools.Should().Be(1);
-        overview.TotalStudents.Should().Be(2500); // 1200 + 800 + 500
+        overview.TotalStudents.Should().Be(730); // 420 + 310 + 0 (not MaxStudents)
     }
 
     [Fact]
-    public async Task GetPlatformSchools_ShouldListSchoolsWithoutStudentPII_PLT001()
+    public async Task GetPlatformSchools_ShouldListSchoolsWithActualStudentCountAndMaxStudents_PLT001()
     {
         // Arrange
         var schoolId = Guid.NewGuid();
@@ -45,11 +56,12 @@ public class PlatformConsoleTests
         {
             Schools =
             [
-                new SchoolDto(schoolId, "St. Mary School", "SMS01", "State", "Asia/Kolkata", ["en"], "Active", null, 600, "admin@stmary.edu", "9876543213", DateTimeOffset.UtcNow)
+                new SchoolDto(schoolId, "St. Mary School", "SMS01", "State", "Asia/Kolkata", ["en"], "Active", null, 1500, "admin@stmary.edu", "9876543213", DateTimeOffset.UtcNow)
             ]
         };
+        var mockDirectory = new MockStudentDirectory(); // 0 students enrolled
 
-        var handler = new GetPlatformSchoolsQueryHandler(mockTenant);
+        var handler = new GetPlatformSchoolsQueryHandler(mockTenant, mockDirectory);
 
         // Act
         var result = await handler.HandleAsync(new GetPlatformSchoolsQuery());
@@ -60,7 +72,8 @@ public class PlatformConsoleTests
         var school = result.Value[0];
         school.SchoolId.Should().Be(schoolId);
         school.SchoolName.Should().Be("St. Mary School");
-        school.StudentCount.Should().Be(600);
+        school.StudentCount.Should().Be(0);
+        school.MaxStudents.Should().Be(1500);
     }
 
     [Fact]

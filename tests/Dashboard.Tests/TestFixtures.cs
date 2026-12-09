@@ -79,10 +79,12 @@ public class MockStudentDirectory : IStudentDirectory
 {
     public int ActiveStudentCount { get; set; } = 500;
     public int ActiveStaffCount { get; set; } = 32;
+    public Dictionary<Guid, int> StudentCountsByTenant { get; set; } = new();
 
     public Task<StudentSummaryDto?> GetStudentByIdAsync(Guid tenantId, Guid studentId, CancellationToken cancellationToken = default) => Task.FromResult<StudentSummaryDto?>(null);
     public Task<List<StudentSummaryDto>> GetStudentsBySectionAsync(Guid tenantId, Guid sectionId, CancellationToken cancellationToken = default) => Task.FromResult(new List<StudentSummaryDto>());
     public Task<int> GetActiveStudentCountAsync(Guid tenantId, CancellationToken cancellationToken = default) => Task.FromResult(ActiveStudentCount);
+    public Task<Dictionary<Guid, int>> GetActiveStudentCountsByTenantAsync(CancellationToken cancellationToken = default) => Task.FromResult(StudentCountsByTenant);
     public Task<int> GetActiveStaffCountAsync(Guid tenantId, CancellationToken cancellationToken = default) => Task.FromResult(ActiveStaffCount);
 }
 

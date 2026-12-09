@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using School.Academics.Application.Common;
+using School.Academics.Application.Queries.Timetable;
 using School.Academics.Contracts.DTOs;
 using School.Academics.Domain.Entities;
 using School.SharedKernel.CQRS;
@@ -30,7 +31,7 @@ public class UpsertTimetableSlotCommandValidator : AbstractValidator<UpsertTimet
     public UpsertTimetableSlotCommandValidator()
     {
         RuleFor(x => x.SectionId).NotEmpty();
-        RuleFor(x => x.PeriodNumber).InclusiveBetween(1, 10);
+        RuleFor(x => x.PeriodNumber).InclusiveBetween(1, 12);
         RuleFor(x => x.SubjectId).NotEmpty();
         RuleFor(x => x.TeacherStaffId).NotEmpty();
         RuleFor(x => x.TeacherName).NotEmpty();
@@ -307,6 +308,240 @@ public class CancelTeacherSubstitutionCommandHandler : ICommandHandler<CancelTea
 
         sub.Status = "Cancelled";
         sub.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return Result<bool>.Success(true);
+    }
+}
+
+public record UpsertTimetableScheduleCommand(
+    Guid? Id,
+    string Name,
+    string SessionType,
+    List<int> WorkingDays,
+    List<TimetablePeriodConfigDto> Periods,
+    bool SetActive = false) : ICommand<TimetableScheduleProfileDto>;
+
+public class UpsertTimetableScheduleCommandValidator : AbstractValidator<UpsertTimetableScheduleCommand>
+{
+    public UpsertTimetableScheduleCommandValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.SessionType).NotEmpty().Must(t => t is "Regular" or "Morning" or "Custom")
+            .WithMessage("SessionType must be Regular, Morning, or Custom.");
+        RuleFor(x => x.WorkingDays).NotEmpty();
+        RuleForEach(x => x.WorkingDays).InclusiveBetween(1, 7);
+        RuleFor(x => x.Periods).NotEmpty();
+        RuleFor(x => x.Periods.Count).InclusiveBetween(1, 12);
+        RuleForEach(x => x.Periods).ChildRules(p =>
+        {
+            p.RuleFor(c => c.PeriodNumber).InclusiveBetween(1, 12);
+            p.RuleFor(c => c.Label).NotEmpty().MaximumLength(50);
+            p.RuleFor(c => c.StartTime).NotEmpty().MaximumLength(10);
+            p.RuleFor(c => c.EndTime).NotEmpty().MaximumLength(10);
+        });
+    }
+}
+
+public class UpsertTimetableScheduleCommandHandler : ICommandHandler<UpsertTimetableScheduleCommand, TimetableScheduleProfileDto>
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public UpsertTimetableScheduleCommandHandler(IAcademicsDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<TimetableScheduleProfileDto>> HandleAsync(UpsertTimetableScheduleCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<TimetableScheduleProfileDto>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var trimmedName = command.Name.Trim();
+        var duplicateName = await _db.TimetableScheduleProfiles
+            .AsNoTracking()
+            .AnyAsync(p => p.TenantId == tenantId.Value &&
+                           p.Name.ToLower() == trimmedName.ToLower() &&
+                           (!command.Id.HasValue || p.Id != command.Id.Value),
+                cancellationToken);
+
+        if (duplicateName)
+        {
+            return Result<TimetableScheduleProfileDto>.Failure(Error.Conflict("SCHEDULE_NAME_EXISTS", $"A timetable schedule named '{trimmedName}' already exists."));
+        }
+
+        var workingDaysStr = string.Join(",", command.WorkingDays.Distinct().OrderBy(d => d));
+        var now = DateTimeOffset.UtcNow;
+
+        TimetableScheduleProfile? profile = null;
+        if (command.Id.HasValue && command.Id.Value != Guid.Empty)
+        {
+            profile = await _db.TimetableScheduleProfiles
+                .Include(p => p.Periods)
+                .FirstOrDefaultAsync(p => p.Id == command.Id.Value && p.TenantId == tenantId.Value, cancellationToken);
+
+            if (profile == null)
+            {
+                return Result<TimetableScheduleProfileDto>.Failure(Error.NotFound("SCHEDULE_NOT_FOUND", "Timetable schedule profile not found."));
+            }
+        }
+
+        if (command.SetActive)
+        {
+            var others = await _db.TimetableScheduleProfiles
+                .Where(p => p.TenantId == tenantId.Value && p.IsActive)
+                .ToListAsync(cancellationToken);
+            foreach (var other in others)
+            {
+                other.IsActive = false;
+                other.UpdatedAt = now;
+            }
+        }
+
+        var periods = command.Periods
+            .OrderBy(p => p.PeriodNumber)
+            .Select((p, idx) => new TimetablePeriodConfig
+            {
+                Id = Guid.CreateVersion7(),
+                PeriodNumber = idx + 1,
+                Label = p.Label.Trim(),
+                StartTime = p.StartTime.Trim(),
+                EndTime = p.EndTime.Trim(),
+                BreakAfterLabel = string.IsNullOrWhiteSpace(p.BreakAfterLabel) ? null : p.BreakAfterLabel.Trim(),
+                BreakAfterStartTime = string.IsNullOrWhiteSpace(p.BreakAfterStartTime) ? null : p.BreakAfterStartTime.Trim(),
+                BreakAfterEndTime = string.IsNullOrWhiteSpace(p.BreakAfterEndTime) ? null : p.BreakAfterEndTime.Trim(),
+                IsLunchBreak = p.IsLunchBreak,
+            })
+            .ToList();
+
+        if (profile == null)
+        {
+            var hasAny = await _db.TimetableScheduleProfiles.AnyAsync(p => p.TenantId == tenantId.Value, cancellationToken);
+            profile = new TimetableScheduleProfile
+            {
+                Id = Guid.CreateVersion7(),
+                TenantId = tenantId.Value,
+                Name = trimmedName,
+                SessionType = command.SessionType,
+                IsActive = command.SetActive || !hasAny,
+                WorkingDays = workingDaysStr,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Periods = periods,
+            };
+            _db.TimetableScheduleProfiles.Add(profile);
+        }
+        else
+        {
+            profile.Name = trimmedName;
+            profile.SessionType = command.SessionType;
+            profile.WorkingDays = workingDaysStr;
+            if (command.SetActive)
+            {
+                profile.IsActive = true;
+            }
+            profile.UpdatedAt = now;
+            profile.Periods.Clear();
+            profile.Periods.AddRange(periods);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return Result<TimetableScheduleProfileDto>.Success(TimetableScheduleQueryHelper.MapToDto(profile));
+    }
+}
+
+public record ActivateTimetableScheduleCommand(Guid Id) : ICommand<TimetableScheduleProfileDto>;
+
+public class ActivateTimetableScheduleCommandHandler : ICommandHandler<ActivateTimetableScheduleCommand, TimetableScheduleProfileDto>
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public ActivateTimetableScheduleCommandHandler(IAcademicsDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<TimetableScheduleProfileDto>> HandleAsync(ActivateTimetableScheduleCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<TimetableScheduleProfileDto>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var profiles = await _db.TimetableScheduleProfiles
+            .Include(p => p.Periods)
+            .Where(p => p.TenantId == tenantId.Value)
+            .ToListAsync(cancellationToken);
+
+        var target = profiles.FirstOrDefault(p => p.Id == command.Id);
+        if (target == null)
+        {
+            return Result<TimetableScheduleProfileDto>.Failure(Error.NotFound("SCHEDULE_NOT_FOUND", "Timetable schedule profile not found."));
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        foreach (var p in profiles)
+        {
+            p.IsActive = p.Id == command.Id;
+            p.UpdatedAt = now;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return Result<TimetableScheduleProfileDto>.Success(TimetableScheduleQueryHelper.MapToDto(target));
+    }
+}
+
+public record DeleteTimetableScheduleCommand(Guid Id) : ICommand<bool>;
+
+public class DeleteTimetableScheduleCommandHandler : ICommandHandler<DeleteTimetableScheduleCommand, bool>
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public DeleteTimetableScheduleCommandHandler(IAcademicsDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<bool>> HandleAsync(DeleteTimetableScheduleCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<bool>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var target = await _db.TimetableScheduleProfiles
+            .FirstOrDefaultAsync(p => p.Id == command.Id && p.TenantId == tenantId.Value, cancellationToken);
+
+        if (target == null)
+        {
+            return Result<bool>.Failure(Error.NotFound("SCHEDULE_NOT_FOUND", "Timetable schedule profile not found."));
+        }
+
+        if (target.IsActive)
+        {
+            return Result<bool>.Failure(Error.Validation("CANNOT_DELETE_ACTIVE_SCHEDULE", "Activate another timetable schedule before deleting this one."));
+        }
+
+        _db.TimetableScheduleProfiles.Remove(target);
         await _db.SaveChangesAsync(cancellationToken);
 
         return Result<bool>.Success(true);

@@ -1,3 +1,110 @@
+import '../presentation/widgets/timetable_style.dart';
+
+class TimetablePeriodConfigItem {
+  final int periodNumber;
+  final String label;
+  final String startTime;
+  final String endTime;
+  final String? breakAfterLabel;
+  final String? breakAfterStartTime;
+  final String? breakAfterEndTime;
+  final bool isLunchBreak;
+
+  const TimetablePeriodConfigItem({
+    required this.periodNumber,
+    required this.label,
+    required this.startTime,
+    required this.endTime,
+    this.breakAfterLabel,
+    this.breakAfterStartTime,
+    this.breakAfterEndTime,
+    this.isLunchBreak = false,
+  });
+
+  factory TimetablePeriodConfigItem.fromJson(Map<String, dynamic> json) {
+    return TimetablePeriodConfigItem(
+      periodNumber: (json['periodNumber'] as num?)?.toInt() ?? 1,
+      label: (json['label'] ?? 'Period').toString(),
+      startTime: (json['startTime'] ?? '08:30').toString(),
+      endTime: (json['endTime'] ?? '09:15').toString(),
+      breakAfterLabel: json['breakAfterLabel']?.toString(),
+      breakAfterStartTime: json['breakAfterStartTime']?.toString(),
+      breakAfterEndTime: json['breakAfterEndTime']?.toString(),
+      isLunchBreak: json['isLunchBreak'] == true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'periodNumber': periodNumber,
+        'label': label,
+        'startTime': startTime,
+        'endTime': endTime,
+        'breakAfterLabel': breakAfterLabel,
+        'breakAfterStartTime': breakAfterStartTime,
+        'breakAfterEndTime': breakAfterEndTime,
+        'isLunchBreak': isLunchBreak,
+      };
+
+  TimetablePeriodInfo toPeriodInfo() {
+    final startMin = TimetableStyle.parseMinutes(startTime, fallback: 8 * 60 + 30);
+    final endMin = TimetableStyle.parseMinutes(endTime, fallback: startMin + 45);
+    final hasBreak = breakAfterLabel != null && breakAfterLabel!.trim().isNotEmpty;
+    final breakRange = (breakAfterStartTime != null && breakAfterEndTime != null)
+        ? '$breakAfterStartTime – $breakAfterEndTime'
+        : null;
+    return TimetablePeriodInfo(
+      periodNumber: periodNumber,
+      timeRange: '$startTime – $endTime',
+      startMinutes: startMin,
+      endMinutes: endMin,
+      breakAfterTime: hasBreak ? breakRange : null,
+      breakAfterEn: hasBreak ? breakAfterLabel : null,
+      breakAfterHi: hasBreak ? (isLunchBreak ? 'मध्याह्न अवकाश' : breakAfterLabel) : null,
+      isLunchBreak: isLunchBreak,
+    );
+  }
+}
+
+class TimetableScheduleProfileItem {
+  final String id;
+  final String name;
+  final String sessionType;
+  final bool isActive;
+  final List<int> workingDays;
+  final List<TimetablePeriodConfigItem> periods;
+
+  const TimetableScheduleProfileItem({
+    required this.id,
+    required this.name,
+    required this.sessionType,
+    required this.isActive,
+    required this.workingDays,
+    required this.periods,
+  });
+
+  factory TimetableScheduleProfileItem.fromJson(Map<String, dynamic> json) {
+    final rawDays = (json['workingDays'] as List?) ?? const [1, 2, 3, 4, 5, 6];
+    final rawPeriods = (json['periods'] as List?) ?? const [];
+    return TimetableScheduleProfileItem(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? 'Regular Session').toString(),
+      sessionType: (json['sessionType'] ?? 'Regular').toString(),
+      isActive: json['isActive'] == true,
+      workingDays: rawDays.whereType<num>().map((e) => e.toInt()).toList(),
+      periods: rawPeriods
+          .whereType<Map<String, dynamic>>()
+          .map(TimetablePeriodConfigItem.fromJson)
+          .toList()
+        ..sort((a, b) => a.periodNumber.compareTo(b.periodNumber)),
+    );
+  }
+
+  List<TimetablePeriodInfo> toPeriodInfoList() =>
+      periods.isEmpty ? TimetableStyle.periods : periods.map((p) => p.toPeriodInfo()).toList();
+
+  List<TimetableDayInfo> toDayInfoList() => TimetableStyle.daysFor(workingDays);
+}
+
 class TimetableSlotItem {
   final String id;
   final String academicYearId;

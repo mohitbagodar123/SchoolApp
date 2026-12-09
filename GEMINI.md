@@ -40,6 +40,9 @@ Each module follows clean architecture layering:
 - **Tenant Context**:
   - Injected via `TenantTransactionInterceptor` running `SELECT set_config('app.tenant_id', @tenant, true)` per transaction.
   - When unset, `current_setting('app.tenant_id', true)` returns `NULL`, causing queries on RLS tables to fail closed (0 rows returned).
+- **Database Migrations (`db/migrations/`)**:
+  - Production deployments apply numbered SQL migrations from `db/migrations/NNNN_<description>.sql` automatically via `infra/server/migrate.sh` (tracked in `platform.schema_migrations`) before `api` and `worker` start.
+  - Whenever a feature adds or modifies any database table, column, index, or RLS policy, **always** add a new idempotent `db/migrations/NNNN_<description>.sql` migration script (owned by `school_owner`, with `GRANT`s to `school_app, school_admin_bypass` and RLS `tenant_isolation` policy for tenant tables) AND keep `DatabaseInitializer.cs` in sync.
 - **Audit & Timestamps**:
   - Every tenant entity has `id` (UUIDv7), `tenant_id`, `created_at`, `updated_at`, `created_by`, `row_version` (`xmin`).
   - School facts (attendance entries, marks history, audit logs) are append-only / superseded, **never deleted**.
