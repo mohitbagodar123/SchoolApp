@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/utils/file_download_helper.dart';
+import 'csv_file_picker.dart';
 
 class CsvImportWizardScreen extends ConsumerStatefulWidget {
   final String? initialSchoolId;
@@ -108,10 +109,7 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
 
   Future<void> _pickCsvFile() async {
     try {
-      final file = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: const ['csv'],
-      );
+      final file = await pickCsvPlatformFile();
       if (file == null) return;
 
       final bytes = await _readPickedFileBytes(file);
