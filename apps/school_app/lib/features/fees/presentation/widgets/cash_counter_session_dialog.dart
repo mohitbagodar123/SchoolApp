@@ -24,6 +24,7 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
   final _notesController = TextEditingController();
   bool _loading = true;
   bool _submitting = false;
+  String? _loadError;
   Map<String, dynamic>? _activeSession;
   List<dynamic> _history = [];
 
@@ -41,7 +42,10 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     if (widget.isDemoMode) {
       setState(() {
         _activeSession = {
@@ -71,10 +75,10 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to load counter session: $e'), backgroundColor: AppColors.error),
-      );
+      setState(() {
+        _loading = false;
+        _loadError = ApiErrorMapper.toUserMessage(e, fallback: 'Unable to load counter session.');
+      });
     }
   }
 
@@ -118,7 +122,10 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
       if (!mounted) return;
       setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open counter shift: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Could not open counter shift.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -169,7 +176,10 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
       if (!mounted) return;
       setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not close counter shift: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Could not close counter shift.')),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -184,7 +194,29 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
         width: 440,
         child: _loading
             ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
-            : SingleChildScrollView(
+            : _loadError != null
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline, color: AppColors.error, size: 36),
+                        const SizedBox(height: 10),
+                        Text(
+                          _loadError!,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.bodyMedium,
+                        ),
+                        const SizedBox(height: 14),
+                        OutlinedButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh, size: 18),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  )
+                : SingleChildScrollView(
                 child: Form(
                   key: _formKey,
                   autovalidateMode: _submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
@@ -264,22 +296,23 @@ class _CashCounterSessionDialogState extends State<CashCounterSessionDialog> {
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
           child: const Text('Close'),
         ),
-        FilledButton(
-          onPressed: _submitting || _loading
-              ? null
-              : () {
-                  if (!(_formKey.currentState?.validate() ?? false)) {
-                    setState(() => _submitted = true);
-                    return;
-                  }
-                  if (active != null) {
-                    _closeSession();
-                  } else {
-                    _openSession();
-                  }
-                },
-          child: Text(active != null ? 'Close & Reconcile' : 'Open Shift'),
-        ),
+        if (_loadError == null)
+          FilledButton(
+            onPressed: _submitting || _loading
+                ? null
+                : () {
+                    if (!(_formKey.currentState?.validate() ?? false)) {
+                      setState(() => _submitted = true);
+                      return;
+                    }
+                    if (active != null) {
+                      _closeSession();
+                    } else {
+                      _openSession();
+                    }
+                  },
+            child: Text(active != null ? 'Close & Reconcile' : 'Open Shift'),
+          ),
       ],
     );
   }
