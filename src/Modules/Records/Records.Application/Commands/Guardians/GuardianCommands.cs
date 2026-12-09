@@ -201,7 +201,8 @@ public class RecordConsentCommandHandler : ICommandHandler<RecordConsentCommand,
 
         if (_currentUser is { IsAuthenticated: true })
         {
-            var isAdmin = string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase);
+            var isAdmin = string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) ||
+                          string.Equals(_currentUser.Role, "Principal", StringComparison.OrdinalIgnoreCase);
             var link = await _db.GuardianStudentLinks
                 .AsNoTracking()
                 .Include(l => l.Guardian)
@@ -292,7 +293,8 @@ public class WithdrawConsentCommandHandler : ICommandHandler<WithdrawConsentComm
         }
 
         if (_currentUser is { IsAuthenticated: true } &&
-            !string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase))
+            !string.Equals(_currentUser.Role, "SchoolAdmin", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(_currentUser.Role, "Principal", StringComparison.OrdinalIgnoreCase))
         {
             var guardian = await _db.Guardians
                 .AsNoTracking()
