@@ -39,3 +39,21 @@ public record AvailableSubstituteTeacherDto(
     string Mobile,
     int TotalPeriodsToday,
     bool IsFree);
+
+public record TimetablePeriodConfigDto(
+    int PeriodNumber,
+    string Label,
+    string StartTime,
+    string EndTime,
+    string? BreakAfterLabel,
+    string? BreakAfterStartTime,
+    string? BreakAfterEndTime,
+    bool IsLunchBreak);
+
+public record TimetableScheduleProfileDto(
+    Guid Id,
+    string Name,
+    string SessionType,
+    bool IsActive,
+    List<int> WorkingDays,
+    List<TimetablePeriodConfigDto> Periods);

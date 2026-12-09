@@ -540,6 +540,29 @@ class VidyalayaApiClient {
     await dio.delete('/api/v1/academics/timetable/slots/$slotId');
   }
 
+  Future<List<dynamic>> getTimetableSchedules() async {
+    final response = await dio.get('/api/v1/academics/timetable/schedules');
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> upsertTimetableSchedule(
+      Map<String, dynamic> payload) async {
+    final response =
+        await dio.post('/api/v1/academics/timetable/schedules', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> activateTimetableSchedule(
+      String scheduleId) async {
+    final response = await dio
+        .post('/api/v1/academics/timetable/schedules/$scheduleId/activate');
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<void> deleteTimetableSchedule(String scheduleId) async {
+    await dio.delete('/api/v1/academics/timetable/schedules/$scheduleId');
+  }
+
   Future<List<dynamic>> getTeacherSchedule(String staffId,
       {int? dayOfWeek}) async {
     final response = await dio

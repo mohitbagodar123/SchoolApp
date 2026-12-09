@@ -390,6 +390,38 @@ public static class AcademicsEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
         }).RequireAuthorization("perm:school.manage").WithName("CancelTeacherSubstitution");
 
+        timetable.MapGet("/schedules", async (IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetTimetableSchedulesQuery(), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).WithName("GetTimetableSchedules");
+
+        timetable.MapPost("/schedules", async (UpsertTimetableScheduleCommand command, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:school.manage").WithName("UpsertTimetableSchedule");
+
+        timetable.MapPost("/schedules/{id:guid}/activate", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new ActivateTimetableScheduleCommand(id), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:school.manage").WithName("ActivateTimetableSchedule");
+
+        timetable.MapDelete("/schedules/{id:guid}", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new DeleteTimetableScheduleCommand(id), ct);
+            return result.IsSuccess
+                ? Results.NoContent()
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error));
+        }).RequireAuthorization("perm:school.manage").WithName("DeleteTimetableSchedule");
+
         // Admit Cards & Student ID Cards
         var admitCards = endpoints.MapGroup("/api/v1/academics/admit-cards")
             .WithTags("AdmitCards")

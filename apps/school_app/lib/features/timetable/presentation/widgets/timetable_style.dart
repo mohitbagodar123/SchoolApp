@@ -58,6 +58,32 @@ class SubjectColorStyle {
 }
 
 abstract final class TimetableStyle {
+  static int parseMinutes(String hhMm, {int fallback = 8 * 60 + 30}) {
+    final parts = hhMm.trim().split(':');
+    if (parts.length != 2) return fallback;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return fallback;
+    return h * 60 + m;
+  }
+
+  static List<TimetableDayInfo> daysFor(List<int> workingDays) {
+    if (workingDays.isEmpty) return days;
+    final set = workingDays.toSet();
+    final filtered = allWeekDays.where((d) => set.contains(d.dayOfWeek)).toList();
+    return filtered.isEmpty ? days : filtered;
+  }
+
+  static const List<TimetableDayInfo> allWeekDays = [
+    TimetableDayInfo(dayOfWeek: 1, nameEn: 'Monday', shortEn: 'Mon', nameHi: 'सोमवार', shortHi: 'सोम'),
+    TimetableDayInfo(dayOfWeek: 2, nameEn: 'Tuesday', shortEn: 'Tue', nameHi: 'मंगलवार', shortHi: 'मंगल'),
+    TimetableDayInfo(dayOfWeek: 3, nameEn: 'Wednesday', shortEn: 'Wed', nameHi: 'बुधवार', shortHi: 'बुध'),
+    TimetableDayInfo(dayOfWeek: 4, nameEn: 'Thursday', shortEn: 'Thu', nameHi: 'गुरुवार', shortHi: 'गुरु'),
+    TimetableDayInfo(dayOfWeek: 5, nameEn: 'Friday', shortEn: 'Fri', nameHi: 'शुक्रवार', shortHi: 'शुक्र'),
+    TimetableDayInfo(dayOfWeek: 6, nameEn: 'Saturday', shortEn: 'Sat', nameHi: 'शनिवार', shortHi: 'शनि'),
+    TimetableDayInfo(dayOfWeek: 7, nameEn: 'Sunday', shortEn: 'Sun', nameHi: 'रविवार', shortHi: 'रवि'),
+  ];
+
   static const List<TimetableDayInfo> days = [
     TimetableDayInfo(dayOfWeek: 1, nameEn: 'Monday', shortEn: 'Mon', nameHi: 'सोमवार', shortHi: 'सोम'),
     TimetableDayInfo(dayOfWeek: 2, nameEn: 'Tuesday', shortEn: 'Tue', nameHi: 'मंगलवार', shortHi: 'मंगल'),

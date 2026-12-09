@@ -521,6 +521,7 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                                     final code = (s['code'] ?? '').toString();
                                     final board = (s['board'] ?? 'CBSE').toString();
                                     final studentCount = s['studentCount'] ?? 0;
+                                    final maxStudents = s['maxStudents'] ?? 1500;
                                     final activeUsers = s['activeUserCount'] ?? 0;
 
                                     return Card(
@@ -567,7 +568,7 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                                                   ),
                                                   const SizedBox(height: 4),
                                                   Text(
-                                                    '$board  •  $studentCount students  •  $activeUsers active users',
+                                                    '$board  •  $studentCount students (cap $maxStudents)  •  $activeUsers active users',
                                                     style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
                                                   ),
                                                 ],

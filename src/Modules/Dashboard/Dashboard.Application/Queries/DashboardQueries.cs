@@ -179,20 +179,23 @@ public record GetPlatformOverviewQuery : IQuery<PlatformOverviewDto>;
 public class GetPlatformOverviewQueryHandler : IQueryHandler<GetPlatformOverviewQuery, PlatformOverviewDto>
 {
     private readonly ITenantService _tenantService;
+    private readonly IStudentDirectory _studentDirectory;
 
-    public GetPlatformOverviewQueryHandler(ITenantService tenantService)
+    public GetPlatformOverviewQueryHandler(ITenantService tenantService, IStudentDirectory studentDirectory)
     {
         _tenantService = tenantService;
+        _studentDirectory = studentDirectory;
     }
 
     public async Task<Result<PlatformOverviewDto>> HandleAsync(GetPlatformOverviewQuery query, CancellationToken cancellationToken = default)
     {
         var schools = await _tenantService.GetAllSchoolsAsync(cancellationToken);
+        var studentCounts = await _studentDirectory.GetActiveStudentCountsByTenantAsync(cancellationToken);
 
         var totalSchools = schools.Count;
         var activeSchools = schools.Count(s => string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase));
         var suspendedSchools = schools.Count(s => string.Equals(s.Status, "Suspended", StringComparison.OrdinalIgnoreCase));
-        var totalStudents = schools.Sum(s => s.MaxStudents);
+        var totalStudents = schools.Sum(s => studentCounts.GetValueOrDefault(s.Id, 0));
 
         var dto = new PlatformOverviewDto(
             totalSchools,
@@ -209,15 +212,18 @@ public record GetPlatformSchoolsQuery(int Page = 1, int PageSize = 50) : IQuery<
 public class GetPlatformSchoolsQueryHandler : IQueryHandler<GetPlatformSchoolsQuery, List<PlatformSchoolSummaryDto>>
 {
     private readonly ITenantService _tenantService;
+    private readonly IStudentDirectory _studentDirectory;
 
-    public GetPlatformSchoolsQueryHandler(ITenantService tenantService)
+    public GetPlatformSchoolsQueryHandler(ITenantService tenantService, IStudentDirectory studentDirectory)
     {
         _tenantService = tenantService;
+        _studentDirectory = studentDirectory;
     }
 
     public async Task<Result<List<PlatformSchoolSummaryDto>>> HandleAsync(GetPlatformSchoolsQuery query, CancellationToken cancellationToken = default)
     {
         var schools = await _tenantService.GetAllSchoolsAsync(cancellationToken);
+        var studentCounts = await _studentDirectory.GetActiveStudentCountsByTenantAsync(cancellationToken);
 
         var page = Math.Max(1, query.Page);
         var pageSize = Math.Clamp(query.PageSize, 1, 100);
@@ -231,9 +237,10 @@ public class GetPlatformSchoolsQueryHandler : IQueryHandler<GetPlatformSchoolsQu
                 s.Code,
                 s.Board,
                 s.Status,
-                s.MaxStudents,
+                studentCounts.GetValueOrDefault(s.Id, 0),
                 0,
-                s.CreatedAt))
+                s.CreatedAt,
+                s.MaxStudents))
             .ToList();
 
         return Result<List<PlatformSchoolSummaryDto>>.Success(summaries);

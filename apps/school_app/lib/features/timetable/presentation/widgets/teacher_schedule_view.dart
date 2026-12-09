@@ -13,11 +13,15 @@ import 'timetable_style.dart';
 class TeacherScheduleView extends ConsumerStatefulWidget {
   final List<StaffItem> teachers;
   final List<ClassRoomItem> classes;
+  final List<TimetablePeriodInfo> periods;
+  final List<TimetableDayInfo> days;
 
   const TeacherScheduleView({
     super.key,
     required this.teachers,
     required this.classes,
+    this.periods = TimetableStyle.periods,
+    this.days = TimetableStyle.days,
   });
 
   @override
@@ -94,7 +98,7 @@ class _TeacherScheduleViewState extends ConsumerState<TeacherScheduleView> {
     TimetableSlotItem? targetSlot;
     var isLive = false;
 
-    for (final p in TimetableStyle.periods) {
+    for (final p in widget.periods) {
       final slot = daySlots.where((s) => s.periodNumber == p.periodNumber).firstOrNull;
       if (slot == null) continue;
       if (p.isActiveAt(nowTime)) {
@@ -142,7 +146,7 @@ class _TeacherScheduleViewState extends ConsumerState<TeacherScheduleView> {
         else if (_error != null)
           ErrorPresenter.buildBanner(context, _error!, onRetry: _loadSchedule)
         else
-          for (final period in TimetableStyle.periods) ...[
+          for (final period in widget.periods) ...[
             () {
               final slot = daySlots.where((s) => s.periodNumber == period.periodNumber).firstOrNull;
               return TeacherPeriodTile(
@@ -201,7 +205,7 @@ class _TeacherScheduleViewState extends ConsumerState<TeacherScheduleView> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: TimetableStyle.days.map((d) {
+                children: widget.days.map((d) {
                   final isSelected = _selectedDay == d.dayOfWeek;
                   final isToday = d.dayOfWeek == todayWeekday;
                   return Padding(

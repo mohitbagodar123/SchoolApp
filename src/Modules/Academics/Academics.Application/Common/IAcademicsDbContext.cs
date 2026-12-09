@@ -15,6 +15,7 @@ public interface IAcademicsDbContext
     DbSet<HomeworkAssignment> HomeworkAssignments { get; }
     DbSet<HomeworkCompletion> HomeworkCompletions { get; }
     DbSet<TimetableSlot> TimetableSlots { get; }
+    DbSet<TimetableScheduleProfile> TimetableScheduleProfiles { get; }
     DbSet<TeacherSubstitution> TeacherSubstitutions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

@@ -11,6 +11,8 @@ import '../models/timetable_item.dart';
 import 'widgets/substitutions_tab_view.dart';
 import 'widgets/teacher_schedule_view.dart';
 import 'widgets/timetable_grid_view.dart';
+import 'widgets/timetable_schedule_config_dialog.dart';
+import 'widgets/timetable_style.dart';
 
 class TimetableScreen extends ConsumerStatefulWidget {
   const TimetableScreen({super.key});
@@ -32,6 +34,16 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
 
   List<TimetableSlotItem> _slots = [];
   List<TeacherSubstitutionItem> _substitutions = [];
+  List<TimetableScheduleProfileItem> _schedules = [];
+
+  TimetableScheduleProfileItem? get _activeSchedule =>
+      _schedules.where((s) => s.isActive).firstOrNull ?? _schedules.firstOrNull;
+
+  List<TimetablePeriodInfo> get _activePeriods =>
+      _activeSchedule?.toPeriodInfoList() ?? TimetableStyle.periods;
+
+  List<TimetableDayInfo> get _activeDays =>
+      _activeSchedule?.toDayInfoList() ?? TimetableStyle.days;
 
   @override
   void initState() {
@@ -52,11 +64,13 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
         client.getAcademicClasses(),
         client.getAcademicSubjects(),
         client.getStaffList(role: 'Teacher'),
+        client.getTimetableSchedules().catchError((_) => <dynamic>[]),
       ]);
 
       final rawClasses = futures[0];
       final rawSubjects = futures[1];
       final rawStaff = futures[2];
+      final rawSchedules = futures[3];
 
       final classes = rawClasses
           .whereType<Map<String, dynamic>>()
@@ -73,9 +87,15 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
           .map((t) => StaffItem.fromJson(t))
           .toList();
 
+      final schedules = rawSchedules
+          .whereType<Map<String, dynamic>>()
+          .map(TimetableScheduleProfileItem.fromJson)
+          .toList();
+
       _classes = classes;
       _subjects = subjects;
       _teachers = teachers;
+      _schedules = schedules;
 
       if (_selectedClassId == null && classes.isNotEmpty) {
         _selectedClassId = classes.first.id;
@@ -143,6 +163,55 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     }
   }
 
+  Future<void> _switchActiveSchedule(String scheduleId) async {
+    try {
+      await ref.read(apiClientProvider).activateTimetableSchedule(scheduleId);
+      await _loadMetadata();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Active timetable session updated.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ErrorPresenter.showSnackBar(context, e, fallback: 'Unable to switch session.');
+      }
+    }
+  }
+
+  Future<void> _openScheduleConfig() async {
+    var schedules = _schedules;
+    if (schedules.isEmpty) {
+      try {
+        final raw = await ref.read(apiClientProvider).getTimetableSchedules();
+        schedules = raw
+            .whereType<Map<String, dynamic>>()
+            .map(TimetableScheduleProfileItem.fromJson)
+            .toList();
+        if (mounted) setState(() => _schedules = schedules);
+      } catch (e) {
+        if (mounted) {
+          ErrorPresenter.showSnackBar(
+            context,
+            e,
+            fallback: 'Unable to load timetable schedules.',
+          );
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (_) => TimetableScheduleConfigDialog(schedules: schedules),
+    );
+    if (changed == true) {
+      await _loadMetadata();
+    }
+  }
+
   ClassRoomItem? get _currentClass {
     for (final c in _classes) {
       if (c.id == _selectedClassId) return c;
@@ -175,6 +244,15 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
           ),
           actions: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.schedule_outlined, size: 18),
+                label: Text(isHindi ? 'सत्र एवं कालांश' : 'Setup Schedule'),
+                onPressed: _openScheduleConfig,
+              ),
+            ),
+            const SizedBox(width: 4),
             IconButton(
               icon: const Icon(Icons.refresh),
               tooltip: isHindi ? 'रीफ्रेश करें' : 'Refresh',
@@ -297,13 +375,46 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                                     borderRadius: BorderRadius.circular(AppRadius.pill),
                                   ),
                                   child: Text(
-                                    isHindi ? '${_slots.length}/48 कालांश' : '${_slots.length}/48 slots',
+                                    isHindi
+                                        ? '${_slots.length}/${_activeDays.length * _activePeriods.length} कालांश'
+                                        : '${_slots.length}/${_activeDays.length * _activePeriods.length} slots',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.primary,
                                     ),
                                   ),
+                                ),
+                                if (_schedules.isNotEmpty)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: context.backgroundColor,
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                                      border: Border.all(color: context.borderColor),
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<String>(
+                                        value: _activeSchedule?.id,
+                                        isDense: true,
+                                        items: _schedules
+                                            .map((s) => DropdownMenuItem(
+                                                  value: s.id,
+                                                  child: Text(s.name),
+                                                ))
+                                            .toList(),
+                                        onChanged: (val) {
+                                          if (val != null && val != _activeSchedule?.id) {
+                                            _switchActiveSchedule(val);
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.tune, size: 16),
+                                  label: Text(isHindi ? 'सत्र विन्यास' : 'Configure Periods'),
+                                  onPressed: _openScheduleConfig,
                                 ),
                                 if (assignedProxiesCount > 0)
                                   Container(
@@ -337,6 +448,8 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                               substitutions: _substitutions,
                               subjects: _subjects,
                               teachers: _teachers,
+                              periods: _activePeriods,
+                              days: _activeDays,
                               onRefresh: _loadSectionTimetable,
                             ),
                           ),
@@ -347,6 +460,8 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                       TeacherScheduleView(
                         teachers: _teachers,
                         classes: _classes,
+                        periods: _activePeriods,
+                        days: _activeDays,
                       ),
 
                       // Tab 3: Daily Substitutions

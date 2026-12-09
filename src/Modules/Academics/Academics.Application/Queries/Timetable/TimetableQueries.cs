@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using School.Academics.Application.Common;
 using School.Academics.Contracts.DTOs;
+using School.Academics.Domain.Entities;
 using School.Records.Contracts;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
@@ -31,27 +32,38 @@ public class GetSectionTimetableQueryHandler : IQueryHandler<GetSectionTimetable
             return Result<List<TimetableSlotDto>>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
         }
 
-        var slots = await _db.TimetableSlots
+        var periodTimes = await TimetableScheduleQueryHelper.GetActivePeriodTimesAsync(_db, tenantId.Value, cancellationToken);
+
+        var rawSlots = await _db.TimetableSlots
             .AsNoTracking()
             .Where(s => s.TenantId == tenantId.Value && s.SectionId == query.SectionId)
             .OrderBy(s => s.DayOfWeek)
             .ThenBy(s => s.PeriodNumber)
-            .Select(s => new TimetableSlotDto(
-                s.Id,
-                s.AcademicYearId,
-                s.ClassRoomId,
-                s.SectionId,
-                s.DayOfWeek,
-                s.PeriodNumber,
-                s.StartTime,
-                s.EndTime,
-                s.SubjectId,
-                s.SubjectName,
-                s.SubjectCode,
-                s.TeacherStaffId,
-                s.TeacherName,
-                s.RoomNumber))
             .ToListAsync(cancellationToken);
+
+        var slots = rawSlots
+            .Select(s =>
+            {
+                var (start, end) = periodTimes.TryGetValue(s.PeriodNumber, out var times)
+                    ? times
+                    : (s.StartTime, s.EndTime);
+                return new TimetableSlotDto(
+                    s.Id,
+                    s.AcademicYearId,
+                    s.ClassRoomId,
+                    s.SectionId,
+                    s.DayOfWeek,
+                    s.PeriodNumber,
+                    start,
+                    end,
+                    s.SubjectId,
+                    s.SubjectName,
+                    s.SubjectCode,
+                    s.TeacherStaffId,
+                    s.TeacherName,
+                    s.RoomNumber);
+            })
+            .ToList();
 
         return Result<List<TimetableSlotDto>>.Success(slots);
     }
@@ -89,25 +101,36 @@ public class GetTeacherScheduleQueryHandler : IQueryHandler<GetTeacherScheduleQu
             dbQuery = dbQuery.Where(s => s.DayOfWeek == query.DayOfWeek.Value);
         }
 
-        var slots = await dbQuery
+        var periodTimes = await TimetableScheduleQueryHelper.GetActivePeriodTimesAsync(_db, tenantId.Value, cancellationToken);
+
+        var rawSlots = await dbQuery
             .OrderBy(s => s.DayOfWeek)
             .ThenBy(s => s.PeriodNumber)
-            .Select(s => new TimetableSlotDto(
-                s.Id,
-                s.AcademicYearId,
-                s.ClassRoomId,
-                s.SectionId,
-                s.DayOfWeek,
-                s.PeriodNumber,
-                s.StartTime,
-                s.EndTime,
-                s.SubjectId,
-                s.SubjectName,
-                s.SubjectCode,
-                s.TeacherStaffId,
-                s.TeacherName,
-                s.RoomNumber))
             .ToListAsync(cancellationToken);
+
+        var slots = rawSlots
+            .Select(s =>
+            {
+                var (start, end) = periodTimes.TryGetValue(s.PeriodNumber, out var times)
+                    ? times
+                    : (s.StartTime, s.EndTime);
+                return new TimetableSlotDto(
+                    s.Id,
+                    s.AcademicYearId,
+                    s.ClassRoomId,
+                    s.SectionId,
+                    s.DayOfWeek,
+                    s.PeriodNumber,
+                    start,
+                    end,
+                    s.SubjectId,
+                    s.SubjectName,
+                    s.SubjectCode,
+                    s.TeacherStaffId,
+                    s.TeacherName,
+                    s.RoomNumber);
+            })
+            .ToList();
 
         return Result<List<TimetableSlotDto>>.Success(slots);
     }
@@ -264,5 +287,102 @@ public class GetAvailableSubstitutesQueryHandler : IQueryHandler<GetAvailableSub
         .ToList();
 
         return Result<List<AvailableSubstituteTeacherDto>>.Success(result);
+    }
+}
+
+public record GetTimetableSchedulesQuery : IQuery<List<TimetableScheduleProfileDto>>;
+
+public class GetTimetableSchedulesQueryHandler : IQueryHandler<GetTimetableSchedulesQuery, List<TimetableScheduleProfileDto>>
+{
+    private readonly IAcademicsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public GetTimetableSchedulesQueryHandler(IAcademicsDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<List<TimetableScheduleProfileDto>>> HandleAsync(GetTimetableSchedulesQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<List<TimetableScheduleProfileDto>>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var profiles = await _db.TimetableScheduleProfiles
+            .Include(p => p.Periods)
+            .Where(p => p.TenantId == tenantId.Value)
+            .OrderByDescending(p => p.IsActive)
+            .ThenBy(p => p.Name)
+            .ToListAsync(cancellationToken);
+
+        if (profiles.Count == 0)
+        {
+            profiles = TimetableScheduleProfile.CreateDefaultProfiles(tenantId.Value, DateTimeOffset.UtcNow);
+            _db.TimetableScheduleProfiles.AddRange(profiles);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        var dtos = profiles.Select(TimetableScheduleQueryHelper.MapToDto).ToList();
+        return Result<List<TimetableScheduleProfileDto>>.Success(dtos);
+    }
+}
+
+internal static class TimetableScheduleQueryHelper
+{
+    public static async Task<Dictionary<int, (string StartTime, string EndTime)>> GetActivePeriodTimesAsync(
+        IAcademicsDbContext db,
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        var active = await db.TimetableScheduleProfiles
+            .AsNoTracking()
+            .Include(p => p.Periods)
+            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.IsActive, cancellationToken);
+
+        if (active == null)
+        {
+            return new Dictionary<int, (string StartTime, string EndTime)>();
+        }
+
+        return active.Periods
+            .GroupBy(p => p.PeriodNumber)
+            .ToDictionary(g => g.Key, g => (g.First().StartTime, g.First().EndTime));
+    }
+
+    public static TimetableScheduleProfileDto MapToDto(TimetableScheduleProfile profile)
+    {
+        var days = profile.WorkingDays
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => int.TryParse(s, out var d) ? d : 0)
+            .Where(d => d is >= 1 and <= 7)
+            .Distinct()
+            .OrderBy(d => d)
+            .ToList();
+
+        var periods = profile.Periods
+            .OrderBy(p => p.PeriodNumber)
+            .Select(p => new TimetablePeriodConfigDto(
+                p.PeriodNumber,
+                p.Label,
+                p.StartTime,
+                p.EndTime,
+                p.BreakAfterLabel,
+                p.BreakAfterStartTime,
+                p.BreakAfterEndTime,
+                p.IsLunchBreak))
+            .ToList();
+
+        return new TimetableScheduleProfileDto(
+            profile.Id,
+            profile.Name,
+            profile.SessionType,
+            profile.IsActive,
+            days,
+            periods);
     }
 }

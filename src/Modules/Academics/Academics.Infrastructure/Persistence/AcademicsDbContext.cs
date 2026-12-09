@@ -27,6 +27,7 @@ public class AcademicsDbContext : DbContext, IAcademicsDbContext
     public DbSet<HomeworkAssignment> HomeworkAssignments => Set<HomeworkAssignment>();
     public DbSet<HomeworkCompletion> HomeworkCompletions => Set<HomeworkCompletion>();
     public DbSet<TimetableSlot> TimetableSlots => Set<TimetableSlot>();
+    public DbSet<TimetableScheduleProfile> TimetableScheduleProfiles => Set<TimetableScheduleProfile>();
     public DbSet<TeacherSubstitution> TeacherSubstitutions => Set<TeacherSubstitution>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -172,6 +173,30 @@ public class AcademicsDbContext : DbContext, IAcademicsDbContext
             b.Property(t => t.StartTime).HasMaxLength(10).IsRequired();
             b.Property(t => t.EndTime).HasMaxLength(10).IsRequired();
             b.Property(t => t.RoomNumber).HasMaxLength(50);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<TimetableScheduleProfile>(b =>
+        {
+            b.ToTable("timetable_schedule_profiles");
+            b.HasKey(p => p.Id);
+            b.HasIndex(p => new { p.TenantId, p.Name }).IsUnique();
+            b.Property(p => p.Name).HasMaxLength(100).IsRequired();
+            b.Property(p => p.SessionType).HasMaxLength(30).IsRequired();
+            b.Property(p => p.WorkingDays).HasMaxLength(30).IsRequired();
+            b.OwnsMany(p => p.Periods, pb =>
+            {
+                pb.ToTable("timetable_period_configs");
+                pb.WithOwner().HasForeignKey("ScheduleProfileId");
+                pb.Property(c => c.Id).ValueGeneratedNever();
+                pb.HasKey(c => c.Id);
+                pb.Property(c => c.Label).HasMaxLength(50).IsRequired();
+                pb.Property(c => c.StartTime).HasMaxLength(10).IsRequired();
+                pb.Property(c => c.EndTime).HasMaxLength(10).IsRequired();
+                pb.Property(c => c.BreakAfterLabel).HasMaxLength(50);
+                pb.Property(c => c.BreakAfterStartTime).HasMaxLength(10);
+                pb.Property(c => c.BreakAfterEndTime).HasMaxLength(10);
+            });
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
 

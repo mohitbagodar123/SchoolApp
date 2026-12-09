@@ -9,6 +9,8 @@ class TimetableMobileTimeline extends StatelessWidget {
   final int todayWeekday;
   final TimeOfDay nowTime;
   final bool isHindi;
+  final List<TimetablePeriodInfo> periods;
+  final List<TimetableDayInfo> days;
   final ValueChanged<int> onSelectDay;
   final VoidCallback onSwitchToWeekView;
   final TimetableSlotItem? Function(int dayOfWeek, int periodNumber) findSlot;
@@ -22,6 +24,8 @@ class TimetableMobileTimeline extends StatelessWidget {
     required this.todayWeekday,
     required this.nowTime,
     required this.isHindi,
+    this.periods = TimetableStyle.periods,
+    this.days = TimetableStyle.days,
     required this.onSelectDay,
     required this.onSwitchToWeekView,
     required this.findSlot,
@@ -39,9 +43,9 @@ class TimetableMobileTimeline extends StatelessWidget {
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.all(AppSpacing.lg),
-            itemCount: TimetableStyle.periods.length,
+            itemCount: periods.length,
             itemBuilder: (context, index) {
-              final period = TimetableStyle.periods[index];
+              final period = periods[index];
               final slot = findSlot(selectedDay, period.periodNumber);
               final sub = findSubstitution(selectedDay, period.periodNumber);
               final isToday = selectedDay == todayWeekday;
@@ -93,7 +97,7 @@ class TimetableMobileTimeline extends StatelessWidget {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: TimetableStyle.days.map((d) {
+                children: days.map((d) {
                   final isSelected = d.dayOfWeek == selectedDay;
                   final isToday = d.dayOfWeek == todayWeekday;
                   return Padding(

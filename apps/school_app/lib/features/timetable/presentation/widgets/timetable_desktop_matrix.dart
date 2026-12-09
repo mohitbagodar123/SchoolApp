@@ -8,6 +8,8 @@ class TimetableDesktopMatrix extends StatefulWidget {
   final bool isHindi;
   final int todayWeekday;
   final TimeOfDay nowTime;
+  final List<TimetablePeriodInfo> periods;
+  final List<TimetableDayInfo> days;
   final TimetableSlotItem? Function(int dayOfWeek, int periodNumber) findSlot;
   final TeacherSubstitutionItem? Function(int dayOfWeek, int periodNumber) findSubstitution;
   final void Function(int dayOfWeek, int periodNumber, TimetableSlotItem? existing) onEditSlot;
@@ -18,6 +20,8 @@ class TimetableDesktopMatrix extends StatefulWidget {
     required this.isHindi,
     required this.todayWeekday,
     required this.nowTime,
+    this.periods = TimetableStyle.periods,
+    this.days = TimetableStyle.days,
     required this.findSlot,
     required this.findSubstitution,
     required this.onEditSlot,
@@ -75,8 +79,8 @@ class _TimetableDesktopMatrixState extends State<TimetableDesktopMatrix> {
 
   @override
   Widget build(BuildContext context) {
-    final matrixWidth = TimetableStyle.days.length * _dayColWidth +
-        (TimetableStyle.days.length - 1) * AppSpacing.sm;
+    final matrixWidth = widget.days.length * _dayColWidth +
+        (widget.days.length - 1) * AppSpacing.sm;
 
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -122,11 +126,11 @@ class _TimetableDesktopMatrixState extends State<TimetableDesktopMatrix> {
               width: matrixWidth,
               child: Row(
                 children: [
-                  for (int i = 0; i < TimetableStyle.days.length; i++) ...[
+                  for (int i = 0; i < widget.days.length; i++) ...[
                     if (i > 0) const SizedBox(width: AppSpacing.sm),
                     _DayHeaderCell(
-                      day: TimetableStyle.days[i],
-                      isToday: TimetableStyle.days[i].dayOfWeek == widget.todayWeekday,
+                      day: widget.days[i],
+                      isToday: widget.days[i].dayOfWeek == widget.todayWeekday,
                       isHindi: widget.isHindi,
                       width: _dayColWidth,
                     ),
@@ -149,7 +153,7 @@ class _TimetableDesktopMatrixState extends State<TimetableDesktopMatrix> {
           controller: _railVScroll,
           child: Column(
             children: [
-              for (final p in TimetableStyle.periods) ...[
+              for (final p in widget.periods) ...[
                 _PeriodRailCell(
                   period: p,
                   isCurrent: p.isActiveAt(widget.nowTime),
@@ -191,16 +195,16 @@ class _TimetableDesktopMatrixState extends State<TimetableDesktopMatrix> {
               width: matrixWidth,
               child: Column(
                 children: [
-                  for (final p in TimetableStyle.periods) ...[
+                  for (final p in widget.periods) ...[
                     Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                       child: IntrinsicHeight(
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (int i = 0; i < TimetableStyle.days.length; i++) ...[
+                            for (int i = 0; i < widget.days.length; i++) ...[
                               if (i > 0) const SizedBox(width: AppSpacing.sm),
-                              _buildMatrixCell(TimetableStyle.days[i].dayOfWeek, p),
+                              _buildMatrixCell(widget.days[i].dayOfWeek, p),
                             ],
                           ],
                         ),

@@ -91,10 +91,12 @@ public static class Permissions
         ],
         ["Principal"] =
         [
-            SchoolManage, StaffRead, StaffManage, AttendanceRead, AttendanceReport,
+            SchoolManage, StudentsRead, StudentsWrite, StaffRead, StaffManage,
+            AttendanceRead, AttendanceReport, LeaveRequest, LeaveDecide,
             StaffAttendanceSelf, StaffAttendanceManage, PayrollView, PayrollManage, PayrollFinalize,
-            PromotionDraft, PromotionExecute, CertificatesIssue, MarksRead, MarksApprove, MarksPublish,
-            FeesRead, AuditRead, DashboardRead, InboxRead, ConcernsManage
+            PromotionDraft, PromotionExecute, CertificatesIssue,
+            ExamsManage, MarksRead, MarksApprove, MarksPublish, ReportCardsRead, HomeworkRead,
+            FeesManage, FeesRead, FeesPay, AuditRead, DashboardRead, InboxRead, ConcernsManage
         ],
         ["Accountant"] =
         [

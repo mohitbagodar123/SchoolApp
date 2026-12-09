@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<AddExamSubjectCommand>, AddExamSubjectCommandValidator>();
         services.AddScoped<IValidator<PublishHomeworkCommand>, PublishHomeworkCommandValidator>();
         services.AddScoped<IValidator<UpsertTimetableSlotCommand>, UpsertTimetableSlotCommandValidator>();
+        services.AddScoped<IValidator<UpsertTimetableScheduleCommand>, UpsertTimetableScheduleCommandValidator>();
         services.AddScoped<IValidator<AssignTeacherSubstitutionCommand>, AssignTeacherSubstitutionCommandValidator>();
 
         // Command Handlers
@@ -70,6 +71,9 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<DispatchHomeworkDiaryDigestCommand, int>, DispatchHomeworkDiaryDigestCommandHandler>();
         services.AddScoped<ICommandHandler<UpsertTimetableSlotCommand, TimetableSlotDto>, UpsertTimetableSlotCommandHandler>();
         services.AddScoped<ICommandHandler<DeleteTimetableSlotCommand, bool>, DeleteTimetableSlotCommandHandler>();
+        services.AddScoped<ICommandHandler<UpsertTimetableScheduleCommand, TimetableScheduleProfileDto>, UpsertTimetableScheduleCommandHandler>();
+        services.AddScoped<ICommandHandler<ActivateTimetableScheduleCommand, TimetableScheduleProfileDto>, ActivateTimetableScheduleCommandHandler>();
+        services.AddScoped<ICommandHandler<DeleteTimetableScheduleCommand, bool>, DeleteTimetableScheduleCommandHandler>();
         services.AddScoped<ICommandHandler<AssignTeacherSubstitutionCommand, TeacherSubstitutionDto>, AssignTeacherSubstitutionCommandHandler>();
         services.AddScoped<ICommandHandler<CancelTeacherSubstitutionCommand, bool>, CancelTeacherSubstitutionCommandHandler>();
         services.AddScoped<ICommandHandler<BulkPublishSessionReportCardsCommand, BulkReportCardResultDto>, BulkPublishSessionReportCardsCommandHandler>();
@@ -86,6 +90,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetHomeworkQuery, List<HomeworkAssignmentDto>>, GetHomeworkQueryHandler>();
         services.AddScoped<IQueryHandler<GetSectionTimetableQuery, List<TimetableSlotDto>>, GetSectionTimetableQueryHandler>();
         services.AddScoped<IQueryHandler<GetTeacherScheduleQuery, List<TimetableSlotDto>>, GetTeacherScheduleQueryHandler>();
+        services.AddScoped<IQueryHandler<GetTimetableSchedulesQuery, List<TimetableScheduleProfileDto>>, GetTimetableSchedulesQueryHandler>();
         services.AddScoped<IQueryHandler<GetSubstitutionsQuery, List<TeacherSubstitutionDto>>, GetSubstitutionsQueryHandler>();
         services.AddScoped<IQueryHandler<GetAvailableSubstitutesQuery, List<AvailableSubstituteTeacherDto>>, GetAvailableSubstitutesQueryHandler>();
         services.AddScoped<IQueryHandler<GetAdmitCardDataQuery, List<StudentAdmitCardDto>>, GetAdmitCardDataQueryHandler>();

@@ -8,6 +8,7 @@ import 'slot_edit_dialog.dart';
 import 'substitution_assign_dialog.dart';
 import 'timetable_desktop_matrix.dart';
 import 'timetable_mobile_timeline.dart';
+import 'timetable_style.dart';
 
 class TimetableGridView extends StatefulWidget {
   final String academicYearId;
@@ -18,6 +19,8 @@ class TimetableGridView extends StatefulWidget {
   final List<TeacherSubstitutionItem> substitutions;
   final List<SubjectItem> subjects;
   final List<StaffItem> teachers;
+  final List<TimetablePeriodInfo> periods;
+  final List<TimetableDayInfo> days;
   final VoidCallback onRefresh;
 
   const TimetableGridView({
@@ -30,6 +33,8 @@ class TimetableGridView extends StatefulWidget {
     required this.substitutions,
     required this.subjects,
     required this.teachers,
+    this.periods = TimetableStyle.periods,
+    this.days = TimetableStyle.days,
     required this.onRefresh,
   });
 
@@ -50,7 +55,14 @@ class _TimetableGridViewState extends State<TimetableGridView> {
     _selectedMobileDay = (weekday >= 1 && weekday <= 6) ? weekday : 1;
   }
 
+  String _formatMinutes(int totalMinutes) {
+    final hh = (totalMinutes ~/ 60).toString().padLeft(2, '0');
+    final mm = (totalMinutes % 60).toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
   Future<void> _openEditSlot(int dayOfWeek, int periodNumber, TimetableSlotItem? existing) async {
+    final periodInfo = widget.periods.where((p) => p.periodNumber == periodNumber).firstOrNull;
     final updated = await showDialog<bool>(
       context: context,
       builder: (ctx) => SlotEditDialog(
@@ -62,6 +74,8 @@ class _TimetableGridViewState extends State<TimetableGridView> {
         existingSlot: existing,
         subjects: widget.subjects,
         teachers: widget.teachers,
+        defaultStartTime: periodInfo != null ? _formatMinutes(periodInfo.startMinutes) : null,
+        defaultEndTime: periodInfo != null ? _formatMinutes(periodInfo.endMinutes) : null,
       ),
     );
 
@@ -139,6 +153,8 @@ class _TimetableGridViewState extends State<TimetableGridView> {
                   isHindi: isHindi,
                   todayWeekday: todayWeekday,
                   nowTime: nowTime,
+                  periods: widget.periods,
+                  days: widget.days,
                   findSlot: _findSlot,
                   findSubstitution: _findTodaySubstitution,
                   onEditSlot: _openEditSlot,
@@ -154,6 +170,8 @@ class _TimetableGridViewState extends State<TimetableGridView> {
           todayWeekday: todayWeekday,
           nowTime: nowTime,
           isHindi: isHindi,
+          periods: widget.periods,
+          days: widget.days,
           onSelectDay: (day) => setState(() => _selectedMobileDay = day),
           onSwitchToWeekView: () => setState(() => _forceWeekViewOnMobile = true),
           findSlot: _findSlot,
