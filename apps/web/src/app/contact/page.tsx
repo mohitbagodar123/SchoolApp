@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { motion } from "motion/react";
-import { CheckCircle2, Calendar, ShieldCheck, Clock, Send, Phone, Mail } from "lucide-react";
+import { CheckCircle2, Calendar, ShieldCheck, Clock, Send, Phone, Mail, Loader2, AlertCircle } from "lucide-react";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { FadeInUp } from "@/components/motion/Reveal";
 
@@ -38,6 +38,9 @@ const CONTACT = {
       board: "Affiliation Board",
       students: "Approximate Student Strength",
       submit: "Request Live Demo",
+      submitting: "Sending Request...",
+      errorMsg: "Could not send automatically. Please try again or email us directly:",
+      emailFallback: "Open in Email App",
       successTitle: "Demo Request Received!",
       successDesc:
         "Thank you. Our onboarding team will reach out on WhatsApp / phone within 4 business hours to schedule your walkthrough.",
@@ -75,6 +78,9 @@ const CONTACT = {
       board: "बोर्ड संबद्धता",
       students: "अनुमानित छात्र संख्या",
       submit: "लाइव डेमो का अनुरोध करें",
+      submitting: "अनुरोध भेजा जा रहा है...",
+      errorMsg: "स्वचालित रूप से भेजा नहीं जा सका। कृपया पुनः प्रयास करें या सीधे ईमेल करें:",
+      emailFallback: "ईमेल ऐप में खोलें",
       successTitle: "डेमो अनुरोध प्राप्त हुआ!",
       successDesc:
         "धन्यवाद। हमारी ऑनबोर्डिंग टीम 4 कार्य घंटों के भीतर WhatsApp / फ़ोन द्वारा आपसे संपर्क करेगी।",
@@ -83,14 +89,72 @@ const CONTACT = {
   },
 } as const;
 
+const DEMO_RECIPIENT_EMAIL = "vidyalayaa.edu@gmail.com";
+const FORMSUBMIT_ENDPOINT = "https://formsubmit.co/ajax/d86d6c807649d9598a4aa81d9fabe134";
+
 export default function ContactPage() {
   const { locale } = useLocale();
   const copy = CONTACT[locale];
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [mailtoFallback, setMailtoFallback] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (submitting) return;
+
+    const formData = new FormData(e.currentTarget);
+    const payload = {
+      name: String(formData.get("name") ?? "").trim(),
+      school: String(formData.get("school") ?? "").trim(),
+      city: String(formData.get("city") ?? "").trim(),
+      phone: String(formData.get("phone") ?? "").trim(),
+      email: String(formData.get("email") ?? "").trim(),
+      board: String(formData.get("board") ?? "CBSE"),
+      students: String(formData.get("students") ?? "<500"),
+    };
+
+    const subject = `Vidyalaya Demo Request — ${payload.school || payload.name}`;
+    const bodyText = [
+      `Name: ${payload.name}`,
+      `School: ${payload.school}`,
+      `City & State: ${payload.city}`,
+      `Phone / WhatsApp: ${payload.phone}`,
+      `Email: ${payload.email}`,
+      `Board: ${payload.board}`,
+      `Student Strength: ${payload.students}`,
+    ].join("\n");
+    const fallbackHref = `mailto:${DEMO_RECIPIENT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+
+    setSubmitting(true);
+    setErrorMsg(null);
+    setMailtoFallback(fallbackHref);
+
+    try {
+      const response = await fetch(FORMSUBMIT_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          ...payload,
+          _subject: subject,
+          _replyto: payload.email,
+          _template: "table",
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      setSubmitted(true);
+    } catch {
+      setErrorMsg(copy.form.errorMsg);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -192,6 +256,7 @@ export default function ContactPage() {
                   </label>
                   <input
                     required
+                    name="name"
                     type="text"
                     placeholder="Dr. Rajesh Sharma"
                     className="mt-1.5 w-full rounded-xl border border-border bg-slate-50 px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-white"
@@ -204,6 +269,7 @@ export default function ContactPage() {
                   </label>
                   <input
                     required
+                    name="school"
                     type="text"
                     placeholder="Saraswati Vidya Mandir Senior Secondary School"
                     className="mt-1.5 w-full rounded-xl border border-border bg-slate-50 px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-white"
@@ -216,6 +282,7 @@ export default function ContactPage() {
                   </label>
                   <input
                     required
+                    name="city"
                     type="text"
                     placeholder="Jaipur, Rajasthan"
                     className="mt-1.5 w-full rounded-xl border border-border bg-slate-50 px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-white"
@@ -228,6 +295,7 @@ export default function ContactPage() {
                   </label>
                   <input
                     required
+                    name="phone"
                     type="tel"
                     pattern="[0-9+\-\s]{10,15}"
                     placeholder="+91 98765 43210"
@@ -241,6 +309,7 @@ export default function ContactPage() {
                   </label>
                   <input
                     required
+                    name="email"
                     type="email"
                     placeholder="principal@school.edu.in"
                     className="mt-1.5 w-full rounded-xl border border-border bg-slate-50 px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-white"
@@ -251,7 +320,10 @@ export default function ContactPage() {
                   <label className="block text-xs font-bold uppercase tracking-wide text-slate-600">
                     {copy.form.board}
                   </label>
-                  <select className="mt-1.5 w-full rounded-xl border border-border bg-slate-50 px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-white">
+                  <select
+                    name="board"
+                    className="mt-1.5 w-full rounded-xl border border-border bg-slate-50 px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-white"
+                  >
                     <option value="CBSE">CBSE</option>
                     <option value="ICSE">ICSE / ISC</option>
                     <option value="State">State Board</option>
@@ -263,7 +335,10 @@ export default function ContactPage() {
                   <label className="block text-xs font-bold uppercase tracking-wide text-slate-600">
                     {copy.form.students}
                   </label>
-                  <select className="mt-1.5 w-full rounded-xl border border-border bg-slate-50 px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-white">
+                  <select
+                    name="students"
+                    className="mt-1.5 w-full rounded-xl border border-border bg-slate-50 px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:bg-white"
+                  >
                     <option value="<500">Under 500 students</option>
                     <option value="500-1500">500 – 1,500 students</option>
                     <option value="1500-3000">1,500 – 3,000 students</option>
@@ -271,15 +346,45 @@ export default function ContactPage() {
                   </select>
                 </div>
 
+                {errorMsg && (
+                  <div className="sm:col-span-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <div>
+                        <p>{errorMsg}</p>
+                        {mailtoFallback && (
+                          <a
+                            href={mailtoFallback}
+                            className="mt-1.5 inline-flex items-center gap-1.5 font-bold text-primary underline"
+                          >
+                            <Mail className="h-3.5 w-3.5" />
+                            {copy.form.emailFallback} ({DEMO_RECIPIENT_EMAIL})
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="sm:col-span-2 pt-2">
                   <motion.button
-                    whileHover={{ scale: 1.01 }}
-                    whileTap={{ scale: 0.99 }}
+                    whileHover={submitting ? undefined : { scale: 1.01 }}
+                    whileTap={submitting ? undefined : { scale: 0.99 }}
+                    disabled={submitting}
                     type="submit"
-                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-bold text-white shadow-md shadow-primary/20 transition-all hover:bg-primary-dark"
+                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-bold text-white shadow-md shadow-primary/20 transition-all hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-70"
                   >
-                    <Send className="h-4 w-4" />
-                    {copy.form.submit}
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        {copy.form.submitting}
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-4 w-4" />
+                        {copy.form.submit}
+                      </>
+                    )}
                   </motion.button>
                 </div>
               </form>
