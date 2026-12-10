@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -309,6 +310,149 @@ public class CsvImportValidationTests
         commitResult.Value.ProvisionedCredentials[0].Role.Should().Be("Parent");
         commitResult.Value.ProvisionedCredentials[0].TemporarySecret.Should().Be("654321");
         fakeSystemScope.BeginCount.Should().BeGreaterThanOrEqualTo(2);
+    }
+
+    [Fact]
+    public async Task ParseAndValidate_StaffCsvWithQuotedBomAndZeroWidthChars_ShouldRecognizeEmployeeCodeHeader()
+    {
+        var parser = new CsvImportParser(NullLogger<CsvImportParser>.Instance);
+        var csv = "\"\uFEFF\u200BEmployeeCode\",FirstName,LastName,Email,Mobile,Role,Designation\r\n" +
+                  "EMP-001,Sunita,Sharma,sunita.sharma@school.edu.in,+919876540002,Teacher,Senior Class Teacher\r\n";
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        var result = await parser.ParseAndValidateAsync(
+            stream,
+            "Staff",
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
+
+        result.Errors.Should().BeEmpty();
+        result.ValidRecords.Should().HaveCount(1);
+        result.ValidRecords[0].Data["EmployeeCode"].Should().Be("EMP-001");
+    }
+
+    [Fact]
+    public async Task ParseAndValidate_StaffCsvWithSemicolonDelimiter_ShouldParseHeadersAndRows()
+    {
+        var parser = new CsvImportParser(NullLogger<CsvImportParser>.Instance);
+        var csv = "EmployeeCode;FirstName;LastName;Email;Mobile;Role;Designation\r\n" +
+                  "EMP-002;Rajesh;Verma;rajesh.verma@school.edu.in;9876540003;Principal;School Principal\r\n";
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        var result = await parser.ParseAndValidateAsync(
+            stream,
+            "Staff",
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
+
+        result.Errors.Should().BeEmpty();
+        result.ValidRecords.Should().HaveCount(1);
+        result.ValidRecords[0].Data["EmployeeCode"].Should().Be("EMP-002");
+    }
+
+    [Fact]
+    public async Task ParseAndValidate_StaffXlsxWorkbook_ShouldReadStaffSheetAndRecognizeEmployeeCodeHeader()
+    {
+        var parser = new CsvImportParser(NullLogger<CsvImportParser>.Instance);
+        using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteZipEntry(archive, "xl/workbook.xml",
+                """
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+                          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                  <sheets>
+                    <sheet name="Instructions" sheetId="1" r:id="rId1"/>
+                    <sheet name="Staff" sheetId="2" r:id="rId2"/>
+                  </sheets>
+                </workbook>
+                """);
+            WriteZipEntry(archive, "xl/_rels/workbook.xml.rels",
+                """
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+                  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
+                </Relationships>
+                """);
+            WriteZipEntry(archive, "xl/sharedStrings.xml",
+                """
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="2" uniqueCount="2">
+                  <si><t>EmployeeCode</t></si>
+                  <si><t>EMP-003</t></si>
+                </sst>
+                """);
+            WriteZipEntry(archive, "xl/worksheets/sheet1.xml",
+                """
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                  <sheetData>
+                    <row r="1"><c r="A1" t="inlineStr"><is><t>Instructions</t></is></c></row>
+                  </sheetData>
+                </worksheet>
+                """);
+            WriteZipEntry(archive, "xl/worksheets/sheet2.xml",
+                """
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                  <sheetData>
+                    <row r="1">
+                      <c r="A1" t="s"><v>0</v></c>
+                      <c r="B1" t="inlineStr"><is><t>FirstName</t></is></c>
+                      <c r="C1" t="inlineStr"><is><t>LastName</t></is></c>
+                      <c r="D1" t="inlineStr"><is><t>Email</t></is></c>
+                      <c r="E1" t="inlineStr"><is><t>Mobile</t></is></c>
+                    </row>
+                    <row r="2">
+                      <c r="A2" t="s"><v>1</v></c>
+                      <c r="B2" t="inlineStr"><is><t>Anita</t></is></c>
+                      <c r="C2" t="inlineStr"><is><t>Kapoor</t></is></c>
+                      <c r="D2" t="inlineStr"><is><t>anita.kapoor@school.edu.in</t></is></c>
+                      <c r="E2" t="inlineStr"><is><t>+919876540004</t></is></c>
+                    </row>
+                  </sheetData>
+                </worksheet>
+                """);
+        }
+
+        stream.Position = 0;
+
+        var result = await parser.ParseAndValidateAsync(
+            stream,
+            "Staff",
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
+
+        result.Errors.Should().BeEmpty();
+        result.ValidRecords.Should().HaveCount(1);
+        result.ValidRecords[0].Data["EmployeeCode"].Should().Be("EMP-003");
+        result.ValidRecords[0].Data["FirstName"].Should().Be("Anita");
+    }
+
+    [Fact]
+    public async Task ParseAndValidate_CorruptZipStream_ShouldReturnInvalidFileError()
+    {
+        var parser = new CsvImportParser(NullLogger<CsvImportParser>.Instance);
+        using var stream = new MemoryStream([0x50, 0x4B, 0x03, 0x04, 0x00, 0x01, 0x02]);
+
+        var result = await parser.ParseAndValidateAsync(
+            stream,
+            "Staff",
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
+
+        result.Errors.Should().ContainSingle(e => e.ErrorCode == "INVALID_FILE");
+    }
+
+    private static void WriteZipEntry(ZipArchive archive, string entryName, string content)
+    {
+        var entry = archive.CreateEntry(entryName);
+        using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        writer.Write(content);
     }
 
     private sealed class FakeSystemScope : ISystemScope
