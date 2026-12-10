@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 using Microsoft.Extensions.Logging;
 using School.Tenancy.Application.Common;
 using School.Tenancy.Domain.Entities;
@@ -18,6 +21,8 @@ public partial class CsvImportParser : ICsvImportParser
         _logger = logger;
     }
 
+    private static readonly char[] InvisibleHeaderChars = ['\uFEFF', '\u200B', '\u200C', '\u200D', '\u2060'];
+
     public async Task<CsvParseResult> ParseAndValidateAsync(
         Stream csvStream,
         string importType,
@@ -27,17 +32,76 @@ public partial class CsvImportParser : ICsvImportParser
     {
         ArgumentNullException.ThrowIfNull(csvStream);
 
-        using var reader = new StreamReader(csvStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true);
+        Stream workingStream = csvStream;
+        MemoryStream? bufferedStream = null;
+        if (!csvStream.CanSeek)
+        {
+            bufferedStream = new MemoryStream();
+            await csvStream.CopyToAsync(bufferedStream, cancellationToken);
+            bufferedStream.Position = 0;
+            workingStream = bufferedStream;
+        }
+
+        try
+        {
+            var rows = await ReadRowsAsync(workingStream, importType, tenantId, importJobId, cancellationToken);
+            if (rows.ErrorResult is not null)
+            {
+                return rows.ErrorResult;
+            }
+
+            return ValidateParsedRows(rows.Rows!, importType, tenantId, importJobId, cancellationToken);
+        }
+        finally
+        {
+            if (bufferedStream is not null)
+            {
+                await bufferedStream.DisposeAsync();
+            }
+        }
+    }
+
+    private static async Task<(List<List<string>>? Rows, CsvParseResult? ErrorResult)> ReadRowsAsync(
+        Stream stream,
+        string importType,
+        Guid tenantId,
+        Guid importJobId,
+        CancellationToken cancellationToken)
+    {
+        if (IsZipArchiveStream(stream))
+        {
+            return ReadXlsxRows(stream, importType, tenantId, importJobId);
+        }
+
+        return await ReadCsvRowsAsync(stream, tenantId, importJobId, cancellationToken);
+    }
+
+    private static bool IsZipArchiveStream(Stream stream)
+    {
+        var startPosition = stream.Position;
+        Span<byte> header = stackalloc byte[4];
+        var bytesRead = stream.Read(header);
+        stream.Position = startPosition;
+        return bytesRead == 4 && header[0] == 0x50 && header[1] == 0x4B && header[2] == 0x03 && header[3] == 0x04;
+    }
+
+    private static async Task<(List<List<string>>? Rows, CsvParseResult? ErrorResult)> ReadCsvRowsAsync(
+        Stream stream,
+        Guid tenantId,
+        Guid importJobId,
+        CancellationToken cancellationToken)
+    {
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true);
         var lines = new List<string>();
 
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
             if (line.Length > MaxLineLength)
             {
-                return new CsvParseResult(lines.Count, [], [
+                return (null, new CsvParseResult(lines.Count, [], [
                     CreateError(tenantId, importJobId, lines.Count + 1, "File", "LINE_TOO_LONG",
                         $"Line {lines.Count + 1} exceeds maximum allowed length of {MaxLineLength} characters.")
-                ]);
+                ]));
             }
 
             if (!string.IsNullOrWhiteSpace(line))
@@ -45,31 +109,42 @@ public partial class CsvImportParser : ICsvImportParser
                 lines.Add(line);
                 if (lines.Count > MaxAllowedRows + 1)
                 {
-                    return new CsvParseResult(MaxAllowedRows + 1, [], [
+                    return (null, new CsvParseResult(MaxAllowedRows + 1, [], [
                         CreateError(tenantId, importJobId, 1, "File", "MAX_ROWS_EXCEEDED",
                             $"File exceeds maximum limit of {MaxAllowedRows} rows.")
-                    ]);
+                    ]));
                 }
             }
         }
 
         if (lines.Count == 0)
         {
-            return new CsvParseResult(0, [], [
-                new ImportRowError
-                {
-                    TenantId = tenantId,
-                    ImportJobId = importJobId,
-                    RowNumber = 0,
-                    ColumnName = "File",
-                    ErrorCode = "EMPTY_FILE",
-                    ErrorMessage = "The uploaded CSV file is empty."
-                }
-            ]);
+            return (null, CreateEmptyFileResult(tenantId, importJobId));
         }
 
-        var headerTokens = ParseCsvLine(lines[0]);
-        var headers = headerTokens.Select(h => h.Trim()).ToList();
+        var delimiter = DetectDelimiter(lines[0]);
+        var parsedRows = new List<List<string>>(lines.Count);
+        foreach (var line in lines)
+        {
+            parsedRows.Add(ParseCsvLine(line, delimiter));
+        }
+
+        return (parsedRows, null);
+    }
+
+    private static CsvParseResult ValidateParsedRows(
+        List<List<string>> rows,
+        string importType,
+        Guid tenantId,
+        Guid importJobId,
+        CancellationToken cancellationToken)
+    {
+        if (rows.Count == 0)
+        {
+            return CreateEmptyFileResult(tenantId, importJobId);
+        }
+
+        var headers = rows[0].Select(CleanHeader).ToList();
 
         var errors = new List<ImportRowError>();
         var requiredHeaders = GetRequiredHeaders(importType);
@@ -93,16 +168,19 @@ public partial class CsvImportParser : ICsvImportParser
 
         if (errors.Count > 0)
         {
-            return new CsvParseResult(lines.Count - 1, [], errors);
+            return new CsvParseResult(rows.Count - 1, [], errors);
         }
 
         var headerMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < headers.Count; i++)
         {
-            headerMap[headers[i]] = i;
+            if (!string.IsNullOrEmpty(headers[i]))
+            {
+                headerMap[headers[i]] = i;
+            }
         }
 
-        var dataRowCount = lines.Count - 1;
+        var dataRowCount = rows.Count - 1;
         if (dataRowCount > MaxAllowedRows)
         {
             errors.Add(new ImportRowError
@@ -120,18 +198,18 @@ public partial class CsvImportParser : ICsvImportParser
         var validRecords = new List<ParsedRecord>();
         var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        for (var rowIndex = 1; rowIndex < lines.Count; rowIndex++)
+        for (var rowIndex = 1; rowIndex < rows.Count; rowIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var lineTokens = ParseCsvLine(lines[rowIndex]);
+            var lineTokens = rows[rowIndex];
             var rowData = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-            for (var col = 0; col < headers.Count; col++)
+            foreach (var kvp in headerMap)
             {
-                var val = col < lineTokens.Count ? lineTokens[col] : string.Empty;
+                var val = kvp.Value < lineTokens.Count ? lineTokens[kvp.Value] : string.Empty;
                 // Neutralize spreadsheet formula injection per TEN-008
-                rowData[headers[col]] = CsvSanitizer.Neutralize(val);
+                rowData[kvp.Key] = CsvSanitizer.Neutralize(val);
             }
 
             // Per-row validation
@@ -145,6 +223,31 @@ public partial class CsvImportParser : ICsvImportParser
         }
 
         return new CsvParseResult(dataRowCount, validRecords, errors);
+    }
+
+    private static CsvParseResult CreateEmptyFileResult(Guid tenantId, Guid importJobId)
+    {
+        return new CsvParseResult(0, [], [
+            new ImportRowError
+            {
+                TenantId = tenantId,
+                ImportJobId = importJobId,
+                RowNumber = 0,
+                ColumnName = "File",
+                ErrorCode = "EMPTY_FILE",
+                ErrorMessage = "The uploaded CSV file is empty."
+            }
+        ]);
+    }
+
+    private static string CleanHeader(string header)
+    {
+        if (string.IsNullOrEmpty(header))
+        {
+            return string.Empty;
+        }
+
+        return header.Trim().Trim(InvisibleHeaderChars).Trim();
     }
 
     private static bool ValidateRow(
@@ -334,7 +437,49 @@ public partial class CsvImportParser : ICsvImportParser
         return EmailRegex().IsMatch(val);
     }
 
-    private static List<string> ParseCsvLine(string line)
+    private static char DetectDelimiter(string headerLine)
+    {
+        var inQuotes = false;
+        var commaCount = 0;
+        var semicolonCount = 0;
+        var tabCount = 0;
+
+        for (var i = 0; i < headerLine.Length; i++)
+        {
+            var c = headerLine[i];
+            if (c == '"')
+            {
+                if (inQuotes && i + 1 < headerLine.Length && headerLine[i + 1] == '"')
+                {
+                    i++;
+                }
+                else
+                {
+                    inQuotes = !inQuotes;
+                }
+            }
+            else if (!inQuotes)
+            {
+                if (c == ',') commaCount++;
+                else if (c == ';') semicolonCount++;
+                else if (c == '\t') tabCount++;
+            }
+        }
+
+        if (commaCount > 0)
+        {
+            return ',';
+        }
+
+        if (semicolonCount > 0 || tabCount > 0)
+        {
+            return semicolonCount >= tabCount ? ';' : '\t';
+        }
+
+        return ',';
+    }
+
+    private static List<string> ParseCsvLine(string line, char delimiter = ',')
     {
         var tokens = new List<string>();
         var inQuotes = false;
@@ -356,7 +501,7 @@ public partial class CsvImportParser : ICsvImportParser
                     inQuotes = !inQuotes;
                 }
             }
-            else if (c == ',' && !inQuotes)
+            else if (c == delimiter && !inQuotes)
             {
                 tokens.Add(token.ToString().Trim());
                 token.Clear();
@@ -369,6 +514,233 @@ public partial class CsvImportParser : ICsvImportParser
 
         tokens.Add(token.ToString().Trim());
         return tokens;
+    }
+
+    private static (List<List<string>>? Rows, CsvParseResult? ErrorResult) ReadXlsxRows(
+        Stream stream,
+        string importType,
+        Guid tenantId,
+        Guid importJobId)
+    {
+        try
+        {
+            using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+            var worksheetPath = ResolveWorksheetPath(archive, importType);
+            if (worksheetPath is null)
+            {
+                return (null, new CsvParseResult(0, [], [
+                    CreateError(tenantId, importJobId, 0, "File", "INVALID_FILE",
+                        "Could not find a valid worksheet in the uploaded Excel (.xlsx) file.")
+                ]));
+            }
+
+            var sheetEntry = archive.GetEntry(worksheetPath);
+            if (sheetEntry is null)
+            {
+                return (null, new CsvParseResult(0, [], [
+                    CreateError(tenantId, importJobId, 0, "File", "INVALID_FILE",
+                        "The target worksheet could not be read from the uploaded Excel (.xlsx) file.")
+                ]));
+            }
+
+            var sharedStrings = ReadSharedStrings(archive);
+            using var sheetStream = sheetEntry.Open();
+            var sheetDoc = LoadSafeXml(sheetStream);
+            var ns = sheetDoc.Root?.Name.Namespace ?? XNamespace.None;
+
+            var rows = new List<List<string>>();
+            foreach (var rowElement in sheetDoc.Descendants(ns + "row"))
+            {
+                var rowValues = ExtractXlsxRowValues(rowElement, ns, sharedStrings);
+                if (rowValues.All(string.IsNullOrWhiteSpace))
+                {
+                    continue;
+                }
+
+                rows.Add(rowValues);
+                if (rows.Count > MaxAllowedRows + 1)
+                {
+                    return (null, new CsvParseResult(MaxAllowedRows + 1, [], [
+                        CreateError(tenantId, importJobId, 1, "File", "MAX_ROWS_EXCEEDED",
+                            $"File exceeds maximum limit of {MaxAllowedRows} rows.")
+                    ]));
+                }
+            }
+
+            if (rows.Count == 0)
+            {
+                return (null, CreateEmptyFileResult(tenantId, importJobId));
+            }
+
+            return (rows, null);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or XmlException)
+        {
+            return (null, new CsvParseResult(0, [], [
+                CreateError(tenantId, importJobId, 0, "File", "INVALID_FILE",
+                    "The uploaded file is not a valid CSV or Excel (.xlsx) file.")
+            ]));
+        }
+    }
+
+    private static string? ResolveWorksheetPath(ZipArchive archive, string importType)
+    {
+        var workbookEntry = archive.GetEntry("xl/workbook.xml");
+        var relsEntry = archive.GetEntry("xl/_rels/workbook.xml.rels");
+        if (workbookEntry is null || relsEntry is null)
+        {
+            return archive.GetEntry("xl/worksheets/sheet1.xml") is not null
+                ? "xl/worksheets/sheet1.xml"
+                : null;
+        }
+
+        using var relsStream = relsEntry.Open();
+        var relsDoc = LoadSafeXml(relsStream);
+        var relMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var rel in relsDoc.Root?.Elements() ?? [])
+        {
+            var id = rel.Attribute("Id")?.Value;
+            var target = rel.Attribute("Target")?.Value;
+            if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(target))
+            {
+                var normalized = target.TrimStart('/');
+                if (!normalized.StartsWith("xl/", StringComparison.OrdinalIgnoreCase))
+                {
+                    normalized = $"xl/{normalized}";
+                }
+
+                relMap[id] = normalized;
+            }
+        }
+
+        using var wbStream = workbookEntry.Open();
+        var wbDoc = LoadSafeXml(wbStream);
+        var ns = wbDoc.Root?.Name.Namespace ?? XNamespace.None;
+        XNamespace rNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+        var sheets = wbDoc.Descendants(ns + "sheet")
+            .Select(s => (
+                Name: s.Attribute("name")?.Value ?? string.Empty,
+                RelId: s.Attribute(rNs + "id")?.Value ?? string.Empty))
+            .Where(s => relMap.ContainsKey(s.RelId))
+            .ToList();
+
+        if (sheets.Count == 0)
+        {
+            return null;
+        }
+
+        var exactMatch = sheets.FirstOrDefault(s =>
+            s.Name.Equals(importType, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrEmpty(exactMatch.RelId))
+        {
+            return relMap[exactMatch.RelId];
+        }
+
+        var firstDataSheet = sheets.FirstOrDefault(s =>
+            !s.Name.Equals("Instructions", StringComparison.OrdinalIgnoreCase));
+        var chosen = !string.IsNullOrEmpty(firstDataSheet.RelId) ? firstDataSheet : sheets[0];
+        return relMap[chosen.RelId];
+    }
+
+    private static List<string> ReadSharedStrings(ZipArchive archive)
+    {
+        var sharedStrings = new List<string>();
+        var entry = archive.GetEntry("xl/sharedStrings.xml");
+        if (entry is null)
+        {
+            return sharedStrings;
+        }
+
+        using var stream = entry.Open();
+        var doc = LoadSafeXml(stream);
+        var ns = doc.Root?.Name.Namespace ?? XNamespace.None;
+        foreach (var si in doc.Descendants(ns + "si"))
+        {
+            var text = string.Concat(si.Descendants(ns + "t").Select(t => t.Value));
+            sharedStrings.Add(text);
+        }
+
+        return sharedStrings;
+    }
+
+    private static List<string> ExtractXlsxRowValues(XElement rowElement, XNamespace ns, List<string> sharedStrings)
+    {
+        var rowValues = new List<string>();
+        var nextColumnIndex = 0;
+
+        foreach (var cell in rowElement.Elements(ns + "c"))
+        {
+            var cellRef = cell.Attribute("r")?.Value;
+            var colIndex = !string.IsNullOrEmpty(cellRef)
+                ? GetColumnIndexFromCellRef(cellRef)
+                : nextColumnIndex;
+
+            while (rowValues.Count <= colIndex)
+            {
+                rowValues.Add(string.Empty);
+            }
+
+            rowValues[colIndex] = ReadCellValue(cell, ns, sharedStrings).Trim();
+            nextColumnIndex = colIndex + 1;
+        }
+
+        return rowValues;
+    }
+
+    private static string ReadCellValue(XElement cell, XNamespace ns, List<string> sharedStrings)
+    {
+        var cellType = cell.Attribute("t")?.Value;
+        if (cellType == "inlineStr")
+        {
+            return string.Concat(cell.Descendants(ns + "t").Select(t => t.Value));
+        }
+
+        var rawValue = cell.Element(ns + "v")?.Value ?? string.Empty;
+        if (cellType == "s" && int.TryParse(rawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index))
+        {
+            return index >= 0 && index < sharedStrings.Count ? sharedStrings[index] : string.Empty;
+        }
+
+        if (cellType == "b")
+        {
+            return rawValue == "1" ? "TRUE" : "FALSE";
+        }
+
+        return rawValue;
+    }
+
+    private static int GetColumnIndexFromCellRef(string cellReference)
+    {
+        var index = 0;
+        foreach (var c in cellReference)
+        {
+            if (c is >= 'A' and <= 'Z')
+            {
+                index = (index * 26) + (c - 'A' + 1);
+            }
+            else if (c is >= 'a' and <= 'z')
+            {
+                index = (index * 26) + (c - 'a' + 1);
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        return Math.Max(0, index - 1);
+    }
+
+    private static XDocument LoadSafeXml(Stream stream)
+    {
+        var settings = new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null
+        };
+        using var reader = XmlReader.Create(stream, settings);
+        return XDocument.Load(reader);
     }
 
     [GeneratedRegex(@"^(\+91)?[6-9]\d{9}$")]
