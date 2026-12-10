@@ -30,7 +30,7 @@ class _OmniSearchDialogState extends ConsumerState<OmniSearchDialog> {
   final _keyboardFocusNode = FocusNode();
   Timer? _debounce;
 
-  final List<String> _categories = const ['All', 'Student', 'Staff', 'Class', 'Invoice', 'Action'];
+  final List<String> _categories = const ['All', 'Student', 'Staff', 'Class', 'Invoice', 'Action', 'Help'];
 
   @override
   void initState() {
@@ -195,6 +195,7 @@ class _OmniSearchDialogState extends ConsumerState<OmniSearchDialog> {
                           if (cat == 'Class') return r.type == SearchResultType.classroom;
                           if (cat == 'Invoice') return r.type == SearchResultType.invoice;
                           if (cat == 'Action') return r.type == SearchResultType.navigation;
+                          if (cat == 'Help') return r.type == SearchResultType.help;
                           return false;
                         }).length;
                         label = '$cat ($count)';

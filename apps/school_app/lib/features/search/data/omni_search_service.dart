@@ -1,5 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
+import '../../help/data/help_content_repository.dart';
+import '../../help/models/help_article.dart';
 import '../models/search_result_item.dart';
 
 class OmniSearchService {
@@ -190,11 +192,15 @@ class OmniSearchService {
     },
   ];
 
-  Future<List<SearchResultItem>> search(String query) async {
+  Future<List<SearchResultItem>> search(
+    String query, {
+    HelpPersona persona = HelpPersona.principal,
+    bool isHindi = false,
+  }) async {
     final cleanQuery = query.trim().toLowerCase();
     if (cleanQuery.isEmpty) {
-      // Return default navigation actions
-      return _navigationActions.take(8).map((a) => SearchResultItem(
+      // Return default navigation actions + top role-scoped help guides
+      final navItems = _navigationActions.take(6).map((a) => SearchResultItem(
         id: a['id'] as String,
         title: a['title'] as String,
         subtitle: a['subtitle'] as String,
@@ -202,7 +208,11 @@ class OmniSearchService {
         icon: a['icon'] as IconData,
         badge: a['badge'] as String?,
         route: a['route'] as String?,
-      )).toList();
+      ));
+      final helpItems = HelpContentRepository.articlesForPersona(persona)
+          .take(3)
+          .map((h) => _toHelpSearchItem(h, isHindi));
+      return [...navItems, ...helpItems];
     }
 
     final List<SearchResultItem> results = [];
@@ -225,6 +235,13 @@ class OmniSearchService {
           badge: act['badge'] as String?,
           route: act['route'] as String?,
         ));
+      }
+    }
+
+    // 1b. Match Role-Scoped Bilingual Help Guides
+    for (final article in HelpContentRepository.articlesForPersona(persona)) {
+      if (article.matchesQuery(cleanQuery)) {
+        results.add(_toHelpSearchItem(article, isHindi));
       }
     }
 
@@ -351,5 +368,17 @@ class OmniSearchService {
     }
 
     return results;
+  }
+
+  SearchResultItem _toHelpSearchItem(HelpArticle article, bool isHindi) {
+    return SearchResultItem(
+      id: 'help_${article.id}',
+      title: article.title.resolve(isHindi),
+      subtitle: article.summary.resolve(isHindi),
+      type: SearchResultType.help,
+      icon: Icons.help_outline_rounded,
+      badge: isHindi ? 'सहायता' : 'GUIDE',
+      route: '/help?articleId=${article.id}',
+    );
   }
 }

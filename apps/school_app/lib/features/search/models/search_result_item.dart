@@ -6,6 +6,7 @@ enum SearchResultType {
   classroom,
   invoice,
   navigation,
+  help,
 }
 
 class SearchResultItem {
@@ -41,6 +42,8 @@ class SearchResultItem {
         return 'Fee Invoice';
       case SearchResultType.navigation:
         return 'Action';
+      case SearchResultType.help:
+        return 'Help';
     }
   }
 
@@ -56,6 +59,8 @@ class SearchResultItem {
         return const Color(0xFFD97706); // Amber
       case SearchResultType.navigation:
         return const Color(0xFF0284C7); // Sky
+      case SearchResultType.help:
+        return const Color(0xFF0D9488); // Teal
     }
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/state/app_providers.dart';
+import '../../help/models/help_article.dart';
+import '../../help/state/help_providers.dart';
 import '../data/omni_search_service.dart';
 import '../models/search_result_item.dart';
 
@@ -47,6 +49,7 @@ class OmniSearchState {
       if (selectedCategory == 'Class') return r.type == SearchResultType.classroom;
       if (selectedCategory == 'Invoice') return r.type == SearchResultType.invoice;
       if (selectedCategory == 'Action') return r.type == SearchResultType.navigation;
+      if (selectedCategory == 'Help') return r.type == SearchResultType.help;
       return true;
     }).toList();
   }
@@ -54,20 +57,23 @@ class OmniSearchState {
 
 class OmniSearchNotifier extends StateNotifier<OmniSearchState> {
   final OmniSearchService _service;
+  final HelpPersona _persona;
+  final bool _isHindi;
 
-  OmniSearchNotifier(this._service) : super(const OmniSearchState()) {
+  OmniSearchNotifier(this._service, this._persona, this._isHindi)
+      : super(const OmniSearchState()) {
     init();
   }
 
   Future<void> init() async {
     state = state.copyWith(isLoading: true);
-    final initial = await _service.search('');
+    final initial = await _service.search('', persona: _persona, isHindi: _isHindi);
     state = state.copyWith(isLoading: false, results: initial, selectedIndex: 0);
   }
 
   Future<void> setQuery(String q) async {
     state = state.copyWith(query: q, isLoading: true);
-    final res = await _service.search(q);
+    final res = await _service.search(q, persona: _persona, isHindi: _isHindi);
     state = state.copyWith(
       isLoading: false,
       results: res,
@@ -89,5 +95,7 @@ class OmniSearchNotifier extends StateNotifier<OmniSearchState> {
 
 final omniSearchStateProvider = StateNotifierProvider.autoDispose<OmniSearchNotifier, OmniSearchState>((ref) {
   final service = ref.watch(omniSearchServiceProvider);
-  return OmniSearchNotifier(service);
+  final persona = ref.watch(currentHelpPersonaProvider);
+  final isHindi = ref.watch(localeProvider).languageCode == 'hi';
+  return OmniSearchNotifier(service, persona, isHindi);
 });

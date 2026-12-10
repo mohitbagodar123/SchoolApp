@@ -8,6 +8,7 @@ import 'package:sync_engine/sync_engine.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/widgets/workspace_sub_nav.dart';
 import '../../messaging/state/notification_providers.dart';
+import '../../help/presentation/widgets/help_drawer.dart';
 import '../../search/presentation/omni_search_dialog.dart';
 
 class ShellScreen extends ConsumerStatefulWidget {
@@ -371,6 +372,14 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   context.isDarkMode ? LucideIcons.sun : LucideIcons.moon,
                   size: 19,
                 ),
+              ),
+              IconButton(
+                tooltip: isHindi ? 'सहायता' : 'Help',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                onPressed: () => HelpDrawer.show(context, currentRoute: location),
+                icon: const Icon(Icons.help_outline, size: 20),
               ),
               IconButton(
                 tooltip: l10n.inboxTab,

@@ -14,6 +14,7 @@ import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/dashboard/presentation/teacher_dashboard_screen.dart';
 import '../../features/fees/presentation/fees_screen.dart';
 import '../../features/financial_growth/presentation/financial_growth_screen.dart';
+import '../../features/help/presentation/help_center_screen.dart';
 import '../../features/homework/presentation/homework_screen.dart';
 import '../../features/leave/presentation/leave_requests_screen.dart';
 import '../../features/concerns/presentation/concerns_list_screen.dart';
@@ -89,7 +90,7 @@ class AppRouter {
           return homeRoute;
         }
         if (isAuthenticated && isParent) {
-          const parentAllowed = {'/parent', '/parent/report-card', '/homework', '/leave', '/fees', '/calendar', '/inbox', '/concerns', '/settings', '/admit-cards'};
+          const parentAllowed = {'/parent', '/parent/report-card', '/homework', '/leave', '/fees', '/calendar', '/inbox', '/concerns', '/settings', '/admit-cards', '/help'};
           if (!parentAllowed.contains(loc) && !loc.startsWith('/concerns/')) {
             return '/parent';
           }
@@ -268,6 +269,13 @@ class AppRouter {
             GoRoute(
               path: '/calendar',
               builder: (context, state) => const SchoolCalendarScreen(),
+            ),
+            GoRoute(
+              path: '/help',
+              builder: (context, state) => HelpCenterScreen(
+                fromRoute: state.uri.queryParameters['from'],
+                initialArticleId: state.uri.queryParameters['articleId'],
+              ),
             ),
           ],
         ),
