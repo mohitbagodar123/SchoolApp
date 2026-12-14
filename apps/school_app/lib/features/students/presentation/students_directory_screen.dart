@@ -22,11 +22,16 @@ class StudentsDirectoryScreen extends ConsumerStatefulWidget {
 class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScreen> {
   final _searchController = TextEditingController();
 
+  static const int _pageSize = 100;
+
   bool _isLoading = true;
+  bool _isLoadingMore = false;
   String? _errorMessage;
 
   List<ClassRoomItem> _classes = [];
   List<StudentDirectoryItem> _students = [];
+  int _totalCount = 0;
+  int _currentPage = 1;
 
   String? _selectedClassId; // null = all
   String? _selectedSectionId; // null = all
@@ -47,29 +52,30 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _currentPage = 1;
     });
 
     try {
       final client = ref.read(apiClientProvider);
 
-      final futures = await Future.wait([
-        client.getAcademicClasses(),
-        client.searchStudents(
-          query: _searchController.text.trim().isEmpty ? null : _searchController.text.trim(),
-          classId: _selectedClassId,
-          sectionId: _selectedSectionId,
-        ),
-      ]);
+      final classesFuture = client.getAcademicClasses();
+      final studentsFuture = client.searchStudentsPaged(
+        query: _searchController.text.trim().isEmpty ? null : _searchController.text.trim(),
+        classId: _selectedClassId,
+        sectionId: _selectedSectionId,
+        page: 1,
+        pageSize: _pageSize,
+      );
 
-      final rawClasses = futures[0];
-      final rawStudents = futures[1];
+      final rawClasses = await classesFuture;
+      final studentsResult = await studentsFuture;
 
       final classes = rawClasses
           .whereType<Map<String, dynamic>>()
           .map((c) => ClassRoomItem.fromJson(c))
           .toList();
 
-      final students = rawStudents
+      final students = studentsResult.items
           .whereType<Map<String, dynamic>>()
           .map((s) => StudentDirectoryItem.fromJson(s))
           .toList();
@@ -78,6 +84,8 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
         setState(() {
           _classes = classes;
           _students = students;
+          _totalCount = studentsResult.totalCount;
+          _currentPage = 1;
           _isLoading = false;
         });
       }
@@ -90,6 +98,47 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
             fallback: 'Unable to load students.',
           ).message;
         });
+      }
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoadingMore || _students.length >= _totalCount) return;
+
+    setState(() => _isLoadingMore = true);
+    try {
+      final nextPage = _currentPage + 1;
+      final client = ref.read(apiClientProvider);
+      final studentsResult = await client.searchStudentsPaged(
+        query: _searchController.text.trim().isEmpty ? null : _searchController.text.trim(),
+        classId: _selectedClassId,
+        sectionId: _selectedSectionId,
+        page: nextPage,
+        pageSize: _pageSize,
+      );
+
+      final moreStudents = studentsResult.items
+          .whereType<Map<String, dynamic>>()
+          .map((s) => StudentDirectoryItem.fromJson(s))
+          .toList();
+
+      if (mounted) {
+        setState(() {
+          _students = [..._students, ...moreStudents];
+          _totalCount = studentsResult.totalCount;
+          _currentPage = nextPage;
+          _isLoadingMore = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingMore = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(ApiErrorMapper.toErrorInfo(e, fallback: 'Unable to load more students.').message),
+            backgroundColor: AppColors.error,
+          ),
+        );
       }
     }
   }
@@ -110,10 +159,10 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
   }
 
   String _resolveClassSectionLabel(String? classId, String? sectionId) {
-    if (classId == null) return 'Class 10-A';
+    if (classId == null || classId.isEmpty) return 'Unassigned';
     for (final c in _classes) {
       if (c.id == classId) {
-        if (sectionId != null) {
+        if (sectionId != null && sectionId.isNotEmpty) {
           for (final s in c.sections) {
             if (s.id == sectionId) return '${c.name} - Sec ${s.name}';
           }
@@ -121,7 +170,7 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
         return c.name;
       }
     }
-    return 'Class 10-A';
+    return 'Unassigned';
   }
 
   List<SectionItem> get _availableSections {
@@ -305,7 +354,9 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
             child: Row(
               children: [
                 Text(
-                  '${_students.length} Enrolled Student(s)',
+                  _totalCount > _students.length
+                      ? 'Showing ${_students.length} of $_totalCount Enrolled Student(s)'
+                      : '$_totalCount Enrolled Student(s)',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: context.textPrimaryColor),
                 ),
                 const Spacer(),
@@ -365,8 +416,31 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
                           )
                         : ListView.builder(
                             padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
-                            itemCount: _students.length,
+                            itemCount: _students.length + (_students.length < _totalCount ? 1 : 0),
                             itemBuilder: (context, index) {
+                              if (index == _students.length) {
+                                final remaining = _totalCount - _students.length;
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  child: Center(
+                                    child: OutlinedButton.icon(
+                                      onPressed: _isLoadingMore ? null : _loadMore,
+                                      icon: _isLoadingMore
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(strokeWidth: 2),
+                                            )
+                                          : const Icon(Icons.expand_more),
+                                      label: Text(
+                                        _isLoadingMore
+                                            ? 'Loading...'
+                                            : 'Load More ($remaining remaining)',
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
                               final student = _students[index];
                               final label = _resolveClassSectionLabel(student.classRoomId, student.sectionId);
                               return StudentCard(

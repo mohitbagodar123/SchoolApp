@@ -125,6 +125,70 @@ public class ParentPinTests
         hasher.VerifyPassword("334455", updated.PasswordHash!).Should().BeTrue();
     }
 
+    [Fact]
+    public async Task ResetParentPin_WithOverwriteExistingPin_ShouldRevokeActiveSessionsAndClearLockout()
+    {
+        var db = CreateInMemoryDbContext();
+        var hasher = new PasswordHasher();
+        var provisioning = new UserProvisioningService(db, hasher);
+
+        var tenantId = Guid.CreateVersion7();
+        var guardianId = Guid.CreateVersion7();
+        var userId = Guid.CreateVersion7();
+
+        db.Users.Add(new User
+        {
+            Id = userId,
+            Mobile = "+919876543299",
+            PasswordHash = hasher.HashPassword("123456"),
+            MustChangePassword = false,
+            FailedLoginAttempts = 5,
+            LockoutEnd = DateTimeOffset.UtcNow.AddMinutes(10)
+        });
+        db.Memberships.Add(new Membership
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = userId,
+            TenantId = tenantId,
+            GuardianId = guardianId,
+            Role = MembershipRoles.Parent,
+            Status = MembershipStatus.Active
+        });
+        var activeSession = new DeviceSession
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = userId,
+            TenantId = tenantId,
+            DeviceName = "Old Phone",
+            Platform = "Android",
+            RefreshTokenHash = "hash-1",
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(30),
+            IsRevoked = false
+        };
+        db.DeviceSessions.Add(activeSession);
+        await db.SaveChangesAsync();
+
+        var reset = await provisioning.ProvisionOrResetParentAsync(new ProvisionParentAccountRequest(
+            TenantId: tenantId,
+            GuardianId: guardianId,
+            Mobile: "9876543299",
+            TemporaryPin: "654321",
+            MustChangePassword: true,
+            OverwriteExistingPin: true));
+
+        reset.IsSuccess.Should().BeTrue();
+        reset.Value.TemporaryPin.Should().Be("654321");
+        reset.Value.MustChangePassword.Should().BeTrue();
+
+        var updatedUser = await db.Users.FirstAsync(u => u.Id == userId);
+        updatedUser.FailedLoginAttempts.Should().Be(0);
+        updatedUser.LockoutEnd.Should().BeNull();
+        hasher.VerifyPassword("654321", updatedUser.PasswordHash!).Should().BeTrue();
+
+        var updatedSession = await db.DeviceSessions.FirstAsync(s => s.Id == activeSession.Id);
+        updatedSession.IsRevoked.Should().BeTrue();
+    }
+
     private sealed class StubCurrentUser(Guid userId) : ICurrentUser
     {
         public Guid? UserId => userId;

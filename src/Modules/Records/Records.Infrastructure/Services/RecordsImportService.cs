@@ -21,6 +21,55 @@ public class RecordsImportService : IRecordsImportService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+        {
+            return new ImportApplyResultDto(0, 0, Guardians: []);
+        }
+
+        var admissionNumbers = rows
+            .Select(r => r.AdmissionNumber.Trim())
+            .Where(a => !string.IsNullOrEmpty(a))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var existingStudents = admissionNumbers.Count > 0
+            ? await _db.Students
+                .Where(s => s.TenantId == tenantId && admissionNumbers.Contains(s.AdmissionNumber))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false)
+            : [];
+        var studentsByAdmNo = existingStudents.ToDictionary(s => s.AdmissionNumber, StringComparer.Ordinal);
+
+        var allGuardianMobileCandidates = rows
+            .Where(r => !string.IsNullOrWhiteSpace(r.GuardianMobile))
+            .SelectMany(r => IndianMobileNormalizer.GetMatchCandidates(r.GuardianMobile!))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var existingGuardians = allGuardianMobileCandidates.Count > 0
+            ? await _db.Guardians
+                .Where(g => g.TenantId == tenantId && g.DeletedAt == null && allGuardianMobileCandidates.Contains(g.Mobile))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false)
+            : [];
+        var guardiansByMobile = new Dictionary<string, Guardian>(StringComparer.Ordinal);
+        foreach (var g in existingGuardians)
+        {
+            guardiansByMobile.TryAdd(g.Mobile, g);
+        }
+
+        var existingStudentIds = existingStudents.Select(s => s.Id).ToList();
+        var existingGuardianIds = existingGuardians.Select(g => g.Id).ToList();
+        var existingLinks = (existingStudentIds.Count > 0 && existingGuardianIds.Count > 0)
+            ? await _db.GuardianStudentLinks
+                .Where(l => l.TenantId == tenantId &&
+                            existingStudentIds.Contains(l.StudentId) &&
+                            existingGuardianIds.Contains(l.GuardianId))
+                .Select(l => new { l.GuardianId, l.StudentId })
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false)
+            : [];
+        var linkKeys = existingLinks.Select(l => (l.GuardianId, l.StudentId)).ToHashSet();
 
         var created = 0;
         var updated = 0;
@@ -30,11 +79,7 @@ public class RecordsImportService : IRecordsImportService
         foreach (var row in rows)
         {
             var admNo = row.AdmissionNumber.Trim();
-            var student = await _db.Students
-                .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.AdmissionNumber == admNo, cancellationToken)
-                .ConfigureAwait(false);
-
-            if (student is null)
+            if (!studentsByAdmNo.TryGetValue(admNo, out var student))
             {
                 student = new Student
                 {
@@ -53,6 +98,7 @@ public class RecordsImportService : IRecordsImportService
                     UpdatedAt = now
                 };
                 _db.Students.Add(student);
+                studentsByAdmNo[admNo] = student;
                 created++;
             }
             else
@@ -77,9 +123,14 @@ public class RecordsImportService : IRecordsImportService
             {
                 var mobile = IndianMobileNormalizer.Normalize(row.GuardianMobile);
                 var candidates = IndianMobileNormalizer.GetMatchCandidates(row.GuardianMobile);
-                var guardian = await _db.Guardians
-                    .FirstOrDefaultAsync(g => g.TenantId == tenantId && g.DeletedAt == null && candidates.Contains(g.Mobile), cancellationToken)
-                    .ConfigureAwait(false);
+                Guardian? guardian = null;
+                foreach (var candidate in candidates)
+                {
+                    if (guardiansByMobile.TryGetValue(candidate, out guardian))
+                    {
+                        break;
+                    }
+                }
 
                 if (guardian is null)
                 {
@@ -95,13 +146,10 @@ public class RecordsImportService : IRecordsImportService
                         UpdatedAt = now
                     };
                     _db.Guardians.Add(guardian);
+                    guardiansByMobile[mobile] = guardian;
                 }
 
-                var linkExists = await _db.GuardianStudentLinks
-                    .AnyAsync(l => l.TenantId == tenantId && l.GuardianId == guardian.Id && l.StudentId == student.Id, cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (!linkExists)
+                if (linkKeys.Add((guardian.Id, student.Id)))
                 {
                     _db.GuardianStudentLinks.Add(new GuardianStudentLink
                     {
@@ -134,6 +182,24 @@ public class RecordsImportService : IRecordsImportService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+        {
+            return new ImportApplyResultDto(0, 0, Staff: []);
+        }
+
+        var employeeCodes = rows
+            .Select(r => r.EmployeeCode.Trim())
+            .Where(c => !string.IsNullOrEmpty(c))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var existingStaff = employeeCodes.Count > 0
+            ? await _db.Staff
+                .Where(s => s.TenantId == tenantId && employeeCodes.Contains(s.EmployeeCode))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false)
+            : [];
+        var staffByCode = existingStaff.ToDictionary(s => s.EmployeeCode, StringComparer.Ordinal);
 
         var created = 0;
         var updated = 0;
@@ -144,11 +210,7 @@ public class RecordsImportService : IRecordsImportService
         {
             var empCode = row.EmployeeCode.Trim();
             var validatedRole = NormalizeStaffRole(row.Role);
-            var staff = await _db.Staff
-                .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.EmployeeCode == empCode, cancellationToken)
-                .ConfigureAwait(false);
-
-            if (staff is null)
+            if (!staffByCode.TryGetValue(empCode, out var staff))
             {
                 staff = new Staff
                 {
@@ -164,6 +226,7 @@ public class RecordsImportService : IRecordsImportService
                     UpdatedAt = now
                 };
                 _db.Staff.Add(staff);
+                staffByCode[empCode] = staff;
                 created++;
             }
             else
@@ -197,6 +260,27 @@ public class RecordsImportService : IRecordsImportService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+        {
+            return new ImportApplyResultDto(0, 0, Guardians: []);
+        }
+
+        var allMobileCandidates = rows
+            .SelectMany(r => IndianMobileNormalizer.GetMatchCandidates(r.Mobile))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var existingGuardians = allMobileCandidates.Count > 0
+            ? await _db.Guardians
+                .Where(g => g.TenantId == tenantId && allMobileCandidates.Contains(g.Mobile))
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false)
+            : [];
+        var guardiansByMobile = new Dictionary<string, Guardian>(StringComparer.Ordinal);
+        foreach (var g in existingGuardians)
+        {
+            guardiansByMobile.TryAdd(g.Mobile, g);
+        }
 
         var created = 0;
         var updated = 0;
@@ -207,9 +291,14 @@ public class RecordsImportService : IRecordsImportService
         {
             var mobile = IndianMobileNormalizer.Normalize(row.Mobile);
             var candidates = IndianMobileNormalizer.GetMatchCandidates(row.Mobile);
-            var guardian = await _db.Guardians
-                .FirstOrDefaultAsync(g => g.TenantId == tenantId && candidates.Contains(g.Mobile), cancellationToken)
-                .ConfigureAwait(false);
+            Guardian? guardian = null;
+            foreach (var candidate in candidates)
+            {
+                if (guardiansByMobile.TryGetValue(candidate, out guardian))
+                {
+                    break;
+                }
+            }
 
             if (guardian is null)
             {
@@ -225,6 +314,7 @@ public class RecordsImportService : IRecordsImportService
                     UpdatedAt = now
                 };
                 _db.Guardians.Add(guardian);
+                guardiansByMobile[mobile] = guardian;
                 created++;
             }
             else

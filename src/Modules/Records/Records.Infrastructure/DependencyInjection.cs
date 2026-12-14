@@ -78,6 +78,7 @@ public static class DependencyInjection
 
         // Query Handlers
         services.AddScoped<IQueryHandler<SearchStudentsQuery, List<StudentSummaryDto>>, SearchStudentsQueryHandler>();
+        services.AddScoped<IQueryHandler<CountStudentsQuery, int>, CountStudentsQueryHandler>();
         services.AddScoped<IQueryHandler<GetStudentByIdQuery, StudentDetailDto>, GetStudentByIdQueryHandler>();
         services.AddScoped<IQueryHandler<GetLinkedChildrenForParentQuery, List<LinkedStudentDto>>, GetLinkedChildrenForParentQueryHandler>();
         services.AddScoped<IQueryHandler<GetStudentSensitiveInfoQuery, StudentSensitiveInfoDto>, GetStudentSensitiveInfoQueryHandler>();

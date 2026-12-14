@@ -97,15 +97,95 @@ class _ExamsTabViewState extends ConsumerState<ExamsTabView> {
     return null;
   }
 
+  Future<bool> _promptCreateAcademicYear() async {
+    final now = DateTime.now();
+    final startYear = now.month >= 4 ? now.year : now.year - 1;
+    final nameCtrl = TextEditingController(text: '$startYear-${startYear + 1}');
+    var startDate = DateTime(startYear, 4, 1);
+    var endDate = DateTime(startYear + 1, 3, 31);
+    var isSaving = false;
+
+    String fmt(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Setup Academic Year'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'No academic year is configured for this school yet. Create an active academic year to schedule exams.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Academic Year Name',
+                  hintText: 'e.g. 2026-2027',
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text('Period: ${fmt(startDate)} to ${fmt(endDate)}',
+                  style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isSaving ? null : () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      final name = nameCtrl.text.trim();
+                      if (name.isEmpty) return;
+                      setDialogState(() => isSaving = true);
+                      try {
+                        final createdYear = await ref.read(apiClientProvider).createAcademicYear({
+                          'name': name,
+                          'startDate': fmt(startDate),
+                          'endDate': fmt(endDate),
+                          'setAsCurrent': true,
+                        });
+                        if (mounted) {
+                          setState(() {
+                            _academicYears = [Map<String, dynamic>.from(createdYear)];
+                          });
+                        }
+                        if (ctx.mounted) Navigator.of(ctx).pop(true);
+                      } catch (e) {
+                        setDialogState(() => isSaving = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to create academic year.')),
+                              backgroundColor: AppColors.error,
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: Text(isSaving ? 'Creating...' : 'Create & Continue'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameCtrl.dispose();
+    return created == true;
+  }
+
   Future<void> _openCreateExamDialog() async {
     if (_academicYears.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No academic year found for this school.'),
-          backgroundColor: AppColors.warning,
-        ),
-      );
-      return;
+      final created = await _promptCreateAcademicYear();
+      if (!created || _academicYears.isEmpty || !mounted) {
+        return;
+      }
     }
 
     var selectedYearId = (_academicYears.firstWhere(

@@ -144,6 +144,19 @@ public class CreateSchoolCommandHandler : ICommandHandler<CreateSchoolCommand, O
         };
         _db.SchoolSettings.Add(settings);
 
+        // Seed an initial active AcademicYear for the current Indian K-12 cycle (Apr 1 - Mar 31)
+        var utcNow = DateTime.UtcNow;
+        var startYear = utcNow.Month >= 4 ? utcNow.Year : utcNow.Year - 1;
+        var initialAcademicYear = new AcademicYear
+        {
+            TenantId = school.Id,
+            Name = $"{startYear}-{startYear + 1}",
+            StartDate = new DateOnly(startYear, 4, 1),
+            EndDate = new DateOnly(startYear + 1, 3, 31),
+            IsCurrent = true
+        };
+        _db.AcademicYears.Add(initialAcademicYear);
+
         // Enqueue outbox notification
         var domainEvent = new SchoolCreatedDomainEvent(
             school.Id,

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 import 'package:school_app/core/router/app_router.dart';
 import 'package:school_app/features/admin/presentation/csv_import_wizard_screen.dart';
+import 'package:school_app/features/auth/presentation/change_password_screen.dart';
 import 'package:school_app/features/platform/presentation/platform_schools_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -106,5 +107,27 @@ void main() {
 
     expect(find.byType(CsvImportWizardScreen), findsNothing);
     expect(router.routeInformationProvider.value.uri.path, '/teacher');
+  });
+
+  testWidgets('Parent with mustChangePassword stays on /change-password without redirect loop', (tester) async {
+    final router = AppRouter.createRouter(
+      isAuthenticated: true,
+      isParent: true,
+      mustChangePassword: true,
+    );
+
+    await tester.pumpWidget(_buildRouterApp(router));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(ChangePasswordScreen), findsOneWidget);
+    expect(router.routeInformationProvider.value.uri.path, '/change-password');
+
+    router.go('/parent');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(ChangePasswordScreen), findsOneWidget);
+    expect(router.routeInformationProvider.value.uri.path, '/change-password');
   });
 }

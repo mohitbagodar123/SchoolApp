@@ -197,14 +197,42 @@ class VidyalayaApiClient {
   }
 
   // Students & Records
-  Future<List<dynamic>> searchStudents(
-      {String? query, String? classId, String? sectionId}) async {
+  Future<List<dynamic>> searchStudents({
+    String? query,
+    String? classId,
+    String? sectionId,
+    int? page,
+    int? pageSize,
+  }) async {
+    final res = await searchStudentsPaged(
+      query: query,
+      classId: classId,
+      sectionId: sectionId,
+      page: page,
+      pageSize: pageSize,
+    );
+    return res.items;
+  }
+
+  Future<({List<dynamic> items, int totalCount})> searchStudentsPaged({
+    String? query,
+    String? classId,
+    String? sectionId,
+    int? page,
+    int? pageSize,
+  }) async {
     final response = await dio.get('/api/v1/students/search', queryParameters: {
       if (query != null && query.isNotEmpty) 'q': query,
       if (classId != null) 'classId': classId,
       if (sectionId != null) 'sectionId': sectionId,
+      if (page != null) 'page': page,
+      if (pageSize != null) 'pageSize': pageSize,
     });
-    return response.data as List<dynamic>;
+    final items = response.data as List<dynamic>;
+    final headerVal = response.headers.value('X-Total-Count') ??
+        response.headers.value('x-total-count');
+    final parsedTotal = headerVal != null ? int.tryParse(headerVal) : null;
+    return (items: items, totalCount: parsedTotal ?? items.length);
   }
 
   Future<List<dynamic>> getLinkedChildren(String mobile) async {
@@ -349,6 +377,20 @@ class VidyalayaApiClient {
       data: {
         if (temporaryPassword != null && temporaryPassword.trim().isNotEmpty)
           'temporaryPassword': temporaryPassword.trim(),
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> resetGuardianPin(
+    String guardianId, {
+    String? temporaryPin,
+  }) async {
+    final response = await dio.post(
+      '/api/v1/guardians/$guardianId/reset-pin',
+      data: {
+        if (temporaryPin != null && temporaryPin.trim().isNotEmpty)
+          'temporaryPin': temporaryPin.trim(),
       },
     );
     return response.data as Map<String, dynamic>;
@@ -1396,6 +1438,10 @@ class VidyalayaApiClient {
         'isDryRun': isDryRun,
       },
       data: formData,
+      options: Options(
+        sendTimeout: const Duration(minutes: 2),
+        receiveTimeout: const Duration(minutes: 3),
+      ),
     );
     return Map<String, dynamic>.from(response.data as Map);
   }
@@ -1407,7 +1453,10 @@ class VidyalayaApiClient {
     final basePath = (targetSchoolId != null && targetSchoolId.isNotEmpty)
         ? '/api/v1/platform/schools/$targetSchoolId/imports'
         : '/api/v1/schools/current/imports';
-    final response = await dio.post('$basePath/$importJobId/commit');
+    final response = await dio.post(
+      '$basePath/$importJobId/commit',
+      options: Options(receiveTimeout: const Duration(minutes: 3)),
+    );
     return Map<String, dynamic>.from(response.data as Map);
   }
 

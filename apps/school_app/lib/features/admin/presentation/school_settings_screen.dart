@@ -37,12 +37,14 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
   bool _mySignatureConfigured = false;
   Uint8List? _mySignatureBytes;
   bool _loadingSignatures = false;
+  String? _currentAcademicYearLabel;
 
   @override
   void initState() {
     super.initState();
     _loadStaffAttendanceSettings();
     _loadSignatures();
+    _loadCurrentAcademicYear();
   }
 
   @override
@@ -70,6 +72,37 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
       });
     } catch (_) {
       // Non-blocking: defaults remain editable
+    }
+  }
+
+  Future<void> _loadCurrentAcademicYear() async {
+    final auth = ref.read(authProvider);
+    if (auth.isDemoMode) {
+      setState(() => _currentAcademicYearLabel = '2026-2027 (Active)');
+      return;
+    }
+    try {
+      final years = await ref.read(apiClientProvider).getAcademicYears();
+      if (!mounted) return;
+      final parsed = years
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      if (parsed.isEmpty) {
+        setState(() => _currentAcademicYearLabel = 'Not configured');
+        return;
+      }
+      final current = parsed.firstWhere(
+        (y) => y['isCurrent'] == true,
+        orElse: () => parsed.first,
+      );
+      final name = current['name']?.toString() ?? 'Not configured';
+      final isCurrent = current['isCurrent'] == true;
+      setState(() {
+        _currentAcademicYearLabel = isCurrent ? '$name (Active)' : name;
+      });
+    } catch (_) {
+      // Non-blocking
     }
   }
 
@@ -378,7 +411,15 @@ class _SchoolSettingsScreenState extends ConsumerState<SchoolSettingsScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('Current Academic Year:', style: AppTypography.bodySmall),
-                        Text('2026-2027 (Active)', style: AppTypography.bodySmall.copyWith(fontWeight: FontWeight.bold, color: AppColors.success)),
+                        Text(
+                          _currentAcademicYearLabel ?? 'Loading...',
+                          style: AppTypography.bodySmall.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: _currentAcademicYearLabel == 'Not configured'
+                                ? AppColors.warning
+                                : AppColors.success,
+                          ),
+                        ),
                       ],
                     ),
                   ],

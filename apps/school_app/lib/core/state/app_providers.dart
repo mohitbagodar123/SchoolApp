@@ -617,15 +617,25 @@ class LocaleNotifier extends StateNotifier<Locale> {
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) => SecureTokenStorage());
 
-final apiClientProvider = Provider<VidyalayaApiClient>((ref) {
+final Provider<VidyalayaApiClient> apiClientProvider = Provider<VidyalayaApiClient>((ref) {
   final storage = ref.watch(tokenStorageProvider);
   return VidyalayaApiClient(
     baseUrl: resolveDefaultApiBaseUrl(),
     tokenStorage: storage,
+    onSessionExpired: () {
+      final authState = ref.read(authProvider);
+      if (authState.isAuthenticated) {
+        unawaited(
+          ref.read(authProvider.notifier).logout(
+                reason: 'Your session expired. Please sign in again.',
+              ),
+        );
+      }
+    },
   );
 });
 
-final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
+final StateNotifierProvider<AuthNotifier, AuthState> authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   final storage = ref.watch(tokenStorageProvider);
   return AuthNotifier(apiClient, storage);

@@ -39,7 +39,13 @@ class AuthInterceptor extends QueuedInterceptor {
 
   @override
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
-    if (err.response?.statusCode == 401) {
+    final path = err.requestOptions.path;
+    final isAuthEndpoint = path.contains('/api/v1/auth/parent/login') ||
+        path.contains('/api/v1/auth/staff/login') ||
+        path.contains('/api/v1/auth/mfa/verify') ||
+        path.contains('/api/v1/auth/refresh');
+
+    if (err.response?.statusCode == 401 && !isAuthEndpoint) {
       final refreshToken = await _tokenStorage.getRefreshToken();
       if (refreshToken != null && refreshToken.isNotEmpty) {
         try {

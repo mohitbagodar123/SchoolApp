@@ -71,8 +71,8 @@ class AppRouter {
         if (!isAuthenticated && !loggingIn) {
           return '/login';
         }
-        if (isAuthenticated && mustChangePassword && !changingPassword) {
-          return '/change-password';
+        if (isAuthenticated && mustChangePassword) {
+          return changingPassword ? null : '/change-password';
         }
         if (isAuthenticated && !mustChangePassword && changingPassword) {
           return homeRoute;

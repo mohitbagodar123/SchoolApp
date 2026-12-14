@@ -15,6 +15,105 @@ public record SearchStudentsQuery(
     int Page = 1,
     int PageSize = 50) : IQuery<List<StudentSummaryDto>>;
 
+public record CountStudentsQuery(
+    string? SearchTerm,
+    Guid? ClassRoomId,
+    Guid? SectionId) : IQuery<int>;
+
+internal static class StudentSearchFilterHelper
+{
+    public static async Task<IQueryable<Domain.Entities.Student>?> BuildFilteredQueryAsync(
+        IRecordsDbContext db,
+        ICurrentUser? currentUser,
+        IUserDirectory? userDirectory,
+        string? searchTerm,
+        Guid? classRoomId,
+        Guid? sectionId,
+        CancellationToken cancellationToken)
+    {
+        var dbQuery = db.Students.AsNoTracking().Where(s => s.IsActive && s.DeletedAt == null);
+
+        if (currentUser is { IsAuthenticated: true } &&
+            (string.Equals(currentUser.Role, "Parent", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(currentUser.Role, "Student", StringComparison.OrdinalIgnoreCase)))
+        {
+            var mobile = currentUser.UserId.HasValue && userDirectory is not null
+                ? await userDirectory.GetUserMobileAsync(currentUser.UserId.Value, cancellationToken)
+                : null;
+            if (string.IsNullOrWhiteSpace(mobile))
+            {
+                return null;
+            }
+
+            var cleanMobile = mobile.Trim();
+            dbQuery = dbQuery.Where(s => s.GuardianLinks.Any(l => l.Guardian != null && l.Guardian.DeletedAt == null && l.Guardian.Mobile == cleanMobile));
+        }
+
+        if (classRoomId.HasValue)
+        {
+            dbQuery = dbQuery.Where(s => s.CurrentClassRoomId == classRoomId.Value);
+        }
+
+        if (sectionId.HasValue)
+        {
+            dbQuery = dbQuery.Where(s => s.CurrentSectionId == sectionId.Value);
+        }
+
+        // Fast search per STU-006 (admission number, first name, last name, roll number)
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var term = searchTerm.Trim();
+            var upperTerm = term.ToUpperInvariant();
+            dbQuery = dbQuery.Where(s =>
+                s.AdmissionNumber.ToUpper().Contains(upperTerm) ||
+                s.FirstName.ToUpper().Contains(upperTerm) ||
+                s.LastName.ToUpper().Contains(upperTerm) ||
+                s.RollNumber == term);
+        }
+
+        return dbQuery;
+    }
+}
+
+public class CountStudentsQueryHandler : IQueryHandler<CountStudentsQuery, int>
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IUserDirectory? _userDirectory;
+
+    public CountStudentsQueryHandler(
+        IRecordsDbContext db,
+        ICurrentUser? currentUser = null,
+        IUserDirectory? userDirectory = null)
+    {
+        _db = db;
+        _currentUser = currentUser;
+        _userDirectory = userDirectory;
+    }
+
+    public async Task<Result<int>> HandleAsync(CountStudentsQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var dbQuery = await StudentSearchFilterHelper.BuildFilteredQueryAsync(
+            _db,
+            _currentUser,
+            _userDirectory,
+            query.SearchTerm,
+            query.ClassRoomId,
+            query.SectionId,
+            cancellationToken);
+
+        if (dbQuery is null)
+        {
+            return Result<int>.Success(0);
+        }
+
+        var count = await dbQuery.CountAsync(cancellationToken);
+        return Result<int>.Success(count);
+    }
+}
+
 public class SearchStudentsQueryHandler : IQueryHandler<SearchStudentsQuery, List<StudentSummaryDto>>
 {
     private readonly IRecordsDbContext _db;
@@ -38,44 +137,18 @@ public class SearchStudentsQueryHandler : IQueryHandler<SearchStudentsQuery, Lis
         var page = Math.Max(1, query.Page);
         var pageSize = Math.Clamp(query.PageSize, 1, 100);
 
-        var dbQuery = _db.Students.AsNoTracking().Where(s => s.IsActive && s.DeletedAt == null);
+        var dbQuery = await StudentSearchFilterHelper.BuildFilteredQueryAsync(
+            _db,
+            _currentUser,
+            _userDirectory,
+            query.SearchTerm,
+            query.ClassRoomId,
+            query.SectionId,
+            cancellationToken);
 
-        if (_currentUser is { IsAuthenticated: true } &&
-            (string.Equals(_currentUser.Role, "Parent", StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(_currentUser.Role, "Student", StringComparison.OrdinalIgnoreCase)))
+        if (dbQuery is null)
         {
-            var mobile = _currentUser.UserId.HasValue && _userDirectory is not null
-                ? await _userDirectory.GetUserMobileAsync(_currentUser.UserId.Value, cancellationToken)
-                : null;
-            if (string.IsNullOrWhiteSpace(mobile))
-            {
-                return Result<List<StudentSummaryDto>>.Success([]);
-            }
-
-            var cleanMobile = mobile.Trim();
-            dbQuery = dbQuery.Where(s => s.GuardianLinks.Any(l => l.Guardian != null && l.Guardian.DeletedAt == null && l.Guardian.Mobile == cleanMobile));
-        }
-
-        if (query.ClassRoomId.HasValue)
-        {
-            dbQuery = dbQuery.Where(s => s.CurrentClassRoomId == query.ClassRoomId.Value);
-        }
-
-        if (query.SectionId.HasValue)
-        {
-            dbQuery = dbQuery.Where(s => s.CurrentSectionId == query.SectionId.Value);
-        }
-
-        // Fast search per STU-006 (admission number, first name, last name, roll number)
-        if (!string.IsNullOrWhiteSpace(query.SearchTerm))
-        {
-            var term = query.SearchTerm.Trim();
-            var upperTerm = term.ToUpperInvariant();
-            dbQuery = dbQuery.Where(s =>
-                s.AdmissionNumber.ToUpper().Contains(upperTerm) ||
-                s.FirstName.ToUpper().Contains(upperTerm) ||
-                s.LastName.ToUpper().Contains(upperTerm) ||
-                s.RollNumber == term);
+            return Result<List<StudentSummaryDto>>.Success([]);
         }
 
         var students = await dbQuery
