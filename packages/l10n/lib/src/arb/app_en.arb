@@ -14,5 +14,30 @@
   "studentsTab": "Students",
   "academicsTab": "Academics",
   "settingsTab": "Settings",
-  "switchSchool": "Switch School"
+  "switchSchool": "Switch School",
+  "resetPinAction": "Reset PIN",
+  "resetGuardianPinTitle": "Reset Parent PIN",
+  "resetGuardianPinSubtitle": "Reset login PIN for {guardianName} ({mobile}). Any active parent sessions on this school will be signed out.",
+  "@resetGuardianPinSubtitle": {
+    "placeholders": {
+      "guardianName": { "type": "String" },
+      "mobile": { "type": "String" }
+    }
+  },
+  "autoGeneratePinOption": "Auto-generate 6-digit PIN (Recommended)",
+  "customPinOption": "Enter custom 6-digit PIN",
+  "enterSixDigitPin": "6-Digit Temporary PIN",
+  "invalidSixDigitPin": "PIN must be exactly 6 digits",
+  "guardianPinIssuedTitle": "Parent PIN Reset",
+  "guardianPinIssuedMessage": "Share this temporary PIN with {guardianName}. They will be required to set a new PIN on next login.",
+  "@guardianPinIssuedMessage": {
+    "placeholders": {
+      "guardianName": { "type": "String" }
+    }
+  },
+  "temporaryPinLabel": "Temporary PIN",
+  "pinChangeRequiredHint": "• PIN change required on first login",
+  "copyCredentialsAction": "Copy Credentials",
+  "credentialsCopiedMessage": "Credentials copied to clipboard",
+  "crossTenantPinResetError": "This parent belongs to another school. Contact the school administrator to reset the PIN."
 }

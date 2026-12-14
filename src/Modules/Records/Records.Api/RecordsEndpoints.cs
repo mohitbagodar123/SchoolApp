@@ -23,12 +23,21 @@ public static class RecordsEndpoints
             .RequireAuthorization();
 
         // STU-006: Search & filter students
-        students.MapGet("/search", async (string? q, Guid? classId, Guid? sectionId, int? page, int? pageSize, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        students.MapGet("/search", async (string? q, Guid? classId, Guid? sectionId, int? page, int? pageSize, IQueryDispatcher dispatcher, HttpContext httpContext, CancellationToken ct) =>
         {
             var result = await dispatcher.QueryAsync(new SearchStudentsQuery(q, classId, sectionId, page ?? 1, pageSize ?? 50), ct);
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+            if (!result.IsSuccess)
+            {
+                return Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+            }
+
+            var countResult = await dispatcher.QueryAsync(new CountStudentsQuery(q, classId, sectionId), ct);
+            if (countResult.IsSuccess)
+            {
+                httpContext.Response.Headers["X-Total-Count"] = countResult.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            return Results.Ok(result.Value);
         }).RequireAuthorization("perm:students.read").WithName("SearchStudents");
 
         // STU-001: Get student profile

@@ -200,14 +200,16 @@ builder.Services.AddCors(options =>
                      uri.Host.EndsWith(".trycloudflare.com", StringComparison.OrdinalIgnoreCase)))
                 .AllowAnyHeader()
                 .AllowAnyMethod()
-                .AllowCredentials();
+                .AllowCredentials()
+                .WithExposedHeaders("X-Total-Count");
         }
         else if (allowedCorsOrigins.Length > 0)
         {
             policy.WithOrigins(allowedCorsOrigins)
                 .AllowAnyHeader()
                 .AllowAnyMethod()
-                .AllowCredentials();
+                .AllowCredentials()
+                .WithExposedHeaders("X-Total-Count");
         }
     });
 });

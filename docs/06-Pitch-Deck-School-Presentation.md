@@ -136,5 +136,5 @@
 
 ## Slide 11: Live Demo & Partner Contacts
 * **Test the Interactive Live Prototype**: Open `vidyalaya_preview.html` to test attendance taking, the parent portal, and CSV bulk imports directly in your browser.
-* **Institutional Contact**: `partnerships@vidyalaya.io`
+* **Institutional Contact**: `vidyalayaa.edu@gmail.com` • Phone/WhatsApp: `+918789484610` • Website: `www.Vidyalayaa.com`
 * **Compliance**: Fully compliant with CBSE, ICSE, State Boards & Digital Personal Data Protection (DPDP) Act 2023.

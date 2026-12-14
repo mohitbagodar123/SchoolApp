@@ -322,6 +322,18 @@ public class WithdrawConsentCommandHandler : ICommandHandler<WithdrawConsentComm
 
 public record ResetGuardianPinCommand(Guid GuardianId, string? TemporaryPin = null) : ICommand<ParentCredentialsDto>;
 
+public class ResetGuardianPinCommandValidator : AbstractValidator<ResetGuardianPinCommand>
+{
+    public ResetGuardianPinCommandValidator()
+    {
+        RuleFor(x => x.GuardianId).NotEmpty();
+        RuleFor(x => x.TemporaryPin)
+            .Matches(@"^\d{6}$")
+            .When(x => !string.IsNullOrWhiteSpace(x.TemporaryPin))
+            .WithMessage("Temporary PIN must be 6 digits.");
+    }
+}
+
 /// <summary>
 /// Issues or resets a parent/guardian's login PIN for parent app access.
 /// </summary>

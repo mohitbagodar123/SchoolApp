@@ -356,20 +356,21 @@ internal static class ImportApplyHelper
         {
             if (applyResult.Staff is { Count: > 0 })
             {
-                foreach (var staff in applyResult.Staff)
-                {
-                    var res = await userProvisioningService.ProvisionOrResetStaffAsync(
-                        new ProvisionStaffAccountRequest(
-                            TenantId: tenantId,
-                            StaffId: staff.StaffId,
-                            Email: staff.Email,
-                            Mobile: staff.Mobile,
-                            Role: staff.Role,
-                            OverwriteExistingPassword: false),
-                        cancellationToken);
+                var staffRequests = applyResult.Staff.Select(staff => new ProvisionStaffAccountRequest(
+                    TenantId: tenantId,
+                    StaffId: staff.StaffId,
+                    Email: staff.Email,
+                    Mobile: staff.Mobile,
+                    Role: staff.Role,
+                    OverwriteExistingPassword: false)).ToList();
 
+                var staffResults = await userProvisioningService.ProvisionOrResetStaffBatchAsync(staffRequests, cancellationToken);
+                for (var i = 0; i < applyResult.Staff.Count && i < staffResults.Count; i++)
+                {
+                    var res = staffResults[i];
                     if (res.IsSuccess && !string.IsNullOrWhiteSpace(res.Value.TemporaryPassword))
                     {
+                        var staff = applyResult.Staff[i];
                         provisioned.Add(new ProvisionedCredentialDto(
                             staff.Role,
                             staff.FullName,
@@ -382,19 +383,20 @@ internal static class ImportApplyHelper
 
             if (applyResult.Guardians is { Count: > 0 })
             {
-                foreach (var guardian in applyResult.Guardians)
-                {
-                    var res = await userProvisioningService.ProvisionOrResetParentAsync(
-                        new ProvisionParentAccountRequest(
-                            TenantId: tenantId,
-                            GuardianId: guardian.GuardianId,
-                            Mobile: guardian.Mobile,
-                            Email: guardian.Email,
-                            OverwriteExistingPin: false),
-                        cancellationToken);
+                var guardianRequests = applyResult.Guardians.Select(guardian => new ProvisionParentAccountRequest(
+                    TenantId: tenantId,
+                    GuardianId: guardian.GuardianId,
+                    Mobile: guardian.Mobile,
+                    Email: guardian.Email,
+                    OverwriteExistingPin: false)).ToList();
 
+                var guardianResults = await userProvisioningService.ProvisionOrResetParentsBatchAsync(guardianRequests, cancellationToken);
+                for (var i = 0; i < applyResult.Guardians.Count && i < guardianResults.Count; i++)
+                {
+                    var res = guardianResults[i];
                     if (res.IsSuccess && !string.IsNullOrWhiteSpace(res.Value.TemporaryPin))
                     {
+                        var guardian = applyResult.Guardians[i];
                         provisioned.Add(new ProvisionedCredentialDto(
                             "Parent",
                             guardian.FullName,

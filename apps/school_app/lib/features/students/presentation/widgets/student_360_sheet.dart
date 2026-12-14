@@ -3,11 +3,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:l10n/l10n.dart';
 import '../../../../core/state/app_providers.dart';
 import '../../../../core/widgets/pdf_preview_dialog.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import '../../../master_data/models/class_item.dart';
 import '../../models/student_item.dart';
+import 'guardian_pin_dialogs.dart';
 
 class Student360Sheet extends ConsumerStatefulWidget {
   final String studentId;
@@ -41,6 +43,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
   Map<String, dynamic>? _attendanceData;
   List<dynamic> _examResults = [];
   List<dynamic> _invoices = [];
+  String? _resettingGuardianId;
 
   @override
   void initState() {
@@ -91,6 +94,45 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
           _isLoading = false;
           _errorMessage = e.toString().replaceAll('Exception:', '').trim();
         });
+      }
+    }
+  }
+
+  Future<void> _resetGuardianPin(GuardianItem guardian) async {
+    final chosenPin = await showResetGuardianPinDialog(
+      context,
+      guardianName: guardian.fullName,
+      mobile: guardian.mobile,
+    );
+    if (chosenPin == null || !mounted) return;
+
+    setState(() => _resettingGuardianId = guardian.guardianId);
+    try {
+      final client = ref.read(apiClientProvider);
+      final creds = await client.resetGuardianPin(
+        guardian.guardianId,
+        temporaryPin: chosenPin.isEmpty ? null : chosenPin,
+      );
+      if (!mounted) return;
+      await showIssuedGuardianPinDialog(
+        context,
+        guardianName: guardian.fullName,
+        credentials: creds,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final l10n = VidyalayaLocalizations.of(context);
+      final raw = e.toString();
+      final message = raw.contains('CROSS_TENANT_PIN_RESET_FORBIDDEN') ||
+              raw.contains('belongs to another school')
+          ? l10n.crossTenantPinResetError
+          : raw.replaceAll('Exception:', '').trim();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: AppColors.error),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _resettingGuardianId = null);
       }
     }
   }
@@ -415,6 +457,22 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                               ],
                             ),
                           ),
+                          if (ref.watch(authProvider).isAdmin && g.guardianId.isNotEmpty)
+                            _resettingGuardianId == g.guardianId
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : TextButton.icon(
+                                    icon: const Icon(Icons.vpn_key_outlined, size: 16),
+                                    label: Text(VidyalayaLocalizations.of(context).resetPinAction),
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    onPressed: _resettingGuardianId != null ? null : () => _resetGuardianPin(g),
+                                  ),
                         ],
                       ),
                     );

@@ -62,8 +62,16 @@ public interface IUserProvisioningService
         ProvisionStaffAccountRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Result<ProvisionStaffAccountResult>>> ProvisionOrResetStaffBatchAsync(
+        IReadOnlyList<ProvisionStaffAccountRequest> requests,
+        CancellationToken cancellationToken = default);
+
     Task<Result<ProvisionParentAccountResult>> ProvisionOrResetParentAsync(
         ProvisionParentAccountRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Result<ProvisionParentAccountResult>>> ProvisionOrResetParentsBatchAsync(
+        IReadOnlyList<ProvisionParentAccountRequest> requests,
         CancellationToken cancellationToken = default);
 
     Task SuspendStaffMembershipAsync(

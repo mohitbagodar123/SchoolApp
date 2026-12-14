@@ -153,6 +153,30 @@ class VidyalayaLocalizations {
   String valMaxLength(int max) => isHindi ? 'अधिकतम $max अक्षर हो सकते हैं' : 'Must be at most $max characters';
   String valNumberRange(num min, num max) =>
       isHindi ? '$min से $max के बीच मान दर्ज करें' : 'Enter a value between $min and $max';
+
+  // Guardian PIN reset (EN / HI)
+  String get resetPinAction => isHindi ? 'पिन रीसेट करें' : 'Reset PIN';
+  String get resetGuardianPinTitle => isHindi ? 'अभिभावक पिन रीसेट करें' : 'Reset Parent PIN';
+  String resetGuardianPinSubtitle(String guardianName, String mobile) => isHindi
+      ? '$guardianName ($mobile) के लिए लॉगिन पिन रीसेट करें। इस विद्यालय में उनके सभी सक्रिय सत्र लॉगआउट हो जाएंगे।'
+      : 'Reset login PIN for $guardianName ($mobile). Any active parent sessions in this school will be signed out.';
+  String get autoGeneratePinOption =>
+      isHindi ? '6-अंकीय पिन स्वतः बनाएं (अनुशंसित)' : 'Auto-generate 6-digit PIN (Recommended)';
+  String get customPinOption => isHindi ? 'कस्टम 6-अंकीय पिन दर्ज करें' : 'Enter custom 6-digit PIN';
+  String get enterSixDigitPin => isHindi ? '6-अंकीय अस्थायी पिन' : '6-Digit Temporary PIN';
+  String get guardianPinIssuedTitle => isHindi ? 'अभिभावक पिन रीसेट हुआ' : 'Parent PIN Reset';
+  String guardianPinIssuedMessage(String guardianName) => isHindi
+      ? 'यह अस्थायी पिन $guardianName के साथ साझा करें। अगले लॉगिन पर उन्हें नया पिन सेट करना होगा।'
+      : 'Share this temporary PIN with $guardianName. They will be required to set a new PIN on next login.';
+  String get temporaryPinLabel => isHindi ? 'अस्थायी पिन' : 'Temporary PIN';
+  String get pinChangeRequiredHint =>
+      isHindi ? '• पहले लॉगिन पर पिन बदलना आवश्यक है' : '• PIN change required on first login';
+  String get copyCredentialsAction => isHindi ? 'विवरण कॉपी करें' : 'Copy Credentials';
+  String get credentialsCopiedMessage =>
+      isHindi ? 'विवरण क्लिपबोर्ड पर कॉपी हो गया' : 'Credentials copied to clipboard';
+  String get crossTenantPinResetError => isHindi
+      ? 'यह अभिभावक किसी अन्य विद्यालय से जुड़े हैं। पिन रीसेट करने के लिए विद्यालय प्रशासक से संपर्क करें।'
+      : 'This parent belongs to another school. Contact the school administrator to reset the PIN.';
 }
 
 class _VidyalayaLocalizationsDelegate extends LocalizationsDelegate<VidyalayaLocalizations> {

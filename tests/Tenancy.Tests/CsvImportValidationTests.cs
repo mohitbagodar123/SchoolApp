@@ -486,11 +486,37 @@ public class CsvImportValidationTests
             Task.FromResult(Result<ProvisionStaffAccountResult>.Success(
                 new ProvisionStaffAccountResult(Guid.NewGuid(), Guid.NewGuid(), request.Email, "TempPass123!", true, false)));
 
+        public Task<IReadOnlyList<Result<ProvisionStaffAccountResult>>> ProvisionOrResetStaffBatchAsync(
+            IReadOnlyList<ProvisionStaffAccountRequest> requests,
+            CancellationToken cancellationToken = default)
+        {
+            IReadOnlyList<Result<ProvisionStaffAccountResult>> results = requests
+                .Select(r => Result<ProvisionStaffAccountResult>.Success(
+                    new ProvisionStaffAccountResult(Guid.NewGuid(), Guid.NewGuid(), r.Email, "TempPass123!", true, false)))
+                .ToList();
+            return Task.FromResult(results);
+        }
+
         public Task<Result<ProvisionParentAccountResult>> ProvisionOrResetParentAsync(ProvisionParentAccountRequest request, CancellationToken cancellationToken = default)
         {
             var isExisting = _existingMobiles.Contains(request.Mobile);
             return Task.FromResult(Result<ProvisionParentAccountResult>.Success(
                 new ProvisionParentAccountResult(Guid.NewGuid(), Guid.NewGuid(), request.Mobile, isExisting ? null : "654321", true, isExisting)));
+        }
+
+        public Task<IReadOnlyList<Result<ProvisionParentAccountResult>>> ProvisionOrResetParentsBatchAsync(
+            IReadOnlyList<ProvisionParentAccountRequest> requests,
+            CancellationToken cancellationToken = default)
+        {
+            IReadOnlyList<Result<ProvisionParentAccountResult>> results = requests
+                .Select(r =>
+                {
+                    var isExisting = _existingMobiles.Contains(r.Mobile);
+                    return Result<ProvisionParentAccountResult>.Success(
+                        new ProvisionParentAccountResult(Guid.NewGuid(), Guid.NewGuid(), r.Mobile, isExisting ? null : "654321", true, isExisting));
+                })
+                .ToList();
+            return Task.FromResult(results);
         }
 
         public Task SuspendStaffMembershipAsync(Guid tenantId, Guid staffId, CancellationToken cancellationToken = default) =>

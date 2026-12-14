@@ -14,5 +14,19 @@
   "studentsTab": "विद्यार्थी",
   "academicsTab": "अकादमिक",
   "settingsTab": "सेटिंग्स",
-  "switchSchool": "विद्यालय बदलें"
+  "switchSchool": "विद्यालय बदलें",
+  "resetPinAction": "पिन रीसेट करें",
+  "resetGuardianPinTitle": "अभिभावक पिन रीसेट करें",
+  "resetGuardianPinSubtitle": "{guardianName} ({mobile}) के लिए लॉगिन पिन रीसेट करें। इस विद्यालय में उनके सभी सक्रिय सत्र लॉगआउट हो जाएंगे।",
+  "autoGeneratePinOption": "6-अंकीय पिन स्वतः बनाएं (अनुशंसित)",
+  "customPinOption": "कस्टम 6-अंकीय पिन दर्ज करें",
+  "enterSixDigitPin": "6-अंकीय अस्थायी पिन",
+  "invalidSixDigitPin": "पिन ठीक 6 अंकों का होना चाहिए",
+  "guardianPinIssuedTitle": "अभिभावक पिन रीसेट हुआ",
+  "guardianPinIssuedMessage": "यह अस्थायी पिन {guardianName} के साथ साझा करें। अगले लॉगिन पर उन्हें नया पिन सेट करना होगा।",
+  "temporaryPinLabel": "अस्थायी पिन",
+  "pinChangeRequiredHint": "• पहले लॉगिन पर पिन बदलना आवश्यक है",
+  "copyCredentialsAction": "विवरण कॉपी करें",
+  "credentialsCopiedMessage": "विवरण क्लिपबोर्ड पर कॉपी हो गया",
+  "crossTenantPinResetError": "यह अभिभावक किसी अन्य विद्यालय से जुड़े हैं। पिन रीसेट करने के लिए विद्यालय प्रशासक से संपर्क करें।"
 }
