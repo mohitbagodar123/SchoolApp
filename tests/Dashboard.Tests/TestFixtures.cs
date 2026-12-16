@@ -131,6 +131,8 @@ public class MockTenantService : ITenantService
         return Task.FromResult(true);
     }
 
+    public List<SchoolPaymentDto> Payments { get; } = [];
+
     public Task<bool> ReactivateSchoolAsync(Guid schoolId, CancellationToken cancellationToken = default)
     {
         var index = Schools.FindIndex(s => s.Id == schoolId);
@@ -139,6 +141,85 @@ public class MockTenantService : ITenantService
         var cur = Schools[index];
         Schools[index] = cur with { Status = "Active", SuspensionReason = null };
         return Task.FromResult(true);
+    }
+
+    public Task<bool> UpdateSchoolBillingAsync(
+        Guid schoolId,
+        string paymentMode,
+        string paymentStatus,
+        string subscriptionPlan,
+        string billingCycle,
+        decimal subscriptionAmount,
+        DateOnly? lastPaymentDate,
+        DateOnly? nextDueDate,
+        string? paymentReference,
+        string? billingNotes,
+        CancellationToken cancellationToken = default)
+    {
+        var index = Schools.FindIndex(s => s.Id == schoolId);
+        if (index < 0) return Task.FromResult(false);
+
+        var cur = Schools[index];
+        Schools[index] = cur with
+        {
+            PaymentMode = paymentMode,
+            PaymentStatus = paymentStatus,
+            SubscriptionPlan = subscriptionPlan,
+            BillingCycle = billingCycle,
+            SubscriptionAmount = subscriptionAmount,
+            LastPaymentDate = lastPaymentDate,
+            NextDueDate = nextDueDate,
+            PaymentReference = paymentReference,
+            BillingNotes = billingNotes,
+        };
+        return Task.FromResult(true);
+    }
+
+    public Task<SchoolPaymentDto?> RecordSchoolPaymentAsync(
+        Guid schoolId,
+        decimal amount,
+        string paymentMode,
+        string paymentStatus,
+        DateOnly paidOn,
+        string? periodLabel,
+        string? referenceNumber,
+        string? notes,
+        Guid? recordedByUserId,
+        DateOnly? nextDueDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        var index = Schools.FindIndex(s => s.Id == schoolId);
+        if (index < 0) return Task.FromResult<SchoolPaymentDto?>(null);
+
+        var payment = new SchoolPaymentDto(
+            Guid.CreateVersion7(),
+            schoolId,
+            amount,
+            paymentMode,
+            paymentStatus,
+            paidOn,
+            periodLabel,
+            referenceNumber,
+            notes,
+            recordedByUserId,
+            DateTimeOffset.UtcNow);
+        Payments.Add(payment);
+
+        var cur = Schools[index];
+        Schools[index] = cur with
+        {
+            PaymentMode = paymentMode,
+            PaymentStatus = paymentStatus,
+            LastPaymentDate = paidOn,
+            NextDueDate = nextDueDate ?? cur.NextDueDate,
+            PaymentReference = referenceNumber ?? cur.PaymentReference,
+        };
+        return Task.FromResult<SchoolPaymentDto?>(payment);
+    }
+
+    public Task<List<SchoolPaymentDto>> GetSchoolPaymentsAsync(Guid schoolId, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Payments.Where(p => p.SchoolId == schoolId).ToList());
     }
 }
 

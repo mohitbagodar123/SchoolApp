@@ -9,6 +9,7 @@ import '../../../../core/widgets/pdf_preview_dialog.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import '../../../master_data/models/class_item.dart';
 import '../../models/student_item.dart';
+import 'edit_student_dialog.dart';
 import 'guardian_pin_dialogs.dart';
 
 class Student360Sheet extends ConsumerStatefulWidget {
@@ -315,6 +316,24 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Edit Student Profile',
+            icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
+            onPressed: () async {
+              final s = _student;
+              if (s == null || ref.read(authProvider).isDemoMode) return;
+              final updated = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => EditStudentDialog(
+                  student: s,
+                  classes: widget.classes,
+                ),
+              );
+              if (updated == true && mounted) {
+                await _loadAllStudentData();
+              }
+            },
           ),
           IconButton(
             tooltip: 'Preview Bonafide Certificate',

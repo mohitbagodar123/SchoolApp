@@ -31,3 +31,26 @@ class SubjectItem {
     'displayOrder': displayOrder,
   };
 }
+
+Future<List<SubjectItem>> fetchClassSubjectsOrFallback(
+  dynamic client,
+  String classRoomId,
+  List<SubjectItem> fallback,
+) async {
+  try {
+    final raw = await client.getClassSubjects(classRoomId) as List<dynamic>;
+    final mapped = raw
+        .whereType<Map<String, dynamic>>()
+        .map((j) => SubjectItem(
+              id: (j['subjectId'] ?? j['id'] ?? '').toString(),
+              name: (j['subjectName'] ?? j['name'] ?? '').toString(),
+              code: (j['subjectCode'] ?? j['code'] ?? '').toString(),
+              isElective: j['isElective'] as bool? ?? false,
+              displayOrder: (j['displayOrder'] is num) ? (j['displayOrder'] as num).toInt() : 0,
+            ))
+        .toList();
+    return mapped.isNotEmpty ? mapped : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}

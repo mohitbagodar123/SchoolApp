@@ -6,6 +6,7 @@ using School.Dashboard.Application.Commands;
 using School.Dashboard.Application.Queries;
 using School.Dashboard.Contracts.DTOs;
 using School.SharedKernel.CQRS;
+using School.Tenancy.Contracts.DTOs;
 
 namespace School.Dashboard.Api;
 
@@ -247,6 +248,79 @@ public static class DashboardEndpoints
                 ? Results.Ok(result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).WithName("ResetPrincipalPassword");
+
+        platformGroup.MapPut("/schools/{id:guid}/billing", async (
+            Guid id,
+            UpdateSchoolBillingRequestDto request,
+            ICommandHandler<UpdateSchoolBillingCommand, bool> handler,
+            CancellationToken ct) =>
+        {
+            var command = new UpdateSchoolBillingCommand(
+                id,
+                request.PaymentMode,
+                request.PaymentStatus,
+                request.SubscriptionPlan,
+                request.BillingCycle,
+                request.SubscriptionAmount,
+                request.LastPaymentDate,
+                request.NextDueDate,
+                request.PaymentReference,
+                request.BillingNotes);
+            var result = await handler.HandleAsync(command, ct);
+            return result.IsSuccess
+                ? Results.NoContent()
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("UpdateSchoolBilling");
+
+        platformGroup.MapGet("/schools/{id:guid}/payments", async (
+            Guid id,
+            IQueryHandler<GetSchoolPaymentsQuery, List<SchoolPaymentDto>> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(new GetSchoolPaymentsQuery(id), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("GetSchoolPayments");
+
+        platformGroup.MapPost("/schools/{id:guid}/payments", async (
+            Guid id,
+            RecordSchoolPaymentRequestDto request,
+            ICommandHandler<RecordSchoolPaymentCommand, SchoolPaymentDto> handler,
+            CancellationToken ct) =>
+        {
+            var command = new RecordSchoolPaymentCommand(
+                id,
+                request.Amount,
+                request.PaymentMode,
+                request.PaymentStatus,
+                request.PaidOn,
+                request.PeriodLabel,
+                request.ReferenceNumber,
+                request.Notes,
+                request.NextDueDate);
+            var result = await handler.HandleAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/platform/schools/{id}/payments/{result.Value.Id}", result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("RecordSchoolPayment");
+
+        platformGroup.MapGet("/logins", async (
+            Guid? schoolId,
+            string? role,
+            string? action,
+            int? page,
+            int? pageSize,
+            IQueryHandler<GetPlatformLoginsQuery, List<PlatformLoginEventDto>> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(
+                new GetPlatformLoginsQuery(schoolId, role, action, page ?? 1, pageSize ?? 50),
+                ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("GetPlatformLogins");
 
         return endpoints;
     }

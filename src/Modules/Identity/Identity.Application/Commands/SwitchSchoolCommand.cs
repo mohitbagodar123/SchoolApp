@@ -6,6 +6,7 @@ using School.Identity.Contracts.DTOs;
 using School.Identity.Domain.Entities;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.Primitives;
+using School.Tenancy.Contracts;
 
 namespace School.Identity.Application.Commands;
 
@@ -24,15 +25,18 @@ public class SwitchSchoolCommandHandler : ICommandHandler<SwitchSchoolCommand, T
     private readonly IIdentityDbContext _dbContext;
     private readonly ICurrentUser _currentUser;
     private readonly ITokenService _tokenService;
+    private readonly ITenantService? _tenantService;
 
     public SwitchSchoolCommandHandler(
         IIdentityDbContext dbContext,
         ICurrentUser currentUser,
-        ITokenService tokenService)
+        ITokenService tokenService,
+        ITenantService? tenantService = null)
     {
         _dbContext = dbContext;
         _currentUser = currentUser;
         _tokenService = tokenService;
+        _tenantService = tenantService;
     }
 
     public async Task<Result<TokenResponse>> HandleAsync(SwitchSchoolCommand command, CancellationToken cancellationToken = default)
@@ -55,6 +59,13 @@ public class SwitchSchoolCommandHandler : ICommandHandler<SwitchSchoolCommand, T
         {
             return Result<TokenResponse>.Failure(
                 Error.Forbidden("MEMBERSHIP_NOT_FOUND", "You do not hold an active membership in the selected school."));
+        }
+
+        if (_tenantService is not null &&
+            !await _tenantService.IsTenantActiveAsync(command.TargetTenantId, cancellationToken).ConfigureAwait(false))
+        {
+            return Result<TokenResponse>.Failure(
+                Error.Forbidden("TENANT_SUSPENDED", "This school account has been suspended. Please contact platform support."));
         }
 
         var user = await _dbContext.Users.FindAsync([userId], cancellationToken).ConfigureAwait(false);

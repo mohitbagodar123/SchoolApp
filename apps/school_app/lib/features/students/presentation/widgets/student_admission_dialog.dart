@@ -7,6 +7,7 @@ import 'package:l10n/l10n.dart';
 import '../../../../core/state/app_providers.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import '../../../master_data/models/class_item.dart';
+import '../../../master_data/models/subject_item.dart';
 
 class StudentAdmissionDialog extends ConsumerStatefulWidget {
   final List<ClassRoomItem> classes;
@@ -54,6 +55,8 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
 
   final List<String> _genders = const ['Male', 'Female', 'Other'];
   final List<String> _relationships = const ['Father', 'Mother', 'Guardian'];
+  List<SubjectItem> _classElectives = [];
+  final Set<String> _selectedElectiveIds = {};
 
   @override
   void initState() {
@@ -66,6 +69,22 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
         (widget.classes.isNotEmpty ? widget.classes.first.id : null);
 
     _updateSectionsForSelectedClass();
+    if (_selectedClassId != null) {
+      _loadClassElectives(_selectedClassId!);
+    }
+  }
+
+  Future<void> _loadClassElectives(String classId) async {
+    final allForClass = await fetchClassSubjectsOrFallback(
+      ref.read(apiClientProvider),
+      classId,
+      const [],
+    );
+    if (!mounted) return;
+    setState(() {
+      _classElectives = allForClass.where((s) => s.isElective).toList();
+      _selectedElectiveIds.removeWhere((id) => !_classElectives.any((e) => e.id == id));
+    });
   }
 
   void _updateSectionsForSelectedClass() {
@@ -160,6 +179,7 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
         'rollNumber': _rollNumberController.text.trim().isEmpty ? null : _rollNumberController.text.trim(),
         'address': _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
         'previousSchool': _previousSchoolController.text.trim().isEmpty ? null : _previousSchoolController.text.trim(),
+        if (_selectedElectiveIds.isNotEmpty) 'electiveSubjectIds': _selectedElectiveIds.toList(),
       });
 
       final studentId = studentRes['id']?.toString();
@@ -427,6 +447,9 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
                               _selectedClassId = val;
                               _updateSectionsForSelectedClass();
                             });
+                            if (val != null) {
+                              _loadClassElectives(val);
+                            }
                           },
                           validator: (v) => v == null ? 'Required' : null,
                         ),
@@ -462,6 +485,34 @@ class _StudentAdmissionDialogState extends ConsumerState<StudentAdmissionDialog>
                       prefixIcon: Icon(Icons.home_outlined),
                     ),
                   ),
+                  if (_classElectives.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Elective Subjects',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.textPrimaryColor),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: _classElectives.map((sub) {
+                        final selected = _selectedElectiveIds.contains(sub.id);
+                        return FilterChip(
+                          label: Text('${sub.name}${sub.code.isNotEmpty ? ' (${sub.code})' : ''}'),
+                          selected: selected,
+                          onSelected: (val) {
+                            setState(() {
+                              if (val) {
+                                _selectedElectiveIds.add(sub.id);
+                              } else {
+                                _selectedElectiveIds.remove(sub.id);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
                   const SizedBox(height: 16),
 
                   // Section 3: Parent / Guardian Contact

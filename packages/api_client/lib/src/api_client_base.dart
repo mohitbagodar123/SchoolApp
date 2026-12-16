@@ -179,6 +179,88 @@ class VidyalayaApiClient {
     return response.data as Map<String, dynamic>;
   }
 
+  Future<void> updatePlatformSchoolBilling(
+    String schoolId, {
+    required String paymentMode,
+    required String paymentStatus,
+    required String subscriptionPlan,
+    required String billingCycle,
+    required double subscriptionAmount,
+    String? lastPaymentDate,
+    String? nextDueDate,
+    String? paymentReference,
+    String? billingNotes,
+  }) async {
+    await dio.put('/api/v1/platform/schools/$schoolId/billing', data: {
+      'paymentMode': paymentMode,
+      'paymentStatus': paymentStatus,
+      'subscriptionPlan': subscriptionPlan,
+      'billingCycle': billingCycle,
+      'subscriptionAmount': subscriptionAmount,
+      if (lastPaymentDate != null && lastPaymentDate.isNotEmpty)
+        'lastPaymentDate': lastPaymentDate,
+      if (nextDueDate != null && nextDueDate.isNotEmpty)
+        'nextDueDate': nextDueDate,
+      if (paymentReference != null && paymentReference.isNotEmpty)
+        'paymentReference': paymentReference,
+      if (billingNotes != null && billingNotes.isNotEmpty)
+        'billingNotes': billingNotes,
+    });
+  }
+
+  Future<List<dynamic>> getPlatformSchoolPayments(String schoolId) async {
+    final response =
+        await dio.get('/api/v1/platform/schools/$schoolId/payments');
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> recordPlatformSchoolPayment(
+    String schoolId, {
+    required double amount,
+    required String paymentMode,
+    required String paymentStatus,
+    required String paidOn,
+    String? periodLabel,
+    String? referenceNumber,
+    String? notes,
+    String? nextDueDate,
+  }) async {
+    final response = await dio.post(
+      '/api/v1/platform/schools/$schoolId/payments',
+      data: {
+        'amount': amount,
+        'paymentMode': paymentMode,
+        'paymentStatus': paymentStatus,
+        'paidOn': paidOn,
+        if (periodLabel != null && periodLabel.isNotEmpty)
+          'periodLabel': periodLabel,
+        if (referenceNumber != null && referenceNumber.isNotEmpty)
+          'referenceNumber': referenceNumber,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+        if (nextDueDate != null && nextDueDate.isNotEmpty)
+          'nextDueDate': nextDueDate,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getPlatformLogins({
+    String? schoolId,
+    String? role,
+    String? action,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
+    final response = await dio.get('/api/v1/platform/logins', queryParameters: {
+      if (schoolId != null && schoolId.isNotEmpty) 'schoolId': schoolId,
+      if (role != null && role.isNotEmpty) 'role': role,
+      if (action != null && action.isNotEmpty) 'action': action,
+      'page': page,
+      'pageSize': pageSize,
+    });
+    return response.data as List<dynamic>;
+  }
+
   Future<Map<String, dynamic>> switchSchool(String targetTenantId) async {
     final response = await dio.post('/api/v1/auth/switch-school', data: {
       'targetTenantId': targetTenantId,
@@ -295,6 +377,74 @@ class VidyalayaApiClient {
     return response.data as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> updateStudent(
+      String studentId, Map<String, dynamic> payload) async {
+    final response = await dio.put('/api/v1/students/$studentId', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getStudentElectives(
+    String studentId, {
+    String? academicYearId,
+  }) async {
+    final response = await dio.get(
+      '/api/v1/students/$studentId/electives',
+      queryParameters: {
+        if (academicYearId != null && academicYearId.isNotEmpty)
+          'academicYearId': academicYearId,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> setStudentElectives(
+    String studentId,
+    List<String> subjectIds, {
+    String? academicYearId,
+  }) async {
+    final response = await dio.put(
+      '/api/v1/students/$studentId/electives',
+      data: {
+        'subjectIds': subjectIds,
+        if (academicYearId != null && academicYearId.isNotEmpty)
+          'academicYearId': academicYearId,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getSectionElectives(
+    String sectionId, {
+    String? academicYearId,
+  }) async {
+    final response = await dio.get(
+      '/api/v1/sections/$sectionId/electives',
+      queryParameters: {
+        if (academicYearId != null && academicYearId.isNotEmpty)
+          'academicYearId': academicYearId,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> bulkSetSectionElectives(
+    String sectionId,
+    String subjectId,
+    List<String> selectedStudentIds, {
+    String? academicYearId,
+  }) async {
+    final response = await dio.put(
+      '/api/v1/sections/$sectionId/electives/bulk',
+      data: {
+        'subjectId': subjectId,
+        'selectedStudentIds': selectedStudentIds,
+        if (academicYearId != null && academicYearId.isNotEmpty)
+          'academicYearId': academicYearId,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
   Future<Map<String, dynamic>> linkGuardian(
       String studentId, Map<String, dynamic> payload) async {
     final response =
@@ -349,6 +499,21 @@ class VidyalayaApiClient {
     return response.data as Map<String, dynamic>;
   }
 
+  Future<List<dynamic>> getClassSubjects(String classId) async {
+    final response = await dio.get(
+        '/api/v1/schools/current/academic/classes/$classId/subjects');
+    return response.data as List<dynamic>;
+  }
+
+  Future<List<dynamic>> setClassSubjects(
+      String classId, List<Map<String, dynamic>> items) async {
+    final response = await dio.put(
+      '/api/v1/schools/current/academic/classes/$classId/subjects',
+      data: {'items': items},
+    );
+    return response.data as List<dynamic>;
+  }
+
   // Staff & Teachers (Master Data)
   Future<List<dynamic>> getStaffList({String? role, String? query}) async {
     final response = await dio.get('/api/v1/staff', queryParameters: {
@@ -365,6 +530,12 @@ class VidyalayaApiClient {
 
   Future<Map<String, dynamic>> createStaff(Map<String, dynamic> payload) async {
     final response = await dio.post('/api/v1/staff', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> updateStaff(
+      String staffId, Map<String, dynamic> payload) async {
+    final response = await dio.put('/api/v1/staff/$staffId', data: payload);
     return response.data as Map<String, dynamic>;
   }
 

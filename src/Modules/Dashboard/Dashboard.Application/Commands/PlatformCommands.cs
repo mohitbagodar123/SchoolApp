@@ -7,6 +7,7 @@ using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
 using School.Tenancy.Contracts;
+using School.Tenancy.Contracts.DTOs;
 
 namespace School.Dashboard.Application.Commands;
 
@@ -241,5 +242,189 @@ public class ResetPrincipalPasswordCommandHandler : ICommandHandler<ResetPrincip
             resetResult.Value.Email,
             resetResult.Value.Mobile,
             resetResult.Value.TemporaryPassword));
+    }
+}
+
+public record UpdateSchoolBillingCommand(
+    Guid SchoolId,
+    string PaymentMode,
+    string PaymentStatus,
+    string SubscriptionPlan,
+    string BillingCycle,
+    decimal SubscriptionAmount,
+    DateOnly? LastPaymentDate = null,
+    DateOnly? NextDueDate = null,
+    string? PaymentReference = null,
+    string? BillingNotes = null) : ICommand<bool>;
+
+public class UpdateSchoolBillingCommandValidator : AbstractValidator<UpdateSchoolBillingCommand>
+{
+    public UpdateSchoolBillingCommandValidator()
+    {
+        RuleFor(x => x.SchoolId).NotEmpty();
+        RuleFor(x => x.PaymentMode).NotEmpty().MaximumLength(30);
+        RuleFor(x => x.PaymentStatus).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.SubscriptionPlan).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.BillingCycle).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.SubscriptionAmount).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.PaymentReference).MaximumLength(120);
+        RuleFor(x => x.BillingNotes).MaximumLength(500);
+    }
+}
+
+public class UpdateSchoolBillingCommandHandler : ICommandHandler<UpdateSchoolBillingCommand, bool>
+{
+    private readonly ITenantService _tenantService;
+    private readonly ICurrentUser _currentUser;
+    private readonly IAuditWriter _auditWriter;
+    private readonly ISystemScope _systemScope;
+
+    public UpdateSchoolBillingCommandHandler(
+        ITenantService tenantService,
+        ICurrentUser currentUser,
+        IAuditWriter auditWriter,
+        ISystemScope systemScope)
+    {
+        _tenantService = tenantService;
+        _currentUser = currentUser;
+        _auditWriter = auditWriter;
+        _systemScope = systemScope;
+    }
+
+    public async Task<Result<bool>> HandleAsync(UpdateSchoolBillingCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var success = await _tenantService.UpdateSchoolBillingAsync(
+            command.SchoolId,
+            command.PaymentMode,
+            command.PaymentStatus,
+            command.SubscriptionPlan,
+            command.BillingCycle,
+            command.SubscriptionAmount,
+            command.LastPaymentDate,
+            command.NextDueDate,
+            command.PaymentReference,
+            command.BillingNotes,
+            cancellationToken);
+
+        if (!success)
+        {
+            return Result<bool>.Failure(Error.NotFound("SCHOOL_NOT_FOUND", $"School with ID '{command.SchoolId}' was not found."));
+        }
+
+        using (_systemScope.Begin("Audit school billing update"))
+        {
+            await _auditWriter.WriteAsync(new CreateAuditEntryDto(
+                command.SchoolId,
+                _currentUser.UserId,
+                _currentUser.Role ?? "SuperAdmin",
+                "SCHOOL_BILLING_UPDATED",
+                "SchoolBilling",
+                command.SchoolId.ToString(),
+                AfterStateJson: System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    command.PaymentMode,
+                    command.PaymentStatus,
+                    command.SubscriptionPlan,
+                    command.BillingCycle,
+                    command.SubscriptionAmount,
+                    command.NextDueDate
+                })),
+                cancellationToken);
+        }
+
+        return Result<bool>.Success(true);
+    }
+}
+
+public record RecordSchoolPaymentCommand(
+    Guid SchoolId,
+    decimal Amount,
+    string PaymentMode,
+    string PaymentStatus,
+    DateOnly PaidOn,
+    string? PeriodLabel = null,
+    string? ReferenceNumber = null,
+    string? Notes = null,
+    DateOnly? NextDueDate = null) : ICommand<SchoolPaymentDto>;
+
+public class RecordSchoolPaymentCommandValidator : AbstractValidator<RecordSchoolPaymentCommand>
+{
+    public RecordSchoolPaymentCommandValidator()
+    {
+        RuleFor(x => x.SchoolId).NotEmpty();
+        RuleFor(x => x.Amount).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.PaymentMode).NotEmpty().MaximumLength(30);
+        RuleFor(x => x.PaymentStatus).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.PeriodLabel).MaximumLength(80);
+        RuleFor(x => x.ReferenceNumber).MaximumLength(120);
+        RuleFor(x => x.Notes).MaximumLength(500);
+    }
+}
+
+public class RecordSchoolPaymentCommandHandler : ICommandHandler<RecordSchoolPaymentCommand, SchoolPaymentDto>
+{
+    private readonly ITenantService _tenantService;
+    private readonly ICurrentUser _currentUser;
+    private readonly IAuditWriter _auditWriter;
+    private readonly ISystemScope _systemScope;
+
+    public RecordSchoolPaymentCommandHandler(
+        ITenantService tenantService,
+        ICurrentUser currentUser,
+        IAuditWriter auditWriter,
+        ISystemScope systemScope)
+    {
+        _tenantService = tenantService;
+        _currentUser = currentUser;
+        _auditWriter = auditWriter;
+        _systemScope = systemScope;
+    }
+
+    public async Task<Result<SchoolPaymentDto>> HandleAsync(RecordSchoolPaymentCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var payment = await _tenantService.RecordSchoolPaymentAsync(
+            command.SchoolId,
+            command.Amount,
+            command.PaymentMode,
+            command.PaymentStatus,
+            command.PaidOn,
+            command.PeriodLabel,
+            command.ReferenceNumber,
+            command.Notes,
+            _currentUser.UserId,
+            command.NextDueDate,
+            cancellationToken);
+
+        if (payment is null)
+        {
+            return Result<SchoolPaymentDto>.Failure(Error.NotFound("SCHOOL_NOT_FOUND", $"School with ID '{command.SchoolId}' was not found."));
+        }
+
+        using (_systemScope.Begin("Audit school payment recorded"))
+        {
+            await _auditWriter.WriteAsync(new CreateAuditEntryDto(
+                command.SchoolId,
+                _currentUser.UserId,
+                _currentUser.Role ?? "SuperAdmin",
+                "SCHOOL_PAYMENT_RECORDED",
+                "SchoolPayment",
+                payment.Id.ToString(),
+                AfterStateJson: System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    payment.Amount,
+                    payment.PaymentMode,
+                    payment.PaymentStatus,
+                    payment.PaidOn,
+                    payment.PeriodLabel,
+                    payment.ReferenceNumber
+                })),
+                cancellationToken);
+        }
+
+        return Result<SchoolPaymentDto>.Success(payment);
     }
 }

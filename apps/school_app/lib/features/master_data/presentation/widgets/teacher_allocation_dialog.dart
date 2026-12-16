@@ -28,6 +28,7 @@ class _TeacherAllocationDialogState extends ConsumerState<TeacherAllocationDialo
   String? _selectedSectionId;
   String? _selectedSubjectId;
   bool _isClassTeacher = false;
+  late List<SubjectItem> _availableSubjects;
 
   bool _isSubmitting = false;
   String? _errorMessage;
@@ -35,13 +36,37 @@ class _TeacherAllocationDialogState extends ConsumerState<TeacherAllocationDialo
   @override
   void initState() {
     super.initState();
+    _availableSubjects = widget.subjects;
     // Default to first section if available
     for (final c in widget.classes) {
       if (c.sections.isNotEmpty) {
         _selectedSectionId = c.sections.first.id;
+        _loadSubjectsForSection(c.sections.first.id);
         break;
       }
     }
+  }
+
+  String? _findClassIdForSection(String sectionId) {
+    for (final c in widget.classes) {
+      if (c.sections.any((s) => s.id == sectionId)) {
+        return c.id;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _loadSubjectsForSection(String sectionId) async {
+    final classId = _findClassIdForSection(sectionId);
+    if (classId == null) return;
+    final list = await fetchClassSubjectsOrFallback(ref.read(apiClientProvider), classId, widget.subjects);
+    if (!mounted) return;
+    setState(() {
+      _availableSubjects = list;
+      if (_selectedSubjectId != null && !_availableSubjects.any((s) => s.id == _selectedSubjectId)) {
+        _selectedSubjectId = null;
+      }
+    });
   }
 
   Future<void> _submit() async {
@@ -164,7 +189,10 @@ class _TeacherAllocationDialogState extends ConsumerState<TeacherAllocationDialo
                       );
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _selectedSectionId = val);
+                      if (val != null) {
+                        setState(() => _selectedSectionId = val);
+                        _loadSubjectsForSection(val);
+                      }
                     },
                     validator: (v) => v == null ? 'Please select a section' : null,
                   ),
@@ -180,7 +208,7 @@ class _TeacherAllocationDialogState extends ConsumerState<TeacherAllocationDialo
                         value: null,
                         child: Text('None / General Administration', style: TextStyle(color: context.textSecondaryColor)),
                       ),
-                      ...widget.subjects.map((sub) {
+                      ..._availableSubjects.map((sub) {
                         return DropdownMenuItem<String?>(
                           value: sub.id,
                           child: Text('${sub.name}${sub.code.isNotEmpty ? ' [${sub.code}]' : ''}'),

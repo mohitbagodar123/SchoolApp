@@ -1,6 +1,7 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
@@ -409,11 +410,94 @@ class _SessionCloseoutScreenState extends ConsumerState<SessionCloseoutScreen>
                     else
                       ...blockers.map((b) {
                         final bm = b as Map<String, dynamic>;
+                        final category = bm['category']?.toString() ?? 'Blocker';
+                        final message = bm['message']?.toString() ?? '';
+                        final details = (bm['details'] as List<dynamic>? ?? [])
+                            .map((d) => d.toString())
+                            .where((d) => d.isNotEmpty)
+                            .toList();
+
                         return Card(
-                          child: ListTile(
-                            leading: const Icon(Icons.error_outline, color: AppColors.warning),
-                            title: Text(bm['category']?.toString() ?? 'Blocker'),
-                            subtitle: Text(bm['message']?.toString() ?? ''),
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.error_outline, color: AppColors.warning),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            category,
+                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            message,
+                                            style: TextStyle(fontSize: 13, color: context.textSecondaryColor),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (details.isNotEmpty) ...[
+                                  const Divider(height: 20),
+                                  ...details.map(
+                                    (line) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 6),
+                                      child: Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          const Text('• ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                          Expanded(
+                                            child: Text(line, style: const TextStyle(fontSize: 13)),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    if (category == 'MarkSheets') ...[
+                                      OutlinedButton.icon(
+                                        onPressed: () => context.go('/marks/entry'),
+                                        icon: const Icon(Icons.edit_note_outlined, size: 18),
+                                        label: const Text('Go to Marks Entry'),
+                                      ),
+                                      ElevatedButton.icon(
+                                        onPressed: () => context.go('/marks/approval'),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.primary,
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        icon: const Icon(Icons.fact_check_outlined, size: 18),
+                                        label: const Text('Go to Marks Approval'),
+                                      ),
+                                    ] else if (category == 'ReportCards') ...[
+                                      ElevatedButton.icon(
+                                        onPressed: () => context.go('/marks/approval'),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.primary,
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        icon: const Icon(Icons.assignment_turned_in_outlined, size: 18),
+                                        label: const Text('Go to Marks & Report Cards'),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       }),

@@ -141,4 +141,30 @@ public class StaffManagementTests
         allResults.IsSuccess.Should().BeTrue();
         allResults.Value.Should().HaveCount(2);
     }
+
+    [Fact]
+    public async Task UpdateStaff_ShouldModifyProfileAndRole()
+    {
+        var (db, _, tenantContext) = CreateInMemory();
+        var createHandler = new CreateStaffCommandHandler(db, tenantContext, NullLogger<CreateStaffCommandHandler>.Instance);
+        var created = await createHandler.HandleAsync(new CreateStaffCommand(
+            "EMP-101", "Anita", "Verma", "anita@dps.edu.in", "9876543210", "Teacher", "TGT Science"));
+
+        var updateHandler = new UpdateStaffCommandHandler(db, tenantContext, NullLogger<UpdateStaffCommandHandler>.Instance);
+        var updated = await updateHandler.HandleAsync(new UpdateStaffCommand(
+            created.Value.Id,
+            "EMP-101A",
+            "Anita",
+            "Sharma",
+            "anita.sharma@dps.edu.in",
+            "9876543211",
+            "Principal",
+            "Principal"));
+
+        updated.IsSuccess.Should().BeTrue();
+        updated.Value.EmployeeCode.Should().Be("EMP-101A");
+        updated.Value.FullName.Should().Be("Anita Sharma");
+        updated.Value.Role.Should().Be("Principal");
+        updated.Value.Mobile.Should().Be("9876543211");
+    }
 }

@@ -71,6 +71,38 @@ public class StudentDirectoryService : IStudentDirectory
         return students;
     }
 
+    public async Task<Dictionary<Guid, HashSet<Guid>>> GetStudentElectiveSubjectIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> studentIds,
+        Guid? academicYearId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (studentIds.Count == 0)
+        {
+            return new Dictionary<Guid, HashSet<Guid>>();
+        }
+
+        using var scope = _systemScope.Begin("Cross-module Student Electives lookup");
+
+        var query = _db.StudentElectives
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(e => e.TenantId == tenantId && studentIds.Contains(e.StudentId));
+
+        if (academicYearId.HasValue && academicYearId.Value != Guid.Empty)
+        {
+            query = query.Where(e => e.AcademicYearId == academicYearId.Value);
+        }
+
+        var rows = await query
+            .Select(e => new { e.StudentId, e.SubjectId })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(r => r.StudentId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.SubjectId).ToHashSet());
+    }
+
     public async Task<List<StudentSummaryDto>> GetStudentsByClassAsync(Guid tenantId, Guid classRoomId, CancellationToken cancellationToken = default)
     {
         using var scope = _systemScope.Begin("Cross-module Student Class roster lookup");

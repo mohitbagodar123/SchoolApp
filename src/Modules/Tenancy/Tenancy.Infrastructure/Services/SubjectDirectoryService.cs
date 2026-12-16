@@ -39,4 +39,19 @@ public class SubjectDirectoryService : ISubjectDirectory
             .Select(s => new SubjectDto(s.Id, s.Name, s.Code, s.IsElective))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<List<SubjectDto>> GetSubjectsForClassAsync(Guid tenantId, Guid classRoomId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Cross-module Class Subjects lookup");
+        var mapped = await _db.ClassSubjects
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(cs => cs.TenantId == tenantId && cs.ClassRoomId == classRoomId && cs.Subject != null)
+            .OrderBy(cs => cs.DisplayOrder)
+            .ThenBy(cs => cs.Subject!.Name)
+            .Select(cs => new SubjectDto(cs.SubjectId, cs.Subject!.Name, cs.Subject.Code, cs.IsElective))
+            .ToListAsync(cancellationToken);
+
+        return mapped.Count > 0 ? mapped : await GetSubjectsAsync(tenantId, cancellationToken);
+    }
 }

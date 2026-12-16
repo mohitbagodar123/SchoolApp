@@ -6,10 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import '../../../../core/state/app_providers.dart';
 import '../../../../core/widgets/profile_avatar.dart';
+import '../../models/staff_item.dart';
 import 'staff_credentials_dialog.dart';
 
 class AddStaffDialog extends ConsumerStatefulWidget {
-  const AddStaffDialog({super.key});
+  final StaffItem? existingStaff;
+
+  const AddStaffDialog({super.key, this.existingStaff});
 
   @override
   ConsumerState<AddStaffDialog> createState() => _AddStaffDialogState();
@@ -33,6 +36,26 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
   String? _selectedPhotoName;
 
   final List<String> _roles = const ['Teacher', 'SchoolAdmin', 'Principal', 'Accountant'];
+
+  bool get _isEditing => widget.existingStaff != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingStaff;
+    if (existing != null) {
+      _employeeCodeController.text = existing.employeeCode;
+      _firstNameController.text = existing.firstName;
+      _lastNameController.text = existing.lastName;
+      _emailController.text = existing.email;
+      _mobileController.text = existing.mobile;
+      _designationController.text = existing.designation ?? '';
+      if (_roles.contains(existing.role)) {
+        _selectedRole = existing.role;
+      }
+      _createLoginAccount = false;
+    }
+  }
 
   @override
   void dispose() {
@@ -68,6 +91,28 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
 
     try {
       final client = ref.read(apiClientProvider);
+      if (_isEditing) {
+        final staffId = widget.existingStaff!.id;
+        String? uploadedUrl;
+        if (_selectedPhotoBytes != null && _selectedPhotoName != null) {
+          uploadedUrl = await client.uploadProfilePhoto(_selectedPhotoBytes!, _selectedPhotoName!);
+        }
+        await client.updateStaff(staffId, {
+          'employeeCode': _employeeCodeController.text.trim(),
+          'firstName': _firstNameController.text.trim(),
+          'lastName': _lastNameController.text.trim(),
+          'email': _emailController.text.trim(),
+          'mobile': _mobileController.text.trim(),
+          'role': _selectedRole,
+          'designation': _designationController.text.trim().isEmpty ? null : _designationController.text.trim(),
+          if (uploadedUrl != null) 'photoUrl': uploadedUrl,
+        });
+        if (mounted) {
+          Navigator.of(context).pop(true);
+        }
+        return;
+      }
+
       final staffRes = await client.createStaff({
         'employeeCode': _employeeCodeController.text.trim(),
         'firstName': _firstNameController.text.trim(),
@@ -133,12 +178,16 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
                           color: AppColors.primary.withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.person_add_rounded, color: AppColors.primary, size: 24),
+                        child: Icon(
+                          _isEditing ? Icons.edit_outlined : Icons.person_add_rounded,
+                          color: AppColors.primary,
+                          size: 24,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'Add Staff / Teacher',
+                          _isEditing ? 'Edit Staff / Teacher' : 'Add Staff / Teacher',
                           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: context.textPrimaryColor),
                         ),
                       ),
@@ -281,30 +330,32 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
                       prefixIcon: Icon(Icons.work_outline),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Create login credentials'),
-                    subtitle: const Text('Allow this staff member to sign in on Staff Login'),
-                    value: _createLoginAccount,
-                    onChanged: (v) => setState(() => _createLoginAccount = v),
-                  ),
-                  if (_createLoginAccount) ...[
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _tempPasswordController,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Temporary Password (optional)',
-                        hintText: 'Leave blank to auto-generate',
-                        prefixIcon: Icon(Icons.vpn_key_outlined),
-                      ),
-                      validator: (v) {
-                        if (!_createLoginAccount || v == null || v.trim().isEmpty) return null;
-                        if (v.trim().length < 8) return 'Must be at least 8 characters';
-                        return null;
-                      },
+                  if (!_isEditing) ...[
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Create login credentials'),
+                      subtitle: const Text('Allow this staff member to sign in on Staff Login'),
+                      value: _createLoginAccount,
+                      onChanged: (v) => setState(() => _createLoginAccount = v),
                     ),
+                    if (_createLoginAccount) ...[
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _tempPasswordController,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Temporary Password (optional)',
+                          hintText: 'Leave blank to auto-generate',
+                          prefixIcon: Icon(Icons.vpn_key_outlined),
+                        ),
+                        validator: (v) {
+                          if (!_createLoginAccount || v == null || v.trim().isEmpty) return null;
+                          if (v.trim().length < 8) return 'Must be at least 8 characters';
+                          return null;
+                        },
+                      ),
+                    ],
                   ],
                   const SizedBox(height: 24),
                   Row(
@@ -329,7 +380,7 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
                                 height: 20,
                                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                               )
-                            : const Text('Save Staff Member'),
+                            : Text(_isEditing ? 'Update Staff Member' : 'Save Staff Member'),
                       ),
                     ],
                   ),

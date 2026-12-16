@@ -143,6 +143,7 @@ class _MasterDataHubScreenState extends ConsumerState<MasterDataHubScreen> {
                       ),
                       SubjectsTabView(
                         subjects: _subjects,
+                        classes: _classes,
                         isLoading: _isLoading,
                         onRefresh: _loadMetadata,
                       ),

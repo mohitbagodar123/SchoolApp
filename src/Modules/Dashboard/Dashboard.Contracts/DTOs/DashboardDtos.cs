@@ -67,16 +67,71 @@ public record PlatformSchoolSummaryDto(
     int StudentCount,
     int ActiveUserCount,
     DateTimeOffset? LastActivityAt,
-    int MaxStudents = 1500);
+    int MaxStudents = 1500,
+    int StaffCount = 0,
+    int ActiveUsers30d = 0,
+    string? SuspensionReason = null,
+    string ContactEmail = "",
+    string ContactMobile = "",
+    string PaymentMode = "None",
+    string PaymentStatus = "Pending",
+    string SubscriptionPlan = "Standard",
+    string BillingCycle = "Annual",
+    decimal SubscriptionAmount = 0m,
+    DateOnly? LastPaymentDate = null,
+    DateOnly? NextDueDate = null,
+    string? PaymentReference = null,
+    string? BillingNotes = null,
+    bool IsPaymentOverdue = false);
 
 public record PlatformOverviewDto(
     int TotalSchools,
     int ActiveSchools,
     int SuspendedSchools,
-    int TotalStudents);
+    int TotalStudents,
+    int PaidSchools = 0,
+    int PendingPaymentSchools = 0,
+    int OverdueSchools = 0,
+    int ActiveUsersLast30Days = 0,
+    int LoginsLast24Hours = 0);
 
 public record UpdateSchoolLimitsRequestDto(
     int? MaxStudents = null);
+
+public record UpdateSchoolBillingRequestDto(
+    string PaymentMode,
+    string PaymentStatus,
+    string SubscriptionPlan,
+    string BillingCycle,
+    decimal SubscriptionAmount,
+    DateOnly? LastPaymentDate = null,
+    DateOnly? NextDueDate = null,
+    string? PaymentReference = null,
+    string? BillingNotes = null);
+
+public record RecordSchoolPaymentRequestDto(
+    decimal Amount,
+    string PaymentMode,
+    string PaymentStatus,
+    DateOnly PaidOn,
+    string? PeriodLabel = null,
+    string? ReferenceNumber = null,
+    string? Notes = null,
+    DateOnly? NextDueDate = null);
+
+public record PlatformLoginEventDto(
+    Guid Id,
+    Guid SchoolId,
+    string SchoolName,
+    string SchoolCode,
+    Guid? ActorUserId,
+    string ActorLabel,
+    string ActorRole,
+    string Action,
+    string? Platform,
+    string? DeviceName,
+    string? Reason,
+    DateTimeOffset Timestamp);
 
 public record ResetPrincipalPasswordRequestDto(
     string? TemporaryPassword = null);

@@ -19,6 +19,37 @@ public class Staff : TenantEntity
 
     public string FullName => $"{FirstName} {LastName}".Trim();
 
+    public void UpdateProfile(
+        string employeeCode,
+        string firstName,
+        string lastName,
+        string email,
+        string mobile,
+        string role,
+        string? designation,
+        string? photoUrl)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(employeeCode);
+        ArgumentException.ThrowIfNullOrWhiteSpace(firstName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(lastName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        ArgumentException.ThrowIfNullOrWhiteSpace(mobile);
+        ArgumentException.ThrowIfNullOrWhiteSpace(role);
+
+        EmployeeCode = employeeCode.Trim().ToUpperInvariant();
+        FirstName = firstName.Trim();
+        LastName = lastName.Trim();
+        Email = email.Trim().ToLowerInvariant();
+        Mobile = mobile.Trim();
+        Role = role.Trim();
+        Designation = string.IsNullOrWhiteSpace(designation) ? null : designation.Trim();
+        if (photoUrl is not null)
+        {
+            PhotoUrl = string.IsNullOrWhiteSpace(photoUrl) ? null : photoUrl.Trim();
+        }
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
     public void SoftDelete()
     {
         DeletedAt = DateTimeOffset.UtcNow;

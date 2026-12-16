@@ -274,6 +274,22 @@ public static class TenancyEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).RequireAuthorization("perm:school.manage").WithName("CreateSubject");
 
+        academic.MapGet("/classes/{classId:guid}/subjects", async (Guid classId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetClassSubjectsQuery(classId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).WithName("GetClassSubjects");
+
+        academic.MapPut("/classes/{classId:guid}/subjects", async (Guid classId, SetClassSubjectsRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new SetClassSubjectsCommand(classId, req.Items), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:school.manage").WithName("SetClassSubjects");
+
         // Imports
         var imports = endpoints.MapGroup("/api/v1/schools/current/imports")
             .WithTags("School - CSV Imports")
@@ -383,3 +399,4 @@ public static class TenancyEndpoints
 }
 
 public record SuspendSchoolRequest(string Reason);
+public record SetClassSubjectsRequest(List<ClassSubjectAssignmentItem> Items);

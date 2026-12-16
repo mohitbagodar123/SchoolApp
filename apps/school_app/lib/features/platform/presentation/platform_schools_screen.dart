@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
+import 'platform_school_dialogs.dart';
 
 class PlatformSchoolsScreen extends ConsumerStatefulWidget {
   const PlatformSchoolsScreen({super.key});
@@ -19,8 +20,12 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
   String? _error;
   Map<String, dynamic>? _overview;
   List<Map<String, dynamic>> _schools = [];
+  List<Map<String, dynamic>> _logins = [];
+  int _activeTab = 0; // 0 = Schools, 1 = Recent Logins
   String _searchQuery = '';
   String _statusFilter = 'All';
+  String _paymentFilter = 'All';
+  String _loginActionFilter = 'All';
 
   final _searchCtrl = TextEditingController();
 
@@ -47,13 +52,16 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
       final results = await Future.wait<dynamic>([
         api.getPlatformOverview().catchError((_) => <String, dynamic>{}),
         api.getPlatformSchoolsSummary(),
+        api.getPlatformLogins(pageSize: 100).catchError((_) => <dynamic>[]),
       ]);
       if (!mounted) return;
       final overviewMap = results[0] as Map<String, dynamic>;
       final schoolsList = results[1] as List<dynamic>;
+      final loginsList = results[2] as List<dynamic>;
       setState(() {
         _overview = overviewMap.isEmpty ? null : overviewMap;
         _schools = schoolsList.cast<Map<String, dynamic>>();
+        _logins = loginsList.cast<Map<String, dynamic>>();
         _isLoading = false;
       });
     } catch (_) {
@@ -72,11 +80,36 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
       if (_statusFilter != 'All' && status.toLowerCase() != _statusFilter.toLowerCase()) {
         return false;
       }
+      if (_paymentFilter != 'All') {
+        final isOverdue = s['isPaymentOverdue'] == true;
+        final payStatus = (s['paymentStatus'] as String? ?? 'Pending').toLowerCase();
+        if (_paymentFilter == 'Overdue') {
+          if (!isOverdue && payStatus != 'overdue') return false;
+        } else if (payStatus != _paymentFilter.toLowerCase()) {
+          return false;
+        }
+      }
       if (q.isEmpty) return true;
       final name = (s['schoolName'] ?? s['name'] ?? '').toString().toLowerCase();
       final code = (s['code'] ?? '').toString().toLowerCase();
       final board = (s['board'] ?? '').toString().toLowerCase();
       return name.contains(q) || code.contains(q) || board.contains(q);
+    }).toList();
+  }
+
+  List<Map<String, dynamic>> get _filteredLogins {
+    final q = _searchQuery.trim().toLowerCase();
+    return _logins.where((l) {
+      final action = (l['action'] ?? '').toString();
+      if (_loginActionFilter == 'Success' && !action.endsWith('SUCCESS')) return false;
+      if (_loginActionFilter == 'Failed' && action != 'LOGIN_FAILED') return false;
+      if (_loginActionFilter == 'Blocked' && action != 'LOGIN_BLOCKED_SUSPENDED') return false;
+      if (q.isEmpty) return true;
+      final actor = (l['actorLabel'] ?? '').toString().toLowerCase();
+      final school = (l['schoolName'] ?? '').toString().toLowerCase();
+      final code = (l['schoolCode'] ?? '').toString().toLowerCase();
+      final role = (l['actorRole'] ?? '').toString().toLowerCase();
+      return actor.contains(q) || school.contains(q) || code.contains(q) || role.contains(q);
     }).toList();
   }
 
@@ -431,20 +464,68 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                         icon: Icons.groups,
                         color: AppColors.primary,
                       ),
+                      _OverviewStatCard(
+                        label: 'Paid Schools',
+                        value: '${_overview!['paidSchools'] ?? 0}',
+                        icon: Icons.payments_outlined,
+                        color: AppColors.success,
+                      ),
+                      _OverviewStatCard(
+                        label: 'Pending / Overdue',
+                        value: '${(_overview!['pendingPaymentSchools'] ?? 0) + (_overview!['overdueSchools'] ?? 0)}',
+                        icon: Icons.warning_amber_rounded,
+                        color: AppColors.error,
+                      ),
+                      _OverviewStatCard(
+                        label: 'Active Users (30d)',
+                        value: '${_overview!['activeUsersLast30Days'] ?? 0}',
+                        icon: Icons.person_outline,
+                        color: AppColors.primary,
+                      ),
+                      _OverviewStatCard(
+                        label: 'Logins (24h)',
+                        value: '${_overview!['loginsLast24Hours'] ?? 0}',
+                        icon: Icons.login,
+                        color: AppColors.success,
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                 ],
 
-                // Search & Status Filters
-                Row(
+                SegmentedButton<int>(
+                  segments: [
+                    ButtonSegment(
+                      value: 0,
+                      icon: const Icon(Icons.apartment),
+                      label: Text('Schools (${_schools.length})'),
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      icon: const Icon(Icons.login),
+                      label: Text('Recent Logins (${_logins.length})'),
+                    ),
+                  ],
+                  selected: {_activeTab},
+                  onSelectionChanged: (sel) => setState(() => _activeTab = sel.first),
+                ),
+                const SizedBox(height: 14),
+
+                // Search & Filters
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Expanded(
+                    SizedBox(
+                      width: 340,
                       child: TextField(
                         controller: _searchCtrl,
                         onChanged: (v) => setState(() => _searchQuery = v),
                         decoration: InputDecoration(
-                          hintText: 'Search by school name, code, or board...',
+                          hintText: _activeTab == 0
+                              ? 'Search by school name, code, or board...'
+                              : 'Search logins by user, school, or role...',
                           prefixIcon: const Icon(Icons.search),
                           isDense: true,
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -460,14 +541,27 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    for (final status in const ['All', 'Active', 'Suspended']) ...[
-                      ChoiceChip(
-                        label: Text(status),
-                        selected: _statusFilter == status,
-                        onSelected: (_) => setState(() => _statusFilter = status),
-                      ),
+                    if (_activeTab == 0) ...[
+                      for (final status in const ['All', 'Active', 'Suspended'])
+                        ChoiceChip(
+                          label: Text(status),
+                          selected: _statusFilter == status,
+                          onSelected: (_) => setState(() => _statusFilter = status),
+                        ),
                       const SizedBox(width: 8),
+                      for (final pay in const ['All', 'Paid', 'Pending', 'Overdue', 'Trial'])
+                        ChoiceChip(
+                          label: Text('Pay: $pay'),
+                          selected: _paymentFilter == pay,
+                          onSelected: (_) => setState(() => _paymentFilter = pay),
+                        ),
+                    ] else ...[
+                      for (final act in const ['All', 'Success', 'Failed', 'Blocked'])
+                        ChoiceChip(
+                          label: Text(act),
+                          selected: _loginActionFilter == act,
+                          onSelected: (_) => setState(() => _loginActionFilter = act),
+                        ),
                     ],
                   ],
                 ),
@@ -487,7 +581,9 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                                 ],
                               ),
                             )
-                          : filtered.isEmpty
+                          : _activeTab == 1
+                              ? _buildLoginsList()
+                              : filtered.isEmpty
                               ? Center(
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
@@ -522,7 +618,20 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                                     final board = (s['board'] ?? 'CBSE').toString();
                                     final studentCount = s['studentCount'] ?? 0;
                                     final maxStudents = s['maxStudents'] ?? 1500;
-                                    final activeUsers = s['activeUserCount'] ?? 0;
+                                    final staffCount = s['staffCount'] ?? 0;
+                                    final activeUsers30d = s['activeUsers30d'] ?? s['activeUserCount'] ?? 0;
+                                    final payStatus = (s['paymentStatus'] ?? 'Pending').toString();
+                                    final payMode = (s['paymentMode'] ?? 'None').toString();
+                                    final isOverdue = s['isPaymentOverdue'] == true;
+                                    final effectivePayLabel = isOverdue && payStatus.toLowerCase() != 'overdue'
+                                        ? '$payStatus (Overdue)'
+                                        : payStatus;
+                                    final payColor = payStatus.toLowerCase() == 'paid' || payStatus.toLowerCase() == 'waived'
+                                        ? AppColors.success
+                                        : isOverdue || payStatus.toLowerCase() == 'overdue'
+                                            ? AppColors.error
+                                            : AppColors.warning;
+                                    final suspensionReason = s['suspensionReason']?.toString();
 
                                     return Card(
                                       elevation: 0,
@@ -532,67 +641,105 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
                                       ),
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                                        child: Row(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            CircleAvatar(
-                                              backgroundColor: (isActive ? AppColors.success : AppColors.warning).withValues(alpha: 0.12),
-                                              child: Icon(
-                                                Icons.school,
-                                                color: isActive ? AppColors.success : AppColors.warning,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 16),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  Row(
+                                            Row(
+                                              children: [
+                                                CircleAvatar(
+                                                  backgroundColor: (isActive ? AppColors.success : AppColors.warning).withValues(alpha: 0.12),
+                                                  child: Icon(
+                                                    Icons.school,
+                                                    color: isActive ? AppColors.success : AppColors.warning,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 16),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
                                                     children: [
-                                                      Text('$schoolName ($code)', style: AppTypography.titleMedium),
-                                                      const SizedBox(width: 10),
-                                                      Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                                                        decoration: BoxDecoration(
-                                                          color: (isActive ? AppColors.success : AppColors.error).withValues(alpha: 0.12),
-                                                          borderRadius: BorderRadius.circular(20),
-                                                        ),
-                                                        child: Text(
-                                                          s['status']?.toString() ?? 'Active',
-                                                          style: AppTypography.bodySmall.copyWith(
+                                                      Wrap(
+                                                        spacing: 8,
+                                                        runSpacing: 4,
+                                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                                        children: [
+                                                          Text('$schoolName ($code)', style: AppTypography.titleMedium),
+                                                          _StatusPill(
+                                                            label: s['status']?.toString() ?? 'Active',
                                                             color: isActive ? AppColors.success : AppColors.error,
-                                                            fontWeight: FontWeight.w600,
                                                           ),
-                                                        ),
+                                                          _StatusPill(
+                                                            label: '$effectivePayLabel • $payMode',
+                                                            color: payColor,
+                                                          ),
+                                                        ],
                                                       ),
+                                                      const SizedBox(height: 4),
+                                                      Text(
+                                                        '$board • $studentCount/$maxStudents students • $staffCount staff • '
+                                                        '$activeUsers30d active (30d) • Last login: ${formatTimestamp(s['lastActivityAt'])}',
+                                                        style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+                                                      ),
+                                                      if (s['nextDueDate'] != null)
+                                                        Text(
+                                                          'Plan: ${s['subscriptionPlan'] ?? 'Standard'} (${s['billingCycle'] ?? 'Annual'})'
+                                                          ' • Next due: ${formatShortDate(s['nextDueDate'])}',
+                                                          style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+                                                        ),
                                                     ],
                                                   ),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    '$board  •  $studentCount students (cap $maxStudents)  •  $activeUsers active users',
-                                                    style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            Wrap(
-                                              spacing: 8,
-                                              children: [
-                                                OutlinedButton.icon(
-                                                  icon: const Icon(Icons.tune, size: 16),
-                                                  label: const Text('Limits'),
-                                                  onPressed: () => _showEditLimitsDialog(s),
                                                 ),
-                                                OutlinedButton.icon(
-                                                  icon: const Icon(Icons.lock_reset, size: 16),
-                                                  label: const Text('Reset Principal'),
-                                                  onPressed: () => _showResetPrincipalPasswordDialog(s),
-                                                ),
-                                                OutlinedButton(
-                                                  onPressed: () => _handleSuspendOrReactivate(s),
-                                                  child: Text(isActive ? 'Suspend' : 'Reactivate'),
+                                                const SizedBox(width: 8),
+                                                Wrap(
+                                                  spacing: 8,
+                                                  runSpacing: 8,
+                                                  children: [
+                                                    OutlinedButton.icon(
+                                                      icon: const Icon(Icons.payments_outlined, size: 16),
+                                                      label: const Text('Billing'),
+                                                      onPressed: () async {
+                                                        final updated = await showSchoolBillingDialog(
+                                                          context: context,
+                                                          api: ref.read(apiClientProvider),
+                                                          school: s,
+                                                        );
+                                                        if (updated) _loadData();
+                                                      },
+                                                    ),
+                                                    OutlinedButton.icon(
+                                                      icon: const Icon(Icons.info_outline, size: 16),
+                                                      label: const Text('Details'),
+                                                      onPressed: () => showSchoolDetailsDialog(
+                                                        context: context,
+                                                        api: ref.read(apiClientProvider),
+                                                        school: s,
+                                                      ),
+                                                    ),
+                                                    OutlinedButton.icon(
+                                                      icon: const Icon(Icons.tune, size: 16),
+                                                      label: const Text('Limits'),
+                                                      onPressed: () => _showEditLimitsDialog(s),
+                                                    ),
+                                                    OutlinedButton.icon(
+                                                      icon: const Icon(Icons.lock_reset, size: 16),
+                                                      label: const Text('Reset Principal'),
+                                                      onPressed: () => _showResetPrincipalPasswordDialog(s),
+                                                    ),
+                                                    OutlinedButton(
+                                                      onPressed: () => _handleSuspendOrReactivate(s),
+                                                      child: Text(isActive ? 'Disable' : 'Enable'),
+                                                    ),
+                                                  ],
                                                 ),
                                               ],
                                             ),
+                                            if (!isActive && suspensionReason != null && suspensionReason.isNotEmpty) ...[
+                                              const SizedBox(height: 8),
+                                              Text(
+                                                'Disabled reason: $suspensionReason',
+                                                style: AppTypography.bodySmall.copyWith(color: AppColors.error),
+                                              ),
+                                            ],
                                           ],
                                         ),
                                       ),
@@ -603,6 +750,93 @@ class _PlatformSchoolsScreenState extends ConsumerState<PlatformSchoolsScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoginsList() {
+    final logins = _filteredLogins;
+    if (logins.isEmpty) {
+      return Center(
+        child: Text(
+          'No login events match your filter.',
+          style: AppTypography.bodyMedium.copyWith(color: context.textSecondaryColor),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      itemCount: logins.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final l = logins[index];
+        final action = (l['action'] ?? '').toString();
+        final isSuccess = action.endsWith('SUCCESS');
+        final isBlocked = action == 'LOGIN_BLOCKED_SUSPENDED';
+        final color = isSuccess ? AppColors.success : (isBlocked ? AppColors.warning : AppColors.error);
+
+        return Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: context.borderColor),
+          ),
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: color.withValues(alpha: 0.12),
+              child: Icon(
+                isSuccess ? Icons.login : (isBlocked ? Icons.block : Icons.gpp_bad_outlined),
+                color: color,
+                size: 20,
+              ),
+            ),
+            title: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('${l['actorLabel'] ?? 'Unknown'}', style: AppTypography.titleSmall),
+                _StatusPill(label: l['actorRole']?.toString() ?? '', color: AppColors.primary),
+                _StatusPill(label: action, color: color),
+              ],
+            ),
+            subtitle: Text(
+              '${l['schoolName'] ?? 'Platform'} (${l['schoolCode'] ?? ''})'
+              ' • ${l['platform'] ?? 'Unknown'}'
+              '${l['deviceName'] != null ? ' (${l['deviceName']})' : ''}'
+              '${l['reason'] != null ? ' • Reason: ${l['reason']}' : ''}',
+              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+            ),
+            trailing: Text(
+              formatTimestamp(l['timestamp']),
+              style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _StatusPill({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: AppTypography.bodySmall.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

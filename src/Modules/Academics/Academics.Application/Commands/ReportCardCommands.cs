@@ -34,6 +34,7 @@ public class GenerateReportCardsCommandHandler : ICommandHandler<GenerateReportC
     private readonly ILogger<GenerateReportCardsCommandHandler> _logger;
     private readonly ISchoolSignatureService? _signatureService;
     private readonly IStaffSignatureService? _staffSignatureService;
+    private readonly ISubjectDirectory? _subjectDirectory;
 
     public GenerateReportCardsCommandHandler(
         IAcademicsDbContext db,
@@ -45,7 +46,8 @@ public class GenerateReportCardsCommandHandler : ICommandHandler<GenerateReportC
         IOutboxWriter outboxWriter,
         ILogger<GenerateReportCardsCommandHandler> logger,
         ISchoolSignatureService? signatureService = null,
-        IStaffSignatureService? staffSignatureService = null)
+        IStaffSignatureService? staffSignatureService = null,
+        ISubjectDirectory? subjectDirectory = null)
     {
         _db = db;
         _tenantContext = tenantContext;
@@ -57,6 +59,7 @@ public class GenerateReportCardsCommandHandler : ICommandHandler<GenerateReportC
         _logger = logger;
         _signatureService = signatureService;
         _staffSignatureService = staffSignatureService;
+        _subjectDirectory = subjectDirectory;
     }
 
     public async Task<Result<List<ReportCardSummaryDto>>> HandleAsync(GenerateReportCardsCommand command, CancellationToken cancellationToken = default)
@@ -102,6 +105,21 @@ public class GenerateReportCardsCommandHandler : ICommandHandler<GenerateReportC
             .FirstOrDefaultAsync(g => g.TenantId == tenantId.Value && g.IsDefault, cancellationToken)
             ?? GradeScale.Create(tenantId.Value, "CBSE", GradeScaleType.Letter, true);
 
+        var targetClassRoomId = students.FirstOrDefault()?.ClassRoomId;
+        var electiveFlagBySubject = new Dictionary<Guid, bool>();
+        if (_subjectDirectory is not null && targetClassRoomId.HasValue)
+        {
+            var classSubjects = await _subjectDirectory.GetSubjectsForClassAsync(
+                tenantId.Value, targetClassRoomId.Value, cancellationToken);
+            electiveFlagBySubject = classSubjects.ToDictionary(s => s.Id, s => s.IsElective);
+        }
+
+        var electivesByStudent = await _studentDirectory.GetStudentElectiveSubjectIdsAsync(
+            tenantId.Value,
+            students.Select(s => s.Id).ToList(),
+            exam.AcademicYearId,
+            cancellationToken);
+
         // Precompute raw totals to calculate class ranks deterministically per ACA-006
         var studentScores = new List<(StudentSummaryDto Student, decimal TotalObtained, decimal TotalMax, decimal Pct, List<ReportCardSubjectScoreDto> Scores)>();
 
@@ -110,9 +128,17 @@ public class GenerateReportCardsCommandHandler : ICommandHandler<GenerateReportC
             decimal totalObtained = 0m;
             decimal totalMax = 0m;
             var subjectScores = new List<ReportCardSubjectScoreDto>();
+            electivesByStudent.TryGetValue(student.Id, out var studentElectives);
 
             foreach (var es in examSubjects)
             {
+                if (electiveFlagBySubject.TryGetValue(es.SubjectId, out var isElective) &&
+                    isElective &&
+                    (studentElectives is null || !studentElectives.Contains(es.SubjectId)))
+                {
+                    continue;
+                }
+
                 var sheet = markSheets.FirstOrDefault(ms => ms.ExamSubjectId == es.Id);
                 var entry = sheet?.Entries.FirstOrDefault(e => e.StudentId == student.Id);
 

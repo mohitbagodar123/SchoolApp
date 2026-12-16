@@ -21,6 +21,7 @@ public class RecordsDbContext : DbContext, IRecordsDbContext
     public DbSet<Guardian> Guardians => Set<Guardian>();
     public DbSet<GuardianStudentLink> GuardianStudentLinks => Set<GuardianStudentLink>();
     public DbSet<StudentEnrollment> StudentEnrollments => Set<StudentEnrollment>();
+    public DbSet<StudentElective> StudentElectives => Set<StudentElective>();
     public DbSet<StudentSensitiveInfo> StudentSensitiveInfos => Set<StudentSensitiveInfo>();
     public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
     public DbSet<Staff> Staff => Set<Staff>();
@@ -197,6 +198,18 @@ public class RecordsDbContext : DbContext, IRecordsDbContext
             b.HasIndex(x => new { x.TenantId, x.StudentId, x.IssuedAt });
             b.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
             b.HasQueryFilter(x => x.TenantId == _tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<StudentElective>(b =>
+        {
+            b.ToTable("student_electives");
+            b.HasKey(e => e.Id);
+            b.HasIndex(e => new { e.TenantId, e.StudentId, e.SubjectId, e.AcademicYearId }).IsUnique();
+            b.HasOne(e => e.Student)
+                .WithMany()
+                .HasForeignKey(e => e.StudentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
 
         School.SharedKernel.Data.ModelBuilderExtensions.ApplyXminRowVersion(modelBuilder);

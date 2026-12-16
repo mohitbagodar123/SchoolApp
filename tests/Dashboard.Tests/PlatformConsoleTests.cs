@@ -1,6 +1,9 @@
 using FluentAssertions;
+using School.Audit.Contracts;
 using School.Dashboard.Application.Commands;
 using School.Dashboard.Application.Queries;
+using School.Identity.Contracts;
+using School.SharedKernel.MultiTenancy;
 using School.Tenancy.Contracts.DTOs;
 using Xunit;
 
@@ -165,5 +168,121 @@ public class PlatformConsoleTests
         auditWriter.RecordedEntries.Should().HaveCount(1);
         auditWriter.RecordedEntries[0].Action.Should().Be("LIMITS_UPDATED");
         auditWriter.RecordedEntries[0].EntityId.Should().Be(schoolId.ToString());
+    }
+
+    [Fact]
+    public async Task UpdateSchoolBilling_And_RecordPayment_ShouldUpdateStatusAndAudit()
+    {
+        var schoolId = Guid.NewGuid();
+        var mockTenant = new MockTenantService
+        {
+            Schools =
+            [
+                new SchoolDto(schoolId, "City School", "CIT01", "CBSE", "Asia/Kolkata", ["en"], "Active", null, 500, "info@city.edu", "9876543215", DateTimeOffset.UtcNow)
+            ]
+        };
+        var currentUser = new TestCurrentUser { UserId = Guid.NewGuid(), Role = "SuperAdmin" };
+        var auditWriter = new MockAuditWriter();
+        var scope = new SystemScope();
+
+        var billingHandler = new UpdateSchoolBillingCommandHandler(mockTenant, currentUser, auditWriter, scope);
+        var billingRes = await billingHandler.HandleAsync(new UpdateSchoolBillingCommand(
+            schoolId, "UPI", "Pending", "Enterprise", "Annual", 25000m,
+            NextDueDate: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-2))));
+        billingRes.IsSuccess.Should().BeTrue();
+        mockTenant.Schools[0].PaymentMode.Should().Be("UPI");
+
+        var payHandler = new RecordSchoolPaymentCommandHandler(mockTenant, currentUser, auditWriter, scope);
+        var payRes = await payHandler.HandleAsync(new RecordSchoolPaymentCommand(
+            schoolId, 25000m, "BankTransfer", "Paid", DateOnly.FromDateTime(DateTime.UtcNow),
+            PeriodLabel: "AY 2026-27", ReferenceNumber: "UTR12345"));
+        payRes.IsSuccess.Should().BeTrue();
+        mockTenant.Schools[0].PaymentStatus.Should().Be("Paid");
+        mockTenant.Schools[0].PaymentMode.Should().Be("BankTransfer");
+        mockTenant.Payments.Should().HaveCount(1);
+        auditWriter.RecordedEntries.Select(e => e.Action).Should().ContainInOrder("SCHOOL_BILLING_UPDATED", "SCHOOL_PAYMENT_RECORDED");
+    }
+
+    [Fact]
+    public async Task GetPlatformSchools_ShouldComputeOverdue_And_PopulateUserStats()
+    {
+        var schoolId = Guid.NewGuid();
+        var pastDue = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5));
+        var mockTenant = new MockTenantService
+        {
+            Schools =
+            [
+                new SchoolDto(schoolId, "Late School", "LAT01", "CBSE", "Asia/Kolkata", ["en"], "Active", null, 500, "info@late.edu", "9876543215", DateTimeOffset.UtcNow,
+                    PaymentMode: "UPI", PaymentStatus: "Pending", NextDueDate: pastDue)
+            ]
+        };
+        var mockStudents = new MockStudentDirectory();
+        var userDir = new StubPlatformUserDirectory(schoolId);
+        var handler = new GetPlatformSchoolsQueryHandler(mockTenant, mockStudents, userDir);
+
+        var res = await handler.HandleAsync(new GetPlatformSchoolsQuery());
+
+        res.IsSuccess.Should().BeTrue();
+        res.Value.Should().HaveCount(1);
+        res.Value[0].IsPaymentOverdue.Should().BeTrue();
+        res.Value[0].ActiveUserCount.Should().Be(12);
+        res.Value[0].StaffCount.Should().Be(4);
+        res.Value[0].ActiveUsers30d.Should().Be(9);
+    }
+
+    [Fact]
+    public async Task GetPlatformLogins_ShouldReturnEnrichedLoginEvents()
+    {
+        var schoolId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var mockTenant = new MockTenantService
+        {
+            Schools =
+            [
+                new SchoolDto(schoolId, "City School", "CIT01", "CBSE", "Asia/Kolkata", ["en"], "Active", null, 500, "info@city.edu", "9876543215", DateTimeOffset.UtcNow)
+            ]
+        };
+        var auditReader = new StubPlatformAuditReader(schoolId, userId);
+        var userDir = new StubPlatformUserDirectory(schoolId, userId);
+
+        var handler = new GetPlatformLoginsQueryHandler(auditReader, mockTenant, userDir);
+        var res = await handler.HandleAsync(new GetPlatformLoginsQuery(schoolId));
+
+        res.IsSuccess.Should().BeTrue();
+        res.Value.Should().HaveCount(1);
+        res.Value[0].SchoolCode.Should().Be("CIT01");
+        res.Value[0].ActorLabel.Should().Be("principal@city.edu");
+        res.Value[0].Platform.Should().Be("Windows");
+        res.Value[0].DeviceName.Should().Be("Office PC");
+    }
+
+    private sealed class StubPlatformUserDirectory(Guid schoolId, Guid? userId = null) : IUserDirectory
+    {
+        public Task<string?> GetUserMobileAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+        public Task<IReadOnlyList<Guid>> GetUserIdsByRoleAsync(Guid tenantId, string role, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Guid>>([]);
+        public Task<IReadOnlyList<Guid>> GetActiveUserIdsAsync(Guid tenantId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Guid>>([]);
+
+        public Task<Dictionary<Guid, PlatformTenantUserStatsDto>> GetPlatformTenantUserStatsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Dictionary<Guid, PlatformTenantUserStatsDto>
+            {
+                [schoolId] = new PlatformTenantUserStatsDto(schoolId, 12, 4, 9, DateTimeOffset.UtcNow)
+            });
+
+        public Task<Dictionary<Guid, UserDisplayLabelDto>> GetUserDisplayLabelsAsync(IEnumerable<Guid> userIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult(userId.HasValue
+                ? new Dictionary<Guid, UserDisplayLabelDto> { [userId.Value] = new UserDisplayLabelDto(userId.Value, "principal@city.edu") }
+                : new Dictionary<Guid, UserDisplayLabelDto>());
+    }
+
+    private sealed class StubPlatformAuditReader(Guid schoolId, Guid userId) : IPlatformAuditReader
+    {
+        public Task<List<PlatformAuditLoginEntryDto>> GetRecentLoginEventsAsync(
+            Guid? tenantId = null, string? role = null, string? action = null, int page = 1, int pageSize = 50, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new List<PlatformAuditLoginEntryDto>
+            {
+                new(Guid.NewGuid(), schoolId, userId, "SchoolAdmin", "STAFF_LOGIN_SUCCESS", "{\"platform\":\"Windows\",\"deviceName\":\"Office PC\"}", null, DateTimeOffset.UtcNow)
+            });
+
+        public Task<int> GetLoginCountSinceAsync(DateTimeOffset sinceUtc, CancellationToken cancellationToken = default) => Task.FromResult(1);
     }
 }

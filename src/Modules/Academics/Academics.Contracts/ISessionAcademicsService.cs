@@ -4,7 +4,8 @@ public record SessionReadinessBlockerDto(
     string Category,
     string Message,
     int Count,
-    Guid? SectionId = null);
+    Guid? SectionId = null,
+    List<string>? Details = null);
 
 public record SessionReadinessDto(
     Guid AcademicYearId,

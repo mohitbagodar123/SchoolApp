@@ -107,4 +107,34 @@ public class AcademicYearTests
         updatedYear1!.IsCurrent.Should().BeTrue();
         updatedYear2!.IsCurrent.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task SetClassSubjects_ShouldMapSubjectsAndPerClassElectiveFlag()
+    {
+        var (db, tenantId) = CreateDbContext();
+        var tenantContext = new TenantContext();
+        tenantContext.SetTenantId(tenantId);
+
+        var classRoom = new ClassRoom { Id = Guid.CreateVersion7(), TenantId = tenantId, Name = "Class 10", DisplayOrder = 10 };
+        var math = new Subject { Id = Guid.CreateVersion7(), TenantId = tenantId, Name = "Mathematics", Code = "041", IsElective = false };
+        var cs = new Subject { Id = Guid.CreateVersion7(), TenantId = tenantId, Name = "Computer Science", Code = "083", IsElective = false };
+        db.ClassRooms.Add(classRoom);
+        db.Subjects.AddRange(math, cs);
+        await db.SaveChangesAsync();
+
+        var setHandler = new School.Tenancy.Application.Commands.Academic.SetClassSubjectsCommandHandler(
+            db, tenantContext, NullLogger<School.Tenancy.Application.Commands.Academic.SetClassSubjectsCommandHandler>.Instance);
+
+        var setResult = await setHandler.HandleAsync(new School.Tenancy.Application.Commands.Academic.SetClassSubjectsCommand(
+            classRoom.Id,
+            [
+                new School.Tenancy.Application.Commands.Academic.ClassSubjectAssignmentItem(math.Id, IsElective: false, DisplayOrder: 1),
+                new School.Tenancy.Application.Commands.Academic.ClassSubjectAssignmentItem(cs.Id, IsElective: true, DisplayOrder: 2)
+            ]));
+
+        setResult.IsSuccess.Should().BeTrue();
+        setResult.Value.Should().HaveCount(2);
+        setResult.Value.Single(x => x.SubjectId == cs.Id).IsElective.Should().BeTrue();
+        setResult.Value.Single(x => x.SubjectId == math.Id).IsElective.Should().BeFalse();
+    }
 }

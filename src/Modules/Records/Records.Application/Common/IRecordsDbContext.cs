@@ -9,6 +9,7 @@ public interface IRecordsDbContext
     DbSet<Guardian> Guardians { get; }
     DbSet<GuardianStudentLink> GuardianStudentLinks { get; }
     DbSet<StudentEnrollment> StudentEnrollments { get; }
+    DbSet<StudentElective> StudentElectives { get; }
     DbSet<StudentSensitiveInfo> StudentSensitiveInfos { get; }
     DbSet<ConsentRecord> ConsentRecords { get; }
     DbSet<Staff> Staff { get; }

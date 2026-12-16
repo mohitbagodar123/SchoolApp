@@ -136,6 +136,19 @@ public class GetSectionReportCardsDataQueryHandler
             .ConfigureAwait(false);
         var subjectMap = subjectsCatalog.ToDictionary(s => s.Id, s => s);
 
+        var classSubjectsCatalog = await _subjectDirectory
+            .GetSubjectsForClassAsync(tenantId.Value, targetClassRoomId, cancellationToken)
+            .ConfigureAwait(false);
+        var electiveFlagBySubject = classSubjectsCatalog.ToDictionary(s => s.Id, s => s.IsElective);
+
+        var electivesByStudent = await _studentDirectory
+            .GetStudentElectiveSubjectIdsAsync(
+                tenantId.Value,
+                allStudents.Select(s => s.Id).ToList(),
+                exam.AcademicYearId,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         var gradeScale = await _db.GradeScales
             .AsNoTracking()
             .FirstOrDefaultAsync(g => g.TenantId == tenantId.Value && g.IsDefault, cancellationToken)
@@ -165,10 +178,20 @@ public class GetSectionReportCardsDataQueryHandler
             decimal totalMax = 0m;
             bool cardProvisional = false;
             var scores = new List<ReportCardSubjectScoreDto>();
+            electivesByStudent.TryGetValue(student.Id, out var studentElectives);
 
             foreach (var es in examSubjects)
             {
                 subjectMap.TryGetValue(es.SubjectId, out var subInfo);
+                var isElective = electiveFlagBySubject.TryGetValue(es.SubjectId, out var eFlag)
+                    ? eFlag
+                    : (subInfo?.IsElective ?? false);
+
+                if (isElective && (studentElectives is null || !studentElectives.Contains(es.SubjectId)))
+                {
+                    continue;
+                }
+
                 var subName = subInfo?.Name ?? $"Subject-{es.SubjectId.ToString()[..6]}";
                 var subCode = subInfo?.Code ?? "SUB";
 

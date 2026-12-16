@@ -1,11 +1,14 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using School.Audit.Contracts;
 using School.Identity.Application.Common;
 using School.Identity.Contracts.DTOs;
 using School.Identity.Domain.Entities;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
+using School.Tenancy.Contracts;
 
 namespace School.Identity.Application.Commands;
 
@@ -31,17 +34,26 @@ public class StaffLoginCommandHandler : ICommandHandler<StaffLoginCommand, Token
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITokenService _tokenService;
     private readonly ILogger<StaffLoginCommandHandler> _logger;
+    private readonly ITenantService? _tenantService;
+    private readonly IAuditWriter? _auditWriter;
+    private readonly ISystemScope? _systemScope;
 
     public StaffLoginCommandHandler(
         IIdentityDbContext dbContext,
         IPasswordHasher passwordHasher,
         ITokenService tokenService,
-        ILogger<StaffLoginCommandHandler> logger)
+        ILogger<StaffLoginCommandHandler> logger,
+        ITenantService? tenantService = null,
+        IAuditWriter? auditWriter = null,
+        ISystemScope? systemScope = null)
     {
         _dbContext = dbContext;
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
         _logger = logger;
+        _tenantService = tenantService;
+        _auditWriter = auditWriter;
+        _systemScope = systemScope;
     }
 
     public async Task<Result<TokenResponse>> HandleAsync(StaffLoginCommand command, CancellationToken cancellationToken = default)
@@ -80,6 +92,27 @@ public class StaffLoginCommandHandler : ICommandHandler<StaffLoginCommand, Token
                     Error.Conflict("ACCOUNT_LOCKED", $"Account locked due to {maxAttempts} consecutive failed login attempts."));
             }
 
+            var failedMembership = await _dbContext.Memberships
+                .AsNoTracking()
+                .Where(x => x.UserId == user.Id && x.Status == MembershipStatus.Active)
+                .OrderByDescending(x => x.Role == MembershipRoles.SchoolAdmin)
+                .FirstOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            await LoginAuditHelper.TryWriteLoginEventAsync(
+                _auditWriter,
+                _systemScope,
+                failedMembership?.TenantId ?? Guid.Empty,
+                user.Id,
+                user.IsSuperAdmin ? MembershipRoles.SuperAdmin : (failedMembership?.Role ?? "Staff"),
+                "LOGIN_FAILED",
+                "User",
+                user.Id.ToString(),
+                command.Platform,
+                command.DeviceName,
+                "Invalid password",
+                cancellationToken).ConfigureAwait(false);
+
             return Result<TokenResponse>.Failure(
                 Error.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password."));
         }
@@ -115,6 +148,27 @@ public class StaffLoginCommandHandler : ICommandHandler<StaffLoginCommand, Token
                 Error.Forbidden("NO_ACTIVE_MEMBERSHIP", "No active school staff membership assigned to this account."));
         }
 
+        if (_tenantService is not null &&
+            !await _tenantService.IsTenantActiveAsync(membership.TenantId, cancellationToken).ConfigureAwait(false))
+        {
+            await LoginAuditHelper.TryWriteLoginEventAsync(
+                _auditWriter,
+                _systemScope,
+                membership.TenantId,
+                user.Id,
+                membership.Role,
+                "LOGIN_BLOCKED_SUSPENDED",
+                "User",
+                user.Id.ToString(),
+                command.Platform,
+                command.DeviceName,
+                "School suspended",
+                cancellationToken).ConfigureAwait(false);
+
+            return Result<TokenResponse>.Failure(
+                Error.Forbidden("TENANT_SUSPENDED", "This school account has been suspended. Please contact platform support."));
+        }
+
         var opaqueRefreshToken = _tokenService.GenerateOpaqueRefreshToken();
         var refreshTokenHash = _tokenService.HashRefreshToken(opaqueRefreshToken);
         var isMobile = string.Equals(command.Platform, "Android", StringComparison.OrdinalIgnoreCase);
@@ -136,6 +190,19 @@ public class StaffLoginCommandHandler : ICommandHandler<StaffLoginCommand, Token
 
         _dbContext.DeviceSessions.Add(deviceSession);
         await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        await LoginAuditHelper.TryWriteLoginEventAsync(
+            _auditWriter,
+            _systemScope,
+            membership.TenantId,
+            user.Id,
+            membership.Role,
+            "STAFF_LOGIN_SUCCESS",
+            "DeviceSession",
+            deviceSession.Id.ToString(),
+            command.Platform,
+            command.DeviceName,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var tokens = _tokenService.GenerateTokens(user, membership, deviceSession);
         var finalResponse = new TokenResponse(

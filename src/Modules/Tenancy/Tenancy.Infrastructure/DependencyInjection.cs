@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<CreateClassRoomCommand>, CreateClassRoomCommandValidator>();
         services.AddScoped<IValidator<CreateSectionCommand>, CreateSectionCommandValidator>();
         services.AddScoped<IValidator<CreateSubjectCommand>, CreateSubjectCommandValidator>();
+        services.AddScoped<IValidator<SetClassSubjectsCommand>, SetClassSubjectsCommandValidator>();
         services.AddScoped<IValidator<UpdateSchoolSettingsCommand>, UpdateSchoolSettingsCommandValidator>();
         services.AddScoped<IValidator<UpdateStaffAttendanceSettingsCommand>, UpdateStaffAttendanceSettingsCommandValidator>();
         services.AddScoped<IValidator<UploadImportFileCommand>, UploadImportFileCommandValidator>();
@@ -71,6 +72,7 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<CreateClassRoomCommand, ClassRoomDto>, CreateClassRoomCommandHandler>();
         services.AddScoped<ICommandHandler<CreateSectionCommand, SectionDto>, CreateSectionCommandHandler>();
         services.AddScoped<ICommandHandler<CreateSubjectCommand, SubjectDto>, CreateSubjectCommandHandler>();
+        services.AddScoped<ICommandHandler<SetClassSubjectsCommand, List<ClassSubjectDto>>, SetClassSubjectsCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateSchoolSettingsCommand, SchoolSettingsDto>, UpdateSchoolSettingsCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateStaffAttendanceSettingsCommand, StaffAttendanceSettingsDto>, UpdateStaffAttendanceSettingsCommandHandler>();
         services.AddScoped<ICommandHandler<UploadImportFileCommand, ImportJobDto>, UploadImportFileCommandHandler>();
@@ -82,6 +84,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetAcademicYearsQuery, List<AcademicYearDto>>, GetAcademicYearsQueryHandler>();
         services.AddScoped<IQueryHandler<GetClassesWithSectionsQuery, List<ClassRoomDto>>, GetClassesWithSectionsQueryHandler>();
         services.AddScoped<IQueryHandler<GetSubjectsQuery, List<SubjectDto>>, GetSubjectsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetClassSubjectsQuery, List<ClassSubjectDto>>, GetClassSubjectsQueryHandler>();
         services.AddScoped<IQueryHandler<GetSchoolSettingsQuery, SchoolSettingsDto>, GetSchoolSettingsQueryHandler>();
         services.AddScoped<IQueryHandler<GetStaffAttendanceSettingsQuery, StaffAttendanceSettingsDto>, GetStaffAttendanceSettingsQueryHandler>();
         services.AddScoped<IQueryHandler<GetImportJobStatusQuery, ImportJobDto>, GetImportJobStatusQueryHandler>();

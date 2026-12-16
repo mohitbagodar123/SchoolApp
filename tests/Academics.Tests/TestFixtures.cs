@@ -27,6 +27,7 @@ public class TestCurrentUser : ICurrentUser
 public class TestStudentDirectory : IStudentDirectory
 {
     public List<StudentSummaryDto> Students { get; set; } = [];
+    public Dictionary<Guid, HashSet<Guid>> ElectivesByStudent { get; set; } = [];
 
     public Task<StudentSummaryDto?> GetStudentByIdAsync(Guid tenantId, Guid studentId, CancellationToken cancellationToken = default)
     {
@@ -43,6 +44,23 @@ public class TestStudentDirectory : IStudentDirectory
 
     public Task<int> GetActiveStaffCountAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
         Task.FromResult(10);
+
+    public Task<Dictionary<Guid, HashSet<Guid>>> GetStudentElectiveSubjectIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> studentIds,
+        Guid? academicYearId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = new Dictionary<Guid, HashSet<Guid>>();
+        foreach (var id in studentIds)
+        {
+            if (ElectivesByStudent.TryGetValue(id, out var set))
+            {
+                result[id] = set;
+            }
+        }
+        return Task.FromResult(result);
+    }
 }
 
 public class TestTenantService : ITenantService
