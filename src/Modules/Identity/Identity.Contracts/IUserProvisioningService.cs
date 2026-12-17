@@ -78,4 +78,13 @@ public interface IUserProvisioningService
         Guid tenantId,
         Guid staffId,
         CancellationToken cancellationToken = default);
+
+    Task<Result<bool>> SyncStaffIdentityAsync(
+        Guid tenantId,
+        Guid staffId,
+        string newEmail,
+        string newMobile,
+        string newRole,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(Result<bool>.Success(true));
 }

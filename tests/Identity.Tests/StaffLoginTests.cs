@@ -7,6 +7,8 @@ using School.Identity.Application.Common;
 using School.Identity.Domain.Entities;
 using School.Identity.Infrastructure.Persistence;
 using School.Identity.Infrastructure.Services;
+using School.Tenancy.Contracts;
+using School.Tenancy.Contracts.DTOs;
 using Xunit;
 
 namespace School.Identity.Tests;
@@ -108,5 +110,52 @@ public class StaffLoginTests
 
         var updatedUser = await db.Users.FindAsync(user.Id);
         updatedUser!.IsLockedOut(DateTimeOffset.UtcNow).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task StaffLogin_ShouldBlockAllUsers_IncludingSchoolAdmin_WhenSchoolSuspended()
+    {
+        using var db = CreateInMemoryDbContext();
+        var hasher = new PasswordHasher();
+        var tokenService = CreateTokenService();
+        var tenantId = Guid.CreateVersion7();
+        var tenantService = new SuspendedTenantService(tenantId);
+
+        var handler = new StaffLoginCommandHandler(
+            db, hasher, tokenService, NullLogger<StaffLoginCommandHandler>.Instance, tenantService);
+
+        var user = new User
+        {
+            Id = Guid.CreateVersion7(),
+            Email = "principal@suspended.edu",
+            PasswordHash = hasher.HashPassword("ValidPass123!"),
+        };
+        var membership = new Membership
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = user.Id,
+            TenantId = tenantId,
+            Role = MembershipRoles.SchoolAdmin,
+            Status = MembershipStatus.Active,
+        };
+        db.Users.Add(user);
+        db.Memberships.Add(membership);
+        await db.SaveChangesAsync();
+
+        var result = await handler.HandleAsync(new StaffLoginCommand("principal@suspended.edu", "ValidPass123!", "Office", "Windows"));
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("TENANT_SUSPENDED");
+    }
+
+    private sealed class SuspendedTenantService(Guid suspendedTenantId) : ITenantService
+    {
+        public Task<bool> IsTenantActiveAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(tenantId != suspendedTenantId);
+        public Task<SchoolDto?> GetSchoolByIdAsync(Guid tenantId, CancellationToken cancellationToken = default) => Task.FromResult<SchoolDto?>(null);
+        public Task<List<SchoolDto>> GetAllSchoolsAsync(CancellationToken cancellationToken = default) => Task.FromResult<List<SchoolDto>>([]);
+        public Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<bool> SuspendSchoolAsync(Guid schoolId, string reason, CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<bool> ReactivateSchoolAsync(Guid schoolId, CancellationToken cancellationToken = default) => Task.FromResult(false);
     }
 }

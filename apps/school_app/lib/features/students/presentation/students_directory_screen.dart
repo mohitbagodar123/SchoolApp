@@ -9,6 +9,7 @@ import '../../../core/utils/file_download_helper.dart';
 import '../../master_data/models/class_item.dart';
 import '../models/student_item.dart';
 import 'widgets/student_360_sheet.dart';
+import 'widgets/bulk_electives_dialog.dart';
 import 'widgets/student_admission_dialog.dart';
 import 'widgets/student_card.dart';
 
@@ -222,6 +223,22 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.checklist_rounded),
+            tooltip: 'Assign Section Electives',
+            onPressed: _classes.isEmpty
+                ? null
+                : () async {
+                    await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => BulkElectivesDialog(
+                        classes: _classes,
+                        initialClassId: _selectedClassId,
+                        initialSectionId: _selectedSectionId,
+                      ),
+                    );
+                  },
+          ),
           IconButton(
             icon: const Icon(Icons.download_outlined),
             tooltip: 'Export UDISE+ CSV',

@@ -1,11 +1,14 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using School.Audit.Contracts;
 using School.Identity.Application.Common;
 using School.Identity.Contracts.DTOs;
 using School.Identity.Domain.Entities;
 using School.SharedKernel.CQRS;
+using School.SharedKernel.MultiTenancy;
 using School.SharedKernel.Primitives;
+using School.Tenancy.Contracts;
 
 namespace School.Identity.Application.Commands;
 
@@ -34,17 +37,26 @@ public class ParentLoginCommandHandler : ICommandHandler<ParentLoginCommand, Tok
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITokenService _tokenService;
     private readonly ILogger<ParentLoginCommandHandler> _logger;
+    private readonly ITenantService? _tenantService;
+    private readonly IAuditWriter? _auditWriter;
+    private readonly ISystemScope? _systemScope;
 
     public ParentLoginCommandHandler(
         IIdentityDbContext dbContext,
         IPasswordHasher passwordHasher,
         ITokenService tokenService,
-        ILogger<ParentLoginCommandHandler> logger)
+        ILogger<ParentLoginCommandHandler> logger,
+        ITenantService? tenantService = null,
+        IAuditWriter? auditWriter = null,
+        ISystemScope? systemScope = null)
     {
         _dbContext = dbContext;
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
         _logger = logger;
+        _tenantService = tenantService;
+        _auditWriter = auditWriter;
+        _systemScope = systemScope;
     }
 
     public async Task<Result<TokenResponse>> HandleAsync(ParentLoginCommand command, CancellationToken cancellationToken = default)
@@ -83,6 +95,27 @@ public class ParentLoginCommandHandler : ICommandHandler<ParentLoginCommand, Tok
                     Error.Conflict("ACCOUNT_LOCKED", $"Account locked due to {maxAttempts} consecutive failed login attempts."));
             }
 
+            var failedMembership = await _dbContext.Memberships
+                .AsNoTracking()
+                .Where(x => x.UserId == user.Id && x.Status == MembershipStatus.Active)
+                .OrderByDescending(x => x.Role == MembershipRoles.Parent)
+                .FirstOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            await LoginAuditHelper.TryWriteLoginEventAsync(
+                _auditWriter,
+                _systemScope,
+                failedMembership?.TenantId ?? Guid.Empty,
+                user.Id,
+                failedMembership?.Role ?? MembershipRoles.Parent,
+                "LOGIN_FAILED",
+                "User",
+                user.Id.ToString(),
+                command.Platform,
+                command.DeviceName,
+                "Invalid PIN",
+                cancellationToken).ConfigureAwait(false);
+
             return Result<TokenResponse>.Failure(Error.Unauthorized("INVALID_CREDENTIALS", "Invalid mobile number or PIN."));
         }
 
@@ -99,6 +132,27 @@ public class ParentLoginCommandHandler : ICommandHandler<ParentLoginCommand, Tok
         {
             return Result<TokenResponse>.Failure(
                 Error.Forbidden("NO_ACTIVE_MEMBERSHIP", "No active school membership assigned to this account."));
+        }
+
+        if (_tenantService is not null &&
+            !await _tenantService.IsTenantActiveAsync(membership.TenantId, cancellationToken).ConfigureAwait(false))
+        {
+            await LoginAuditHelper.TryWriteLoginEventAsync(
+                _auditWriter,
+                _systemScope,
+                membership.TenantId,
+                user.Id,
+                membership.Role,
+                "LOGIN_BLOCKED_SUSPENDED",
+                "User",
+                user.Id.ToString(),
+                command.Platform,
+                command.DeviceName,
+                "School suspended",
+                cancellationToken).ConfigureAwait(false);
+
+            return Result<TokenResponse>.Failure(
+                Error.Forbidden("TENANT_SUSPENDED", "This school account has been suspended. Please contact platform support."));
         }
 
         var opaqueRefreshToken = _tokenService.GenerateOpaqueRefreshToken();
@@ -122,6 +176,19 @@ public class ParentLoginCommandHandler : ICommandHandler<ParentLoginCommand, Tok
 
         _dbContext.DeviceSessions.Add(deviceSession);
         await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        await LoginAuditHelper.TryWriteLoginEventAsync(
+            _auditWriter,
+            _systemScope,
+            membership.TenantId,
+            user.Id,
+            membership.Role,
+            "PARENT_LOGIN_SUCCESS",
+            "DeviceSession",
+            deviceSession.Id.ToString(),
+            command.Platform,
+            deviceSession.DeviceName,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var tokens = _tokenService.GenerateTokens(user, membership, deviceSession);
         var response = new TokenResponse(

@@ -169,6 +169,155 @@ public class CreateStaffCommandHandler : ICommandHandler<CreateStaffCommand, Sta
     }
 }
 
+public record UpdateStaffCommand(
+    Guid StaffId,
+    string EmployeeCode,
+    string FirstName,
+    string LastName,
+    string Email,
+    string Mobile,
+    string Role = "Teacher",
+    string? Designation = null,
+    string? PhotoUrl = null) : ICommand<StaffDto>;
+
+public class UpdateStaffCommandValidator : AbstractValidator<UpdateStaffCommand>
+{
+    public UpdateStaffCommandValidator()
+    {
+        RuleFor(x => x.StaffId).NotEmpty();
+        RuleFor(x => x.EmployeeCode).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.FirstName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.LastName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(255);
+        RuleFor(x => x.Mobile).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Role).NotEmpty().MaximumLength(50);
+    }
+}
+
+public class UpdateStaffCommandHandler : ICommandHandler<UpdateStaffCommand, StaffDto>
+{
+    private readonly IRecordsDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly ILogger<UpdateStaffCommandHandler> _logger;
+    private readonly IUserProvisioningService? _userProvisioningService;
+
+    public UpdateStaffCommandHandler(
+        IRecordsDbContext db,
+        ITenantContext tenantContext,
+        ILogger<UpdateStaffCommandHandler> logger,
+        IUserProvisioningService? userProvisioningService = null)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _logger = logger;
+        _userProvisioningService = userProvisioningService;
+    }
+
+    public async Task<Result<StaffDto>> HandleAsync(UpdateStaffCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<StaffDto>.Failure(Error.Validation("TENANT_REQUIRED", "Tenant context missing."));
+        }
+
+        var staff = await _db.Staff.FirstOrDefaultAsync(s =>
+            s.Id == command.StaffId &&
+            s.TenantId == tenantId.Value &&
+            s.DeletedAt == null,
+            cancellationToken);
+
+        if (staff is null)
+        {
+            return Result<StaffDto>.Failure(Error.NotFound("STAFF_NOT_FOUND", "Staff member not found."));
+        }
+
+        var normalizedCode = command.EmployeeCode.Trim().ToUpperInvariant();
+        var normalizedEmail = command.Email.Trim().ToLowerInvariant();
+        var normalizedMobile = command.Mobile.Trim();
+
+        var duplicateCode = await _db.Staff.AnyAsync(s =>
+            s.Id != staff.Id &&
+            s.TenantId == tenantId.Value &&
+            s.EmployeeCode == normalizedCode &&
+            s.DeletedAt == null,
+            cancellationToken);
+
+        if (duplicateCode)
+        {
+            return Result<StaffDto>.Failure(Error.Conflict("STAFF_CODE_EXISTS", $"Staff with employee code '{command.EmployeeCode}' already exists."));
+        }
+
+        var duplicateEmail = await _db.Staff.AnyAsync(s =>
+            s.Id != staff.Id &&
+            s.TenantId == tenantId.Value &&
+            s.Email == normalizedEmail &&
+            s.DeletedAt == null,
+            cancellationToken);
+
+        if (duplicateEmail)
+        {
+            return Result<StaffDto>.Failure(Error.Conflict("STAFF_EMAIL_EXISTS", $"A staff member with email '{normalizedEmail}' already exists in this school."));
+        }
+
+        var duplicateMobile = await _db.Staff.AnyAsync(s =>
+            s.Id != staff.Id &&
+            s.TenantId == tenantId.Value &&
+            s.Mobile == normalizedMobile &&
+            s.DeletedAt == null,
+            cancellationToken);
+
+        if (duplicateMobile)
+        {
+            return Result<StaffDto>.Failure(Error.Conflict("STAFF_MOBILE_EXISTS", $"A staff member with mobile '{normalizedMobile}' already exists in this school."));
+        }
+
+        if (_userProvisioningService is not null)
+        {
+            var syncResult = await _userProvisioningService.SyncStaffIdentityAsync(
+                tenantId.Value,
+                staff.Id,
+                normalizedEmail,
+                normalizedMobile,
+                command.Role,
+                cancellationToken);
+
+            if (!syncResult.IsSuccess)
+            {
+                return Result<StaffDto>.Failure(syncResult.Error);
+            }
+        }
+
+        staff.UpdateProfile(
+            normalizedCode,
+            command.FirstName,
+            command.LastName,
+            normalizedEmail,
+            normalizedMobile,
+            command.Role,
+            command.Designation,
+            command.PhotoUrl);
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Staff {StaffId} updated in tenant {TenantId}", staff.Id, tenantId.Value);
+
+        return Result<StaffDto>.Success(new StaffDto(
+            staff.Id,
+            staff.EmployeeCode,
+            staff.FirstName,
+            staff.LastName,
+            staff.FullName,
+            staff.Email,
+            staff.Mobile,
+            staff.Role,
+            staff.Designation,
+            staff.PhotoUrl));
+    }
+}
+
 public record AssignTeacherCommand(
     Guid StaffId,
     Guid SectionId,

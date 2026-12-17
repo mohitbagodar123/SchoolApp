@@ -48,4 +48,29 @@ public sealed class SchoolStructureDirectory : ISchoolStructureDirectory
 
         return new SchoolStructureLabelsDto(className, sectionName, academicYearName);
     }
+
+    public async Task<Guid?> GetActiveAcademicYearIdAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var activeId = await _db.AcademicYears
+            .AsNoTracking()
+            .Where(y => y.TenantId == tenantId && y.IsCurrent)
+            .Select(y => (Guid?)y.Id)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (activeId.HasValue)
+        {
+            return activeId;
+        }
+
+        return await _db.AcademicYears
+            .AsNoTracking()
+            .Where(y => y.TenantId == tenantId)
+            .OrderByDescending(y => y.StartDate)
+            .Select(y => (Guid?)y.Id)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
 }

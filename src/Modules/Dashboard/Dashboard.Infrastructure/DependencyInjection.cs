@@ -10,6 +10,7 @@ using School.Dashboard.Contracts.DTOs;
 using School.Dashboard.Infrastructure.Persistence;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.MultiTenancy;
+using School.Tenancy.Contracts.DTOs;
 
 namespace School.Dashboard.Infrastructure;
 
@@ -41,6 +42,8 @@ public static class DependencyInjection
         services.AddScoped<IValidator<ReactivateSchoolCommand>, ReactivateSchoolCommandValidator>();
         services.AddScoped<IValidator<UpdateSchoolLimitsCommand>, UpdateSchoolLimitsCommandValidator>();
         services.AddScoped<IValidator<ResetPrincipalPasswordCommand>, ResetPrincipalPasswordCommandValidator>();
+        services.AddScoped<IValidator<UpdateSchoolBillingCommand>, UpdateSchoolBillingCommandValidator>();
+        services.AddScoped<IValidator<RecordSchoolPaymentCommand>, RecordSchoolPaymentCommandValidator>();
         services.AddScoped<IValidator<RecordSchoolExpenseCommand>, RecordSchoolExpenseCommandValidator>();
 
         // Command Handlers
@@ -52,6 +55,8 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<ReactivateSchoolCommand, bool>, ReactivateSchoolCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateSchoolLimitsCommand, bool>, UpdateSchoolLimitsCommandHandler>();
         services.AddScoped<ICommandHandler<ResetPrincipalPasswordCommand, ResetPrincipalPasswordResultDto>, ResetPrincipalPasswordCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdateSchoolBillingCommand, bool>, UpdateSchoolBillingCommandHandler>();
+        services.AddScoped<ICommandHandler<RecordSchoolPaymentCommand, SchoolPaymentDto>, RecordSchoolPaymentCommandHandler>();
         services.AddScoped<ICommandHandler<RecordSchoolExpenseCommand, SchoolExpenseDto>, RecordSchoolExpenseCommandHandler>();
         services.AddScoped<ICommandHandler<VoidSchoolExpenseCommand, bool>, VoidSchoolExpenseCommandHandler>();
 
@@ -61,6 +66,8 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetSubstituteGrantsQuery, List<SubstituteGrantDto>>, GetSubstituteGrantsQueryHandler>();
         services.AddScoped<IQueryHandler<GetPlatformOverviewQuery, PlatformOverviewDto>, GetPlatformOverviewQueryHandler>();
         services.AddScoped<IQueryHandler<GetPlatformSchoolsQuery, List<PlatformSchoolSummaryDto>>, GetPlatformSchoolsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetSchoolPaymentsQuery, List<SchoolPaymentDto>>, GetSchoolPaymentsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetPlatformLoginsQuery, List<PlatformLoginEventDto>>, GetPlatformLoginsQueryHandler>();
         services.AddScoped<IQueryHandler<GetSchoolExpensesQuery, List<SchoolExpenseDto>>, GetSchoolExpensesQueryHandler>();
         services.AddScoped<IQueryHandler<GetPrincipalFinancialGrowthQuery, PrincipalFinancialGrowthDto>, GetPrincipalFinancialGrowthQueryHandler>();
         services.AddScoped<IQueryHandler<GetAttendanceTrendQuery, List<DailyAttendanceTrendPointDto>>, GetAttendanceTrendQueryHandler>();

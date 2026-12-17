@@ -154,7 +154,7 @@ public class TimetableAndAdmitCardTests
         {
             Subjects =
             [
-                new SubjectDto(subjectId, "Mathematics", "041", true)
+                new SubjectDto(subjectId, "Mathematics", "041", false)
             ]
         };
 
@@ -182,6 +182,56 @@ public class TimetableAndAdmitCardTests
         card.ExamSchedule[0].SubjectName.Should().Be("Mathematics");
         card.ExamSchedule[0].SubjectCode.Should().Be("041");
         card.Instructions.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task GetAdmitCardData_ShouldFilterElectivesToStudentSelection()
+    {
+        var (db, tenantId, tenantContext) = TestContextFactory.CreateInMemory();
+        var yearId = Guid.CreateVersion7();
+        var classRoomId = Guid.CreateVersion7();
+        var sectionId = Guid.CreateVersion7();
+        var studentAId = Guid.CreateVersion7();
+        var studentBId = Guid.CreateVersion7();
+        var mathId = Guid.CreateVersion7();
+        var csId = Guid.CreateVersion7();
+
+        var exam = Exam.Create(tenantId, yearId, Guid.CreateVersion7(), "Final Exam", "FIN-26",
+            new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 15));
+        exam.AddSubject(ExamSubject.Create(tenantId, exam.Id, mathId, classRoomId, 100, 33, 1, 1, new DateOnly(2026, 3, 2)));
+        exam.AddSubject(ExamSubject.Create(tenantId, exam.Id, csId, classRoomId, 100, 33, 1, 2, new DateOnly(2026, 3, 4)));
+        db.Exams.Add(exam);
+        await db.SaveChangesAsync();
+
+        var studentDir = new TestStudentDirectory
+        {
+            Students =
+            [
+                new StudentSummaryDto(studentAId, "ADM-1", "Aarav", "S", "Aarav S", classRoomId, sectionId, "1", null, true),
+                new StudentSummaryDto(studentBId, "ADM-2", "Diya", "K", "Diya K", classRoomId, sectionId, "2", null, true)
+            ],
+            ElectivesByStudent = new Dictionary<Guid, HashSet<Guid>>
+            {
+                [studentAId] = [csId]
+            }
+        };
+
+        var subjectDir = new TestSubjectDirectory
+        {
+            Subjects =
+            [
+                new SubjectDto(mathId, "Mathematics", "041", false),
+                new SubjectDto(csId, "Computer Science", "083", true)
+            ]
+        };
+
+        var handler = new GetAdmitCardDataQueryHandler(db, tenantContext, studentDir, subjectDir, new TestTenantService());
+        var result = await handler.HandleAsync(new GetAdmitCardDataQuery(exam.Id, sectionId));
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().HaveCount(2);
+        result.Value.Single(c => c.StudentId == studentAId).ExamSchedule.Select(s => s.SubjectCode).Should().BeEquivalentTo(["041", "083"]);
+        result.Value.Single(c => c.StudentId == studentBId).ExamSchedule.Select(s => s.SubjectCode).Should().BeEquivalentTo(["041"]);
     }
 
     [Fact]

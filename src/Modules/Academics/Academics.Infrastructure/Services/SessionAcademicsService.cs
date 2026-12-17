@@ -6,6 +6,7 @@ using School.Academics.Domain.Enums;
 using School.Attendance.Contracts;
 using School.Records.Contracts;
 using School.SharedKernel.MultiTenancy;
+using School.Tenancy.Contracts;
 
 namespace School.Academics.Infrastructure.Services;
 
@@ -15,17 +16,20 @@ public class SessionAcademicsService : ISessionAcademicsService
     private readonly IStudentDirectory _studentDirectory;
     private readonly IAttendanceService _attendanceService;
     private readonly ISystemScope _systemScope;
+    private readonly ISubjectDirectory? _subjectDirectory;
 
     public SessionAcademicsService(
         IAcademicsDbContext db,
         IStudentDirectory studentDirectory,
         IAttendanceService attendanceService,
-        ISystemScope systemScope)
+        ISystemScope systemScope,
+        ISubjectDirectory? subjectDirectory = null)
     {
         _db = db;
         _studentDirectory = studentDirectory;
         _attendanceService = attendanceService;
         _systemScope = systemScope;
+        _subjectDirectory = subjectDirectory;
     }
 
     public async Task<List<SectionAnnualStudentSummaryDto>> GetSectionAnnualSummariesAsync(
@@ -56,11 +60,21 @@ public class SessionAcademicsService : ISessionAcademicsService
             .Where(es => es.TenantId == tenantId &&
                          examIds.Contains(es.ExamId) &&
                          es.ClassRoomId == classRoomId)
-            .Select(es => new { es.Id, es.MaxMarks })
+            .Select(es => new { es.Id, es.SubjectId, es.MaxMarks })
             .ToListAsync(cancellationToken);
 
         var examSubjectIds = examSubjects.Select(es => es.Id).ToList();
         var maxMarksByExamSubject = examSubjects.ToDictionary(es => es.Id, es => es.MaxMarks);
+        var subjectByExamSubject = examSubjects.ToDictionary(es => es.Id, es => es.SubjectId);
+
+        var electiveFlagBySubject = _subjectDirectory is not null
+            ? (await _subjectDirectory.GetSubjectsForClassAsync(tenantId, classRoomId, cancellationToken))
+                .ToDictionary(s => s.Id, s => s.IsElective)
+            : new Dictionary<Guid, bool>();
+
+        var studentIds = students.Select(s => s.Id).ToHashSet();
+        var electivesByStudent = await _studentDirectory.GetStudentElectiveSubjectIdsAsync(
+            tenantId, studentIds, academicYearId, cancellationToken);
 
         var publishedExamSubjectIds = await _db.MarkSheets
             .IgnoreQueryFilters()
@@ -72,10 +86,8 @@ public class SessionAcademicsService : ISessionAcademicsService
             .Select(ms => ms.ExamSubjectId)
             .Distinct()
             .ToListAsync(cancellationToken);
-        var allExamSubjectsPublished = examSubjectIds.Count > 0 &&
-                                       publishedExamSubjectIds.Count == examSubjectIds.Count;
+        var publishedSet = publishedExamSubjectIds.ToHashSet();
 
-        var studentIds = students.Select(s => s.Id).ToHashSet();
         var entries = await _db.MarkEntries
             .IgnoreQueryFilters()
             .AsNoTracking()
@@ -94,13 +106,22 @@ public class SessionAcademicsService : ISessionAcademicsService
 
         foreach (var s in students)
         {
+            electivesByStudent.TryGetValue(s.Id, out var studentElectives);
+            var applicableExamSubjectIds = examSubjects
+                .Where(es => !(electiveFlagBySubject.TryGetValue(es.SubjectId, out var isElective) &&
+                               isElective &&
+                               (studentElectives is null || !studentElectives.Contains(es.SubjectId))))
+                .Select(es => es.Id)
+                .ToList();
+            var applicableSet = applicableExamSubjectIds.ToHashSet();
+
             decimal obtained = 0m;
             decimal maxTotal = 0m;
             if (entriesByStudent.TryGetValue(s.Id, out var sEntries))
             {
                 foreach (var entry in sEntries)
                 {
-                    if (entry.MarkSheet is null) continue;
+                    if (entry.MarkSheet is null || !applicableSet.Contains(entry.MarkSheet.ExamSubjectId)) continue;
                     var max = maxMarksByExamSubject.TryGetValue(entry.MarkSheet.ExamSubjectId, out var m)
                         ? m
                         : 100m;
@@ -116,8 +137,10 @@ public class SessionAcademicsService : ISessionAcademicsService
             var attSummary = await _attendanceService.GetStudentAttendanceSummaryAsync(tenantId, s.Id, cancellationToken);
             var attPct = (decimal)(attSummary?.AttendancePercentage ?? 100.0);
 
-            var hasEveryPublishedMark = HasEntriesForAllExamSubjects(entriesByStudent, s.Id, examSubjectIds);
-            var outcome = !allExamSubjectsPublished || !hasEveryPublishedMark
+            var allApplicablePublished = applicableExamSubjectIds.Count > 0 &&
+                                         applicableExamSubjectIds.All(publishedSet.Contains);
+            var hasEveryPublishedMark = HasEntriesForAllExamSubjects(entriesByStudent, s.Id, applicableExamSubjectIds);
+            var outcome = !allApplicablePublished || !hasEveryPublishedMark
                 ? "Incomplete"
                 : (pct >= 33m && attPct >= 75m) ? "Promote" : "Detain";
             rawList.Add((s.Id, s.FullName, s.AdmissionNumber, obtained, maxTotal, pct, attPct, outcome));

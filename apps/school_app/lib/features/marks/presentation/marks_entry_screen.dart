@@ -513,7 +513,7 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: isReadOnly || _isSaving ? null : _saveDraft,
+                      onPressed: isReadOnly || _isSaving || _rows.isEmpty ? null : _saveDraft,
                       style: OutlinedButton.styleFrom(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         padding: const EdgeInsets.symmetric(vertical: 14),
@@ -525,7 +525,7 @@ class _MarksEntryScreenState extends ConsumerState<MarksEntryScreen> {
                   Expanded(
                     flex: 2,
                     child: FilledButton.icon(
-                      onPressed: isReadOnly || _isSaving ? null : _submitForApproval,
+                      onPressed: isReadOnly || _isSaving || _rows.isEmpty ? null : _submitForApproval,
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

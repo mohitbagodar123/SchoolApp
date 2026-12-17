@@ -12,6 +12,28 @@ public record SchoolDto(
     int MaxStudents,
     string ContactEmail,
     string ContactMobile,
+    DateTimeOffset CreatedAt,
+    string PaymentMode = "None",
+    string PaymentStatus = "Pending",
+    string SubscriptionPlan = "Standard",
+    string BillingCycle = "Annual",
+    decimal SubscriptionAmount = 0m,
+    DateOnly? LastPaymentDate = null,
+    DateOnly? NextDueDate = null,
+    string? PaymentReference = null,
+    string? BillingNotes = null);
+
+public record SchoolPaymentDto(
+    Guid Id,
+    Guid SchoolId,
+    decimal Amount,
+    string PaymentMode,
+    string PaymentStatus,
+    DateOnly PaidOn,
+    string? PeriodLabel,
+    string? ReferenceNumber,
+    string? Notes,
+    Guid? RecordedByUserId,
     DateTimeOffset CreatedAt);
 
 public record OnboardSchoolResultDto(
@@ -60,6 +82,15 @@ public record SubjectDto(
     string Name,
     string Code,
     bool IsElective);
+
+public record ClassSubjectDto(
+    Guid Id,
+    Guid ClassRoomId,
+    Guid SubjectId,
+    string SubjectName,
+    string SubjectCode,
+    bool IsElective,
+    int DisplayOrder);
 
 public record ImportRowErrorDto(
     Guid Id,

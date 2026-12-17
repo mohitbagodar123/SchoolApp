@@ -58,6 +58,65 @@ public static class RecordsEndpoints
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).RequireAuthorization("perm:students.write").WithName("CreateStudent");
 
+        students.MapPut("/{id:guid}", async (Guid id, UpdateStudentRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var command = new UpdateStudentCommand(
+                id,
+                req.FirstName,
+                req.LastName,
+                req.DateOfBirth,
+                req.Gender,
+                req.ClassRoomId,
+                req.SectionId,
+                req.RollNumber,
+                req.Address,
+                req.PreviousSchool,
+                req.PhotoUrl,
+                req.IsActive,
+                req.ElectiveSubjectIds,
+                req.AcademicYearId);
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:students.write").WithName("UpdateStudent");
+
+        students.MapGet("/{id:guid}/electives", async (Guid id, Guid? academicYearId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetStudentElectivesQuery(id, academicYearId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:students.read").WithName("GetStudentElectives");
+
+        students.MapPut("/{id:guid}/electives", async (Guid id, SetStudentElectivesRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new SetStudentElectivesCommand(id, req.SubjectIds, req.AcademicYearId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:students.write").WithName("SetStudentElectives");
+
+        var sectionsGroup = endpoints.MapGroup("/api/v1/sections")
+            .WithTags("Records - Electives")
+            .RequireAuthorization();
+
+        sectionsGroup.MapGet("/{sectionId:guid}/electives", async (Guid sectionId, Guid? academicYearId, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetSectionElectivesQuery(sectionId, academicYearId), ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:students.read").WithName("GetSectionElectives");
+
+        sectionsGroup.MapPut("/{sectionId:guid}/electives/bulk", async (Guid sectionId, BulkSectionElectivesRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new BulkSetSectionElectivesCommand(sectionId, req.SubjectId, req.SelectedStudentIds, req.AcademicYearId), ct);
+            return result.IsSuccess
+                ? Results.Ok(new { updatedCount = result.Value })
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:students.write").WithName("BulkSetSectionElectives");
+
         // STU-007: Soft delete
         students.MapDelete("/{id:guid}", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -165,6 +224,24 @@ public static class RecordsEndpoints
                 ? Results.Created($"/api/v1/staff/{result.Value.Id}", result.Value)
                 : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
         }).RequireAuthorization("perm:staff.manage").WithName("CreateStaff");
+
+        staff.MapPut("/{id:guid}", async (Guid id, UpdateStaffRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var command = new UpdateStaffCommand(
+                id,
+                req.EmployeeCode,
+                req.FirstName,
+                req.LastName,
+                req.Email,
+                req.Mobile,
+                req.Role,
+                req.Designation,
+                req.PhotoUrl);
+            var result = await dispatcher.SendAsync(command, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(result.Error.Description, statusCode: GetStatusCode(result.Error.Type));
+        }).RequireAuthorization("perm:staff.manage").WithName("UpdateStaff");
 
         staff.MapDelete("/{id:guid}", async (Guid id, ICommandDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -555,3 +632,37 @@ public record IssueCertificateRequest(
     string? AcademicYear = null,
     string Language = "en",
     Guid OpId = default);
+
+public record UpdateStaffRequest(
+    string EmployeeCode,
+    string FirstName,
+    string LastName,
+    string Email,
+    string Mobile,
+    string Role = "Teacher",
+    string? Designation = null,
+    string? PhotoUrl = null);
+
+public record UpdateStudentRequest(
+    string FirstName,
+    string LastName,
+    DateOnly DateOfBirth,
+    string Gender,
+    Guid ClassRoomId,
+    Guid SectionId,
+    string? RollNumber,
+    string? Address,
+    string? PreviousSchool,
+    string? PhotoUrl,
+    bool IsActive = true,
+    List<Guid>? ElectiveSubjectIds = null,
+    Guid? AcademicYearId = null);
+
+public record SetStudentElectivesRequest(
+    List<Guid> SubjectIds,
+    Guid? AcademicYearId = null);
+
+public record BulkSectionElectivesRequest(
+    Guid SubjectId,
+    List<Guid> SelectedStudentIds,
+    Guid? AcademicYearId = null);

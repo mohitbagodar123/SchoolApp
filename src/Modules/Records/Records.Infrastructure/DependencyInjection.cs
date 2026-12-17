@@ -51,13 +51,20 @@ public static class DependencyInjection
 
         // Validators
         services.AddScoped<IValidator<CreateStudentCommand>, CreateStudentCommandValidator>();
+        services.AddScoped<IValidator<UpdateStudentCommand>, UpdateStudentCommandValidator>();
+        services.AddScoped<IValidator<SetStudentElectivesCommand>, SetStudentElectivesCommandValidator>();
+        services.AddScoped<IValidator<BulkSetSectionElectivesCommand>, BulkSetSectionElectivesCommandValidator>();
         services.AddScoped<IValidator<IssueCertificateCommand>, IssueCertificateCommandValidator>();
         services.AddScoped<IValidator<LinkGuardianCommand>, LinkGuardianCommandValidator>();
         services.AddScoped<IValidator<CreateStaffCommand>, CreateStaffCommandValidator>();
+        services.AddScoped<IValidator<UpdateStaffCommand>, UpdateStaffCommandValidator>();
         services.AddScoped<IValidator<AssignTeacherCommand>, AssignTeacherCommandValidator>();
 
         // Command Handlers
         services.AddScoped<ICommandHandler<CreateStudentCommand, StudentSummaryDto>, CreateStudentCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdateStudentCommand, StudentSummaryDto>, UpdateStudentCommandHandler>();
+        services.AddScoped<ICommandHandler<SetStudentElectivesCommand, StudentElectivesDto>, SetStudentElectivesCommandHandler>();
+        services.AddScoped<ICommandHandler<BulkSetSectionElectivesCommand, int>, BulkSetSectionElectivesCommandHandler>();
         services.AddScoped<ICommandHandler<IssueCertificateCommand, IssuedCertificateDto>, IssueCertificateCommandHandler>();
         services.AddScoped<ICommandHandler<SoftDeleteStudentCommand, bool>, SoftDeleteStudentCommandHandler>();
         services.AddScoped<ICommandHandler<LinkGuardianCommand, GuardianLinkDto>, LinkGuardianCommandHandler>();
@@ -66,6 +73,7 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<WithdrawConsentCommand, bool>, WithdrawConsentCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateStudentSensitiveInfoCommand, bool>, UpdateStudentSensitiveInfoCommandHandler>();
         services.AddScoped<ICommandHandler<CreateStaffCommand, StaffDto>, CreateStaffCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdateStaffCommand, StaffDto>, UpdateStaffCommandHandler>();
         services.AddScoped<ICommandHandler<AssignTeacherCommand, TeachingAssignmentDto>, AssignTeacherCommandHandler>();
         services.AddScoped<ICommandHandler<RemoveTeachingAssignmentCommand, bool>, RemoveTeachingAssignmentCommandHandler>();
         services.AddScoped<ICommandHandler<SoftDeleteStaffCommand, bool>, SoftDeleteStaffCommandHandler>();
@@ -80,6 +88,8 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<SearchStudentsQuery, List<StudentSummaryDto>>, SearchStudentsQueryHandler>();
         services.AddScoped<IQueryHandler<CountStudentsQuery, int>, CountStudentsQueryHandler>();
         services.AddScoped<IQueryHandler<GetStudentByIdQuery, StudentDetailDto>, GetStudentByIdQueryHandler>();
+        services.AddScoped<IQueryHandler<GetStudentElectivesQuery, StudentElectivesDto>, GetStudentElectivesQueryHandler>();
+        services.AddScoped<IQueryHandler<GetSectionElectivesQuery, SectionElectivesDto>, GetSectionElectivesQueryHandler>();
         services.AddScoped<IQueryHandler<GetLinkedChildrenForParentQuery, List<LinkedStudentDto>>, GetLinkedChildrenForParentQueryHandler>();
         services.AddScoped<IQueryHandler<GetStudentSensitiveInfoQuery, StudentSensitiveInfoDto>, GetStudentSensitiveInfoQueryHandler>();
         services.AddScoped<IQueryHandler<GetStaffListQuery, List<StaffDetailDto>>, GetStaffListQueryHandler>();

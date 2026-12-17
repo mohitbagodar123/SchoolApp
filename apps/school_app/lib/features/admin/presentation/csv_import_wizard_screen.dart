@@ -295,6 +295,17 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
     return v;
   }
 
+  /// Wraps numeric identifiers/PINs as Excel text formulas (`="value"`) so Excel
+  /// does not convert phone numbers to scientific notation or strip leading zeros.
+  String _escapeCsvTextForExcel(String? value) {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) return '';
+    if (RegExp(r'^\+?\d+$').hasMatch(v)) {
+      return _escapeCsv('="$v"');
+    }
+    return _escapeCsv(v);
+  }
+
   Future<void> _exportErrorReport() async {
     if (_validationErrors.isEmpty) return;
     final buffer = StringBuffer('RowNumber,ColumnName,ErrorCode,ErrorMessage,RawValue\n');
@@ -325,12 +336,12 @@ class _CsvImportWizardScreenState extends ConsumerState<CsvImportWizardScreen> {
       buffer.writeln([
         _escapeCsv(c['role']?.toString()),
         _escapeCsv(c['name']?.toString()),
-        _escapeCsv(c['identifier']?.toString()),
-        _escapeCsv(c['temporarySecret']?.toString()),
+        _escapeCsvTextForExcel(c['identifier']?.toString()),
+        _escapeCsvTextForExcel(c['temporarySecret']?.toString()),
         c['mustChangeOnFirstLogin']?.toString() ?? 'true',
       ].join(','));
     }
-    final bytes = Uint8List.fromList(utf8.encode(buffer.toString()));
+    final bytes = Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode(buffer.toString())]);
     final saved = await saveDownloadedBytes(
       '${_selectedType.toLowerCase()}_login_credentials.csv',
       bytes,

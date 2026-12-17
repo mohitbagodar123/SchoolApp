@@ -6,6 +6,7 @@ using School.Identity.Contracts.DTOs;
 using School.Identity.Domain.Entities;
 using School.SharedKernel.CQRS;
 using School.SharedKernel.Primitives;
+using School.Tenancy.Contracts;
 
 namespace School.Identity.Application.Commands;
 
@@ -24,16 +25,19 @@ public class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCommand, T
     private readonly IIdentityDbContext _dbContext;
     private readonly ITokenService _tokenService;
     private readonly ILogger<RefreshTokenCommandHandler> _logger;
+    private readonly ITenantService? _tenantService;
     private static readonly TimeSpan GracePeriod = TimeSpan.FromSeconds(10);
 
     public RefreshTokenCommandHandler(
         IIdentityDbContext dbContext,
         ITokenService tokenService,
-        ILogger<RefreshTokenCommandHandler> logger)
+        ILogger<RefreshTokenCommandHandler> logger,
+        ITenantService? tenantService = null)
     {
         _dbContext = dbContext;
         _tokenService = tokenService;
         _logger = logger;
+        _tenantService = tenantService;
     }
 
     public async Task<Result<TokenResponse>> HandleAsync(RefreshTokenCommand command, CancellationToken cancellationToken = default)
@@ -149,6 +153,15 @@ public class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCommand, T
         if (membership is null && !user.IsSuperAdmin)
         {
             return Result<TokenResponse>.Failure(Error.Unauthorized("NO_ACTIVE_MEMBERSHIP", "User has no active membership in this school."));
+        }
+
+        if (!user.IsSuperAdmin &&
+            session.TenantId != Guid.Empty &&
+            _tenantService is not null &&
+            !await _tenantService.IsTenantActiveAsync(session.TenantId, cancellationToken).ConfigureAwait(false))
+        {
+            return Result<TokenResponse>.Failure(
+                Error.Forbidden("TENANT_SUSPENDED", "This school account has been suspended. Please contact platform support."));
         }
 
         membership ??= new Membership

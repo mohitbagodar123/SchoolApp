@@ -94,3 +94,45 @@ public class GetSubjectsQueryHandler : IQueryHandler<GetSubjectsQuery, List<Subj
         return Result<List<SubjectDto>>.Success(subjects);
     }
 }
+
+public record GetClassSubjectsQuery(Guid ClassRoomId) : IQuery<List<ClassSubjectDto>>;
+
+public class GetClassSubjectsQueryHandler : IQueryHandler<GetClassSubjectsQuery, List<ClassSubjectDto>>
+{
+    private readonly ITenancyDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public GetClassSubjectsQueryHandler(ITenancyDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<Result<List<ClassSubjectDto>>> HandleAsync(GetClassSubjectsQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<List<ClassSubjectDto>>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context is required."));
+        }
+
+        var items = await _db.ClassSubjects
+            .AsNoTracking()
+            .Where(cs => cs.TenantId == tenantId.Value && cs.ClassRoomId == query.ClassRoomId && cs.Subject != null)
+            .OrderBy(cs => cs.DisplayOrder)
+            .ThenBy(cs => cs.Subject!.Name)
+            .Select(cs => new ClassSubjectDto(
+                cs.Id,
+                cs.ClassRoomId,
+                cs.SubjectId,
+                cs.Subject!.Name,
+                cs.Subject.Code,
+                cs.IsElective,
+                cs.DisplayOrder))
+            .ToListAsync(cancellationToken);
+
+        return Result<List<ClassSubjectDto>>.Success(items);
+    }
+}

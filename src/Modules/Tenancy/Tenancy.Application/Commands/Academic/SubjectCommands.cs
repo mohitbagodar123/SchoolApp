@@ -82,3 +82,127 @@ public class CreateSubjectCommandHandler : ICommandHandler<CreateSubjectCommand,
             subject.IsElective));
     }
 }
+
+public record ClassSubjectAssignmentItem(
+    Guid SubjectId,
+    bool IsElective,
+    int DisplayOrder = 0);
+
+public record SetClassSubjectsCommand(
+    Guid ClassRoomId,
+    List<ClassSubjectAssignmentItem> Items) : ICommand<List<ClassSubjectDto>>;
+
+public class SetClassSubjectsCommandValidator : AbstractValidator<SetClassSubjectsCommand>
+{
+    public SetClassSubjectsCommandValidator()
+    {
+        RuleFor(x => x.ClassRoomId).NotEmpty();
+        RuleFor(x => x.Items).NotNull();
+    }
+}
+
+public class SetClassSubjectsCommandHandler : ICommandHandler<SetClassSubjectsCommand, List<ClassSubjectDto>>
+{
+    private readonly ITenancyDbContext _db;
+    private readonly ITenantContext _tenantContext;
+    private readonly ILogger<SetClassSubjectsCommandHandler> _logger;
+
+    public SetClassSubjectsCommandHandler(
+        ITenancyDbContext db,
+        ITenantContext tenantContext,
+        ILogger<SetClassSubjectsCommandHandler> logger)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+        _logger = logger;
+    }
+
+    public async Task<Result<List<ClassSubjectDto>>> HandleAsync(SetClassSubjectsCommand command, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var tenantId = _tenantContext.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
+        {
+            return Result<List<ClassSubjectDto>>.Failure(Error.Unauthorized("TENANT_REQUIRED", "Tenant context is required."));
+        }
+
+        var currentTenantId = tenantId.Value;
+
+        var classExists = await _db.ClassRooms
+            .AnyAsync(c => c.Id == command.ClassRoomId && c.TenantId == currentTenantId, cancellationToken);
+        if (!classExists)
+        {
+            return Result<List<ClassSubjectDto>>.Failure(Error.NotFound("CLASS_NOT_FOUND", "Class not found."));
+        }
+
+        var existing = await _db.ClassSubjects
+            .Where(cs => cs.TenantId == currentTenantId && cs.ClassRoomId == command.ClassRoomId)
+            .ToListAsync(cancellationToken);
+
+        var deduped = command.Items
+            .Where(i => i.SubjectId != Guid.Empty)
+            .GroupBy(i => i.SubjectId)
+            .Select((g, idx) =>
+            {
+                var first = g.First();
+                return new ClassSubjectAssignmentItem(first.SubjectId, first.IsElective, first.DisplayOrder > 0 ? first.DisplayOrder : idx + 1);
+            })
+            .ToList();
+
+        var desiredMap = deduped.ToDictionary(i => i.SubjectId);
+
+        foreach (var item in existing.Where(e => !desiredMap.ContainsKey(e.SubjectId)))
+        {
+            _db.ClassSubjects.Remove(item);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var existingBySubject = existing.ToDictionary(e => e.SubjectId);
+        foreach (var item in deduped)
+        {
+            if (existingBySubject.TryGetValue(item.SubjectId, out var current))
+            {
+                current.IsElective = item.IsElective;
+                current.DisplayOrder = item.DisplayOrder;
+                current.UpdatedAt = now;
+            }
+            else
+            {
+                _db.ClassSubjects.Add(new ClassSubject
+                {
+                    Id = Guid.CreateVersion7(),
+                    TenantId = currentTenantId,
+                    ClassRoomId = command.ClassRoomId,
+                    SubjectId = item.SubjectId,
+                    IsElective = item.IsElective,
+                    DisplayOrder = item.DisplayOrder,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                });
+            }
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Updated class curriculum for class {ClassRoomId} in tenant {TenantId} ({Count} subjects)",
+            command.ClassRoomId, currentTenantId, deduped.Count);
+
+        var result = await _db.ClassSubjects
+            .AsNoTracking()
+            .Where(cs => cs.TenantId == currentTenantId && cs.ClassRoomId == command.ClassRoomId && cs.Subject != null)
+            .OrderBy(cs => cs.DisplayOrder)
+            .ThenBy(cs => cs.Subject!.Name)
+            .Select(cs => new ClassSubjectDto(
+                cs.Id,
+                cs.ClassRoomId,
+                cs.SubjectId,
+                cs.Subject!.Name,
+                cs.Subject.Code,
+                cs.IsElective,
+                cs.DisplayOrder))
+            .ToListAsync(cancellationToken);
+
+        return Result<List<ClassSubjectDto>>.Success(result);
+    }
+}

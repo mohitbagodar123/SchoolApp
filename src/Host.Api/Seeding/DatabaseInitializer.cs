@@ -273,6 +273,7 @@ public static class DatabaseInitializer
                     "TenantId" uuid NOT NULL,
                     "CreatedAt" timestamp with time zone NOT NULL,
                     "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
                     "RowVersion" bigint NOT NULL DEFAULT 0,
                     CONSTRAINT "PK_timetable_schedule_profiles" PRIMARY KEY ("Id")
                 );
@@ -631,6 +632,88 @@ public static class DatabaseInitializer
                     ON messaging.concern_messages ("TenantId", "OperationId");
                 CREATE INDEX IF NOT EXISTS "IX_concern_messages_TenantId_ConcernId_CreatedAt"
                     ON messaging.concern_messages ("TenantId", "ConcernId", "CreatedAt");
+
+                ALTER TABLE IF EXISTS tenancy.schools
+                    ADD COLUMN IF NOT EXISTS "PaymentMode" character varying(30) NOT NULL DEFAULT 'None',
+                    ADD COLUMN IF NOT EXISTS "PaymentStatus" character varying(20) NOT NULL DEFAULT 'Pending',
+                    ADD COLUMN IF NOT EXISTS "SubscriptionPlan" character varying(50) NOT NULL DEFAULT 'Standard',
+                    ADD COLUMN IF NOT EXISTS "BillingCycle" character varying(20) NOT NULL DEFAULT 'Annual',
+                    ADD COLUMN IF NOT EXISTS "SubscriptionAmount" numeric(12,2) NOT NULL DEFAULT 0,
+                    ADD COLUMN IF NOT EXISTS "LastPaymentDate" date,
+                    ADD COLUMN IF NOT EXISTS "NextDueDate" date,
+                    ADD COLUMN IF NOT EXISTS "PaymentReference" character varying(120),
+                    ADD COLUMN IF NOT EXISTS "BillingNotes" character varying(500);
+
+                CREATE TABLE IF NOT EXISTS tenancy.school_payments (
+                    "Id" uuid NOT NULL,
+                    "SchoolId" uuid NOT NULL,
+                    "Amount" numeric(12,2) NOT NULL,
+                    "PaymentMode" character varying(30) NOT NULL,
+                    "PaymentStatus" character varying(20) NOT NULL DEFAULT 'Paid',
+                    "PaidOn" date NOT NULL,
+                    "PeriodLabel" character varying(80),
+                    "ReferenceNumber" character varying(120),
+                    "Notes" character varying(500),
+                    "RecordedByUserId" uuid,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
+                    CONSTRAINT "PK_school_payments" PRIMARY KEY ("Id"),
+                    CONSTRAINT "FK_school_payments_schools_SchoolId"
+                        FOREIGN KEY ("SchoolId") REFERENCES tenancy.schools ("Id") ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS "IX_school_payments_SchoolId_PaidOn"
+                    ON tenancy.school_payments ("SchoolId", "PaidOn" DESC);
+                GRANT SELECT, INSERT, UPDATE, DELETE
+                    ON tenancy.school_payments
+                    TO school_app, school_admin_bypass;
+
+                CREATE INDEX IF NOT EXISTS "IX_audit_logs_Action_Timestamp"
+                    ON audit.audit_logs ("Action", "Timestamp" DESC);
+
+                CREATE TABLE IF NOT EXISTS tenancy.class_subjects (
+                    "Id" uuid NOT NULL,
+                    "TenantId" uuid NOT NULL,
+                    "ClassRoomId" uuid NOT NULL,
+                    "SubjectId" uuid NOT NULL,
+                    "IsElective" boolean NOT NULL DEFAULT false,
+                    "DisplayOrder" integer NOT NULL DEFAULT 0,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
+                    CONSTRAINT "PK_class_subjects" PRIMARY KEY ("Id"),
+                    CONSTRAINT "FK_class_subjects_classes_ClassRoomId"
+                        FOREIGN KEY ("ClassRoomId") REFERENCES tenancy.classes ("Id") ON DELETE CASCADE,
+                    CONSTRAINT "FK_class_subjects_subjects_SubjectId"
+                        FOREIGN KEY ("SubjectId") REFERENCES tenancy.subjects ("Id") ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_class_subjects_TenantId_ClassRoomId_SubjectId"
+                    ON tenancy.class_subjects ("TenantId", "ClassRoomId", "SubjectId");
+                GRANT SELECT, INSERT, UPDATE, DELETE
+                    ON tenancy.class_subjects
+                    TO school_app, school_admin_bypass;
+
+                CREATE TABLE IF NOT EXISTS records.student_electives (
+                    "Id" uuid NOT NULL,
+                    "TenantId" uuid NOT NULL,
+                    "StudentId" uuid NOT NULL,
+                    "SubjectId" uuid NOT NULL,
+                    "AcademicYearId" uuid NOT NULL,
+                    "CreatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "CreatedBy" uuid,
+                    "RowVersion" bigint NOT NULL DEFAULT 0,
+                    CONSTRAINT "PK_student_electives" PRIMARY KEY ("Id"),
+                    CONSTRAINT "FK_student_electives_students_StudentId"
+                        FOREIGN KEY ("StudentId") REFERENCES records.students ("Id") ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_student_electives_TenantId_StudentId_SubjectId_AcademicYearId"
+                    ON records.student_electives ("TenantId", "StudentId", "SubjectId", "AcademicYearId");
+                GRANT SELECT, INSERT, UPDATE, DELETE
+                    ON records.student_electives
+                    TO school_app, school_admin_bypass;
                 """;
             await upgradeCmd.ExecuteNonQueryAsync();
         }

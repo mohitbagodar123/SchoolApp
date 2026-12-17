@@ -719,6 +719,82 @@ public sealed class UserProvisioningService : IUserProvisioningService
         await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<Result<bool>> SyncStaffIdentityAsync(
+        Guid tenantId,
+        Guid staffId,
+        string newEmail,
+        string newMobile,
+        string newRole,
+        CancellationToken cancellationToken = default)
+    {
+        var memberships = await _dbContext.Memberships
+            .Where(m => m.TenantId == tenantId && m.StaffId == staffId && m.Status != MembershipStatus.Suspended)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (memberships.Count == 0)
+        {
+            return Result<bool>.Success(true);
+        }
+
+        var normalizedEmail = newEmail.Trim().ToLowerInvariant();
+        var normalizedMobile = newMobile.Trim();
+        var trimmedRole = string.IsNullOrWhiteSpace(newRole) ? MembershipRoles.Teacher : newRole.Trim();
+        var now = DateTimeOffset.UtcNow;
+
+        var primaryUserId = memberships[0].UserId;
+        var user = await _dbContext.Users
+            .FirstOrDefaultAsync(u => u.Id == primaryUserId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (user is not null)
+        {
+            if (!string.Equals(user.Mobile, normalizedMobile, StringComparison.Ordinal))
+            {
+                var mobileTaken = await _dbContext.Users
+                    .AnyAsync(u => u.Id != user.Id && u.Mobile == normalizedMobile, cancellationToken)
+                    .ConfigureAwait(false);
+                if (mobileTaken)
+                {
+                    return Result<bool>.Failure(Error.Conflict(
+                        "IDENTITY_MOBILE_IN_USE",
+                        $"Mobile '{normalizedMobile}' is already linked to another login account."));
+                }
+                user.Mobile = normalizedMobile;
+            }
+
+            if (!string.Equals(user.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase))
+            {
+                var emailTaken = await _dbContext.Users
+                    .AnyAsync(u => u.Id != user.Id && u.Email == normalizedEmail, cancellationToken)
+                    .ConfigureAwait(false);
+                if (emailTaken)
+                {
+                    return Result<bool>.Failure(Error.Conflict(
+                        "IDENTITY_EMAIL_IN_USE",
+                        $"Email '{normalizedEmail}' is already linked to another login account."));
+                }
+                user.Email = normalizedEmail;
+            }
+
+            if (memberships.Any(m => !string.Equals(m.Role, trimmedRole, StringComparison.OrdinalIgnoreCase)))
+            {
+                user.BumpPermissionVersion();
+            }
+
+            user.UpdatedAt = now;
+        }
+
+        foreach (var membership in memberships)
+        {
+            membership.Role = trimmedRole;
+            membership.UpdatedAt = now;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Result<bool>.Success(true);
+    }
+
     private static string GenerateTemporaryPassword()
     {
         const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";

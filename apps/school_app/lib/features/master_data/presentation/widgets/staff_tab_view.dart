@@ -90,6 +90,16 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
     }
   }
 
+  Future<void> _openEditStaff(StaffItem staff) async {
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (context) => AddStaffDialog(existingStaff: staff),
+    );
+    if (updated == true) {
+      _loadStaff();
+    }
+  }
+
   Future<void> _openAllocation(StaffItem staff) async {
     final updated = await showDialog<bool>(
       context: context,
@@ -476,11 +486,22 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                 PopupMenuButton<String>(
                   icon: Icon(Icons.more_vert, color: context.textSecondaryColor),
                   onSelected: (val) {
+                    if (val == 'edit') _openEditStaff(staff);
                     if (val == 'allocate') _openAllocation(staff);
                     if (val == 'credentials') _issueCredentials(staff);
                     if (val == 'delete') _deleteStaff(staff);
                   },
                   itemBuilder: (ctx) => [
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
+                          SizedBox(width: 8),
+                          Text('Edit Staff Details'),
+                        ],
+                      ),
+                    ),
                     const PopupMenuItem(
                       value: 'allocate',
                       child: Row(

@@ -129,4 +129,54 @@ public class StudentProfileTests
         deleted!.IsActive.Should().BeFalse();
         deleted.DeletedAt.Should().NotBeNull();
     }
+
+    [Fact]
+    public async Task UpdateStudent_ShouldUpdateProfileEnrollmentAndElectives()
+    {
+        var (db, tenantId) = CreateDbContext();
+        var tenantContext = new TenantContext();
+        tenantContext.SetTenantId(tenantId);
+
+        var yearId = Guid.CreateVersion7();
+        var oldClassId = Guid.CreateVersion7();
+        var oldSectionId = Guid.CreateVersion7();
+        var newClassId = Guid.CreateVersion7();
+        var newSectionId = Guid.CreateVersion7();
+        var electiveId = Guid.CreateVersion7();
+
+        var createHandler = new CreateStudentCommandHandler(db, tenantContext, NullLogger<CreateStudentCommandHandler>.Instance);
+        var created = await createHandler.HandleAsync(new CreateStudentCommand(
+            "ADM-2026-200", "Riya", "Sen", new DateOnly(2012, 5, 14), "Female",
+            oldClassId, oldSectionId, yearId, "12", "Old Addr", null, null));
+
+        var updateHandler = new UpdateStudentCommandHandler(db, tenantContext, NullLogger<UpdateStudentCommandHandler>.Instance);
+        var updated = await updateHandler.HandleAsync(new UpdateStudentCommand(
+            created.Value.Id,
+            "Riya",
+            "Sharma",
+            new DateOnly(2012, 5, 14),
+            "Female",
+            newClassId,
+            newSectionId,
+            "15",
+            "New Addr",
+            "Previous Public School",
+            null,
+            true,
+            [electiveId],
+            yearId));
+
+        updated.IsSuccess.Should().BeTrue();
+        updated.Value.FullName.Should().Be("Riya Sharma");
+        updated.Value.ClassRoomId.Should().Be(newClassId);
+        updated.Value.SectionId.Should().Be(newSectionId);
+        updated.Value.RollNumber.Should().Be("15");
+
+        var enrollment = db.StudentEnrollments.Single(e => e.StudentId == created.Value.Id);
+        enrollment.ClassRoomId.Should().Be(newClassId);
+        enrollment.SectionId.Should().Be(newSectionId);
+
+        var electives = db.StudentElectives.Where(e => e.StudentId == created.Value.Id).ToList();
+        electives.Should().ContainSingle(e => e.SubjectId == electiveId);
+    }
 }

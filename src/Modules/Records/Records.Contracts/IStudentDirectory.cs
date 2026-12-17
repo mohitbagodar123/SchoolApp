@@ -12,4 +12,10 @@ public interface IStudentDirectory
     Task<Dictionary<Guid, int>> GetActiveStudentCountsByTenantAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(new Dictionary<Guid, int>());
     Task<int> GetActiveStaffCountAsync(Guid tenantId, CancellationToken cancellationToken = default);
+    Task<Dictionary<Guid, HashSet<Guid>>> GetStudentElectiveSubjectIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> studentIds,
+        Guid? academicYearId = null,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(new Dictionary<Guid, HashSet<Guid>>());
 }

@@ -13,4 +13,8 @@ public interface ISchoolStructureDirectory
         Guid sectionId,
         Guid academicYearId,
         CancellationToken cancellationToken = default);
+
+    Task<Guid?> GetActiveAcademicYearIdAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default) => Task.FromResult<Guid?>(null);
 }

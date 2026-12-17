@@ -95,8 +95,18 @@ public class GetAdmitCardDataQueryHandler : IQueryHandler<GetAdmitCardDataQuery,
 
         var targetClassRoomId = studentDtos.FirstOrDefault()?.ClassRoomId;
 
-        // 5. Build Exam Schedule (using real ExamSubject schedule for the student's class)
-        var scheduleItems = new List<ExamScheduleItemDto>();
+        // 5. Build Exam Schedule per student (filtering electives to each student's selections)
+        var classSubjectsCatalog = targetClassRoomId.HasValue
+            ? await _subjectDirectory.GetSubjectsForClassAsync(tenantId.Value, targetClassRoomId.Value, cancellationToken)
+            : subjects;
+        var electiveFlagBySubject = classSubjectsCatalog.ToDictionary(s => s.Id, s => s.IsElective);
+
+        var electivesByStudent = await _studentDirectory.GetStudentElectiveSubjectIdsAsync(
+            tenantId.Value,
+            studentDtos.Select(s => s.Id).ToList(),
+            exam.AcademicYearId,
+            cancellationToken);
+
         var classSubjects = targetClassRoomId.HasValue
             ? exam.Subjects.Where(s => s.ClassRoomId == targetClassRoomId.Value).ToList()
             : [];
@@ -106,32 +116,6 @@ public class GetAdmitCardDataQueryHandler : IQueryHandler<GetAdmitCardDataQuery,
             .ToList();
 
         var baseDate = exam.StartDate;
-        int dayOffset = 0;
-
-        foreach (var es in examSubjects)
-        {
-            subMap.TryGetValue(es.SubjectId, out var subInfo);
-            var subName = subInfo?.Name ?? "Subject";
-            var subCode = subInfo?.Code ?? "";
-            var examDate = es.ExamDate ?? baseDate.AddDays(dayOffset * 2);
-            var dayName = examDate.DayOfWeek.ToString();
-            var dateStr = $"{examDate.Day:00}/{examDate.Month:00}/{examDate.Year}";
-            var timing = (!string.IsNullOrWhiteSpace(es.StartTime) && !string.IsNullOrWhiteSpace(es.EndTime))
-                ? $"{es.StartTime} - {es.EndTime}"
-                : "09:00 AM - 12:00 PM";
-            var room = !string.IsNullOrWhiteSpace(es.RoomNumber) ? es.RoomNumber : "Hall A";
-
-            scheduleItems.Add(new ExamScheduleItemDto(
-                subName,
-                subCode,
-                dateStr,
-                dayName,
-                timing,
-                room,
-                es.MaxMarks));
-
-            dayOffset++;
-        }
 
         // 6. Standard Instructions
         var instructions = new List<string>
@@ -143,24 +127,66 @@ public class GetAdmitCardDataQueryHandler : IQueryHandler<GetAdmitCardDataQuery,
             "No candidate will be permitted to leave the examination room before half-time has elapsed.",
         };
 
-        var result = studentDtos.Select(s => new StudentAdmitCardDto(
-            s.Id,
-            s.FullName,
-            s.AdmissionNumber,
-            s.RollNumber ?? "N/A",
-            "Class 10 - Section A",
-            null,
-            null,
-            "Mr. Vikram Sharma",
-            s.PhotoUrl,
-            schoolName,
-            schoolBoard,
-            schoolCode,
-            exam.Name,
-            exam.Code,
-            "2026-2027",
-            scheduleItems,
-            instructions)).ToList();
+        var result = studentDtos.Select(s =>
+        {
+            electivesByStudent.TryGetValue(s.Id, out var studentElectives);
+            var scheduleItems = new List<ExamScheduleItemDto>();
+            int dayOffset = 0;
+
+            foreach (var es in examSubjects)
+            {
+                var isElective = electiveFlagBySubject.TryGetValue(es.SubjectId, out var eFlag)
+                    ? eFlag
+                    : (subMap.TryGetValue(es.SubjectId, out var catSub) && catSub.IsElective);
+
+                if (isElective && (studentElectives is null || !studentElectives.Contains(es.SubjectId)))
+                {
+                    dayOffset++;
+                    continue;
+                }
+
+                subMap.TryGetValue(es.SubjectId, out var subInfo);
+                var subName = subInfo?.Name ?? "Subject";
+                var subCode = subInfo?.Code ?? "";
+                var examDate = es.ExamDate ?? baseDate.AddDays(dayOffset * 2);
+                var dayName = examDate.DayOfWeek.ToString();
+                var dateStr = $"{examDate.Day:00}/{examDate.Month:00}/{examDate.Year}";
+                var timing = (!string.IsNullOrWhiteSpace(es.StartTime) && !string.IsNullOrWhiteSpace(es.EndTime))
+                    ? $"{es.StartTime} - {es.EndTime}"
+                    : "09:00 AM - 12:00 PM";
+                var room = !string.IsNullOrWhiteSpace(es.RoomNumber) ? es.RoomNumber : "Hall A";
+
+                scheduleItems.Add(new ExamScheduleItemDto(
+                    subName,
+                    subCode,
+                    dateStr,
+                    dayName,
+                    timing,
+                    room,
+                    es.MaxMarks));
+
+                dayOffset++;
+            }
+
+            return new StudentAdmitCardDto(
+                s.Id,
+                s.FullName,
+                s.AdmissionNumber,
+                s.RollNumber ?? "N/A",
+                "Class 10 - Section A",
+                null,
+                null,
+                "Mr. Vikram Sharma",
+                s.PhotoUrl,
+                schoolName,
+                schoolBoard,
+                schoolCode,
+                exam.Name,
+                exam.Code,
+                "2026-2027",
+                scheduleItems,
+                instructions);
+        }).ToList();
 
         return Result<List<StudentAdmitCardDto>>.Success(result);
     }

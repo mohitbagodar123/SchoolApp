@@ -36,6 +36,7 @@ public static class DependencyInjection
 
         services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<AuditDbContext>());
         services.AddScoped<IAuditWriter, AuditWriter>();
+        services.AddScoped<IPlatformAuditReader, PlatformAuditReader>();
 
         // Validators
         services.AddScoped<IValidator<RecordAuditEntryCommand>, RecordAuditEntryCommandValidator>();

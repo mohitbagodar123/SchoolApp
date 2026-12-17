@@ -92,15 +92,18 @@ public class GetOrCreateMarkSheetQueryHandler : IQueryHandler<GetOrCreateMarkShe
     private readonly IAcademicsDbContext _db;
     private readonly ITenantContext _tenantContext;
     private readonly IStudentDirectory _studentDirectory;
+    private readonly ISubjectDirectory? _subjectDirectory;
 
     public GetOrCreateMarkSheetQueryHandler(
         IAcademicsDbContext db,
         ITenantContext tenantContext,
-        IStudentDirectory studentDirectory)
+        IStudentDirectory studentDirectory,
+        ISubjectDirectory? subjectDirectory = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _studentDirectory = studentDirectory;
+        _subjectDirectory = subjectDirectory;
     }
 
     public async Task<Result<MarkSheetDto>> HandleAsync(GetOrCreateMarkSheetQuery query, CancellationToken cancellationToken = default)
@@ -119,6 +122,42 @@ public class GetOrCreateMarkSheetQueryHandler : IQueryHandler<GetOrCreateMarkShe
             return Result<MarkSheetDto>.Failure(Error.NotFound("EXAM_SUBJECT_NOT_FOUND", "Exam subject not found."));
         }
 
+        var exam = await _db.Exams
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Id == examSubject.ExamId && e.TenantId == tenantId.Value, cancellationToken);
+
+        bool isElectiveSubject = false;
+        if (_subjectDirectory is not null)
+        {
+            var classSubjects = await _subjectDirectory.GetSubjectsForClassAsync(
+                tenantId.Value, examSubject.ClassRoomId, cancellationToken);
+            var matched = classSubjects.FirstOrDefault(s => s.Id == examSubject.SubjectId);
+            if (matched is not null)
+            {
+                isElectiveSubject = matched.IsElective;
+            }
+            else
+            {
+                var sub = await _subjectDirectory.GetSubjectByIdAsync(tenantId.Value, examSubject.SubjectId, cancellationToken);
+                isElectiveSubject = sub?.IsElective ?? false;
+            }
+        }
+
+        var sectionStudents = await _studentDirectory.GetStudentsBySectionAsync(tenantId.Value, query.SectionId, cancellationToken);
+        HashSet<Guid>? enrolledElectiveStudentIds = null;
+        if (isElectiveSubject && sectionStudents.Count > 0)
+        {
+            var electivesMap = await _studentDirectory.GetStudentElectiveSubjectIdsAsync(
+                tenantId.Value,
+                sectionStudents.Select(s => s.Id).ToList(),
+                exam?.AcademicYearId,
+                cancellationToken);
+            enrolledElectiveStudentIds = sectionStudents
+                .Where(s => electivesMap.TryGetValue(s.Id, out var subs) && subs.Contains(examSubject.SubjectId))
+                .Select(s => s.Id)
+                .ToHashSet();
+        }
+
         var sheet = await _db.MarkSheets
             .Include(s => s.Entries)
             .FirstOrDefaultAsync(s => s.ExamSubjectId == query.ExamSubjectId &&
@@ -131,24 +170,51 @@ public class GetOrCreateMarkSheetQueryHandler : IQueryHandler<GetOrCreateMarkShe
 
         if (sheet == null)
         {
-            // Initialize new Draft sheet with all section students
+            // Initialize new Draft sheet with eligible section students (compulsory = all, elective = opted only)
             sheet = MarkSheet.Create(tenantId.Value, query.ExamSubjectId, query.SectionId);
-            var students = await _studentDirectory.GetStudentsBySectionAsync(tenantId.Value, query.SectionId, cancellationToken);
+            var targetStudents = enrolledElectiveStudentIds is null
+                ? sectionStudents
+                : sectionStudents.Where(s => enrolledElectiveStudentIds.Contains(s.Id)).ToList();
 
-            foreach (var student in students)
+            if (targetStudents.Count > 0)
             {
-                var entry = MarkEntry.Create(tenantId.Value, sheet.Id, student.Id, null, false, false, null);
+                foreach (var student in targetStudents)
+                {
+                    var entry = MarkEntry.Create(tenantId.Value, sheet.Id, student.Id, null, false, false, null);
+                    sheet.AddEntry(entry);
+                    await _db.MarkEntries.AddAsync(entry, cancellationToken);
+                }
+
+                await _db.MarkSheets.AddAsync(sheet, cancellationToken);
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+        }
+        else if (enrolledElectiveStudentIds is not null)
+        {
+            // Ensure any newly enrolled elective student also gets a MarkEntry row
+            var existingStudentIds = sheet.Entries.Select(e => e.StudentId).ToHashSet();
+            var added = false;
+            foreach (var studentId in enrolledElectiveStudentIds.Where(id => !existingStudentIds.Contains(id)))
+            {
+                var entry = MarkEntry.Create(tenantId.Value, sheet.Id, studentId, null, false, false, null);
                 sheet.AddEntry(entry);
                 await _db.MarkEntries.AddAsync(entry, cancellationToken);
+                added = true;
             }
-
-            await _db.MarkSheets.AddAsync(sheet, cancellationToken);
-            await _db.SaveChangesAsync(cancellationToken);
+            if (added)
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
         }
 
         var entriesDto = new List<MarkEntryDto>();
         foreach (var entry in sheet.Entries)
         {
+            if (enrolledElectiveStudentIds is not null && !enrolledElectiveStudentIds.Contains(entry.StudentId))
+            {
+                continue;
+            }
+
             var student = await _studentDirectory.GetStudentByIdAsync(tenantId.Value, entry.StudentId, cancellationToken);
             decimal pct = entry.MarksObtained.HasValue && examSubject.MaxMarks > 0
                 ? (entry.MarksObtained.Value / examSubject.MaxMarks) * 100m

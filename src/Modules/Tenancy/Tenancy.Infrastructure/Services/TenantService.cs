@@ -3,6 +3,7 @@ using School.SharedKernel.MultiTenancy;
 using School.Tenancy.Application.Common;
 using School.Tenancy.Contracts;
 using School.Tenancy.Contracts.DTOs;
+using School.Tenancy.Domain.Entities;
 using SchoolEntity = School.Tenancy.Domain.Entities.School;
 
 namespace School.Tenancy.Infrastructure.Services;
@@ -42,19 +43,7 @@ public class TenantService : ITenantService
             return null;
         }
 
-        return new SchoolDto(
-            school.Id,
-            school.Name,
-            school.Code,
-            school.Board,
-            school.TimeZone,
-            school.Languages,
-            school.Status,
-            school.SuspensionReason,
-            school.MaxStudents,
-            school.ContactEmail,
-            school.ContactMobile,
-            school.CreatedAt);
+        return MapToDto(school);
     }
 
     public async Task<List<SchoolDto>> GetAllSchoolsAsync(CancellationToken cancellationToken = default)
@@ -66,20 +55,31 @@ public class TenantService : ITenantService
             .OrderBy(s => s.Name)
             .ToListAsync(cancellationToken);
 
-        return schools.Select(s => new SchoolDto(
-            s.Id,
-            s.Name,
-            s.Code,
-            s.Board,
-            s.TimeZone,
-            s.Languages,
-            s.Status,
-            s.SuspensionReason,
-            s.MaxStudents,
-            s.ContactEmail,
-            s.ContactMobile,
-            s.CreatedAt)).ToList();
+        return schools.Select(MapToDto).ToList();
     }
+
+    private static SchoolDto MapToDto(SchoolEntity s) => new(
+        s.Id,
+        s.Name,
+        s.Code,
+        s.Board,
+        s.TimeZone,
+        s.Languages,
+        s.Status,
+        s.SuspensionReason,
+        s.MaxStudents,
+        s.ContactEmail,
+        s.ContactMobile,
+        s.CreatedAt,
+        s.PaymentMode,
+        s.PaymentStatus,
+        s.SubscriptionPlan,
+        s.BillingCycle,
+        s.SubscriptionAmount,
+        s.LastPaymentDate,
+        s.NextDueDate,
+        s.PaymentReference,
+        s.BillingNotes);
 
     public async Task<bool> UpdateSchoolLimitsAsync(Guid schoolId, int? maxStudents, CancellationToken cancellationToken = default)
     {
@@ -116,6 +116,119 @@ public class TenantService : ITenantService
         school.Reactivate();
         await _db.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    public async Task<bool> UpdateSchoolBillingAsync(
+        Guid schoolId,
+        string paymentMode,
+        string paymentStatus,
+        string subscriptionPlan,
+        string billingCycle,
+        decimal subscriptionAmount,
+        DateOnly? lastPaymentDate,
+        DateOnly? nextDueDate,
+        string? paymentReference,
+        string? billingNotes,
+        CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Update school billing via system scope");
+
+        var school = await _db.Schools.FirstOrDefaultAsync(s => s.Id == schoolId, cancellationToken);
+        if (school is null) return false;
+
+        school.UpdateBilling(
+            paymentMode,
+            paymentStatus,
+            subscriptionPlan,
+            billingCycle,
+            subscriptionAmount,
+            lastPaymentDate,
+            nextDueDate,
+            paymentReference,
+            billingNotes);
+        await _db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<SchoolPaymentDto?> RecordSchoolPaymentAsync(
+        Guid schoolId,
+        decimal amount,
+        string paymentMode,
+        string paymentStatus,
+        DateOnly paidOn,
+        string? periodLabel,
+        string? referenceNumber,
+        string? notes,
+        Guid? recordedByUserId,
+        DateOnly? nextDueDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Record school payment via system scope");
+
+        var school = await _db.Schools.FirstOrDefaultAsync(s => s.Id == schoolId, cancellationToken);
+        if (school is null) return null;
+
+        var payment = SchoolPayment.Create(
+            schoolId,
+            amount,
+            paymentMode,
+            paymentStatus,
+            paidOn,
+            periodLabel,
+            referenceNumber,
+            notes,
+            recordedByUserId);
+
+        _db.SchoolPayments.Add(payment);
+        school.UpdateBilling(
+            paymentMode,
+            paymentStatus,
+            school.SubscriptionPlan,
+            school.BillingCycle,
+            amount > 0 ? amount : school.SubscriptionAmount,
+            paidOn,
+            nextDueDate ?? school.NextDueDate,
+            referenceNumber ?? school.PaymentReference,
+            notes ?? school.BillingNotes);
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return new SchoolPaymentDto(
+            payment.Id,
+            payment.SchoolId,
+            payment.Amount,
+            payment.PaymentMode,
+            payment.PaymentStatus,
+            payment.PaidOn,
+            payment.PeriodLabel,
+            payment.ReferenceNumber,
+            payment.Notes,
+            payment.RecordedByUserId,
+            payment.CreatedAt);
+    }
+
+    public async Task<List<SchoolPaymentDto>> GetSchoolPaymentsAsync(Guid schoolId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _systemScope.Begin("Get school payments via system scope");
+
+        return await _db.SchoolPayments
+            .AsNoTracking()
+            .Where(p => p.SchoolId == schoolId)
+            .OrderByDescending(p => p.PaidOn)
+            .ThenByDescending(p => p.CreatedAt)
+            .Select(p => new SchoolPaymentDto(
+                p.Id,
+                p.SchoolId,
+                p.Amount,
+                p.PaymentMode,
+                p.PaymentStatus,
+                p.PaidOn,
+                p.PeriodLabel,
+                p.ReferenceNumber,
+                p.Notes,
+                p.RecordedByUserId,
+                p.CreatedAt))
+            .ToListAsync(cancellationToken);
     }
 }
 

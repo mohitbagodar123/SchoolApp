@@ -1,6 +1,8 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
+import '../../../../core/state/app_providers.dart';
 import '../../models/class_item.dart';
 import '../../models/exam_schedule_models.dart';
 import '../../models/subject_item.dart';
@@ -19,7 +21,7 @@ class ExamScheduleDialogResult {
         payload = null;
 }
 
-class ExamScheduleDialog extends StatefulWidget {
+class ExamScheduleDialog extends ConsumerStatefulWidget {
   final ExamItem exam;
   final List<ClassRoomItem> classes;
   final List<SubjectItem> subjects;
@@ -38,12 +40,13 @@ class ExamScheduleDialog extends StatefulWidget {
   });
 
   @override
-  State<ExamScheduleDialog> createState() => _ExamScheduleDialogState();
+  ConsumerState<ExamScheduleDialog> createState() => _ExamScheduleDialogState();
 }
 
-class _ExamScheduleDialogState extends State<ExamScheduleDialog> {
+class _ExamScheduleDialogState extends ConsumerState<ExamScheduleDialog> {
   late String _selectedClassId;
   late String _selectedSubjectId;
+  late List<SubjectItem> _availableSubjects;
   late DateTime _examDate;
   late String _selectedPresetId;
   late TextEditingController _maxCtrl;
@@ -56,6 +59,21 @@ class _ExamScheduleDialogState extends State<ExamScheduleDialog> {
 
   bool get _isEditing => widget.existingEntry != null;
 
+  Future<void> _loadSubjectsForClass(String classId) async {
+    final list = await fetchClassSubjectsOrFallback(
+      ref.read(apiClientProvider),
+      classId,
+      widget.subjects,
+    );
+    if (!mounted) return;
+    setState(() {
+      _availableSubjects = list;
+      if (_availableSubjects.isNotEmpty && !_availableSubjects.any((s) => s.id == _selectedSubjectId)) {
+        _selectedSubjectId = _availableSubjects.first.id;
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -64,7 +82,9 @@ class _ExamScheduleDialogState extends State<ExamScheduleDialog> {
     _selectedClassId = existing?.classRoomId ??
         widget.initialClassRoomId ??
         widget.classes.first.id;
+    _availableSubjects = widget.subjects;
     _selectedSubjectId = existing?.subjectId ?? widget.subjects.first.id;
+    _loadSubjectsForClass(_selectedClassId);
 
     final rawDate = existing?.examDate ?? widget.initialExamDate ?? widget.exam.startDate;
     _examDate = DateTime.tryParse(rawDate) ?? DateTime.now();
@@ -234,7 +254,10 @@ class _ExamScheduleDialogState extends State<ExamScheduleDialog> {
                               ))
                           .toList(),
                       onChanged: (v) {
-                        if (v != null) setState(() => _selectedClassId = v);
+                        if (v != null) {
+                          setState(() => _selectedClassId = v);
+                          _loadSubjectsForClass(v);
+                        }
                       },
                     ),
                   ),
@@ -247,7 +270,7 @@ class _ExamScheduleDialogState extends State<ExamScheduleDialog> {
                         labelText: 'Subject',
                         border: OutlineInputBorder(),
                       ),
-                      items: widget.subjects
+                      items: _availableSubjects
                           .map((s) => DropdownMenuItem(
                                 value: s.id,
                                 child: Text(

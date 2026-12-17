@@ -43,6 +43,7 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
 
   String? _selectedSubjectId;
   String? _selectedTeacherId;
+  late List<SubjectItem> _availableSubjects;
   final _startTimeController = TextEditingController();
   final _endTimeController = TextEditingController();
   final _roomNumberController = TextEditingController();
@@ -53,6 +54,7 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
   @override
   void initState() {
     super.initState();
+    _availableSubjects = widget.subjects;
     if (widget.existingSlot != null) {
       _selectedSubjectId = widget.existingSlot!.subjectId;
       _selectedTeacherId = widget.existingSlot!.teacherStaffId;
@@ -60,7 +62,7 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
       _endTimeController.text = widget.existingSlot!.endTime;
       _roomNumberController.text = widget.existingSlot!.roomNumber ?? '';
     } else {
-      if (widget.subjects.isNotEmpty) _selectedSubjectId = widget.subjects.first.id;
+      if (_availableSubjects.isNotEmpty) _selectedSubjectId = _availableSubjects.first.id;
       if (widget.teachers.isNotEmpty) _selectedTeacherId = widget.teachers.first.id;
       _startTimeController.text =
           widget.defaultStartTime ?? _getDefaultStartTime(widget.periodNumber);
@@ -68,6 +70,24 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
           widget.defaultEndTime ?? _getDefaultEndTime(widget.periodNumber);
       _roomNumberController.text = 'Room 101';
     }
+    _loadClassSubjects();
+  }
+
+  Future<void> _loadClassSubjects() async {
+    if (widget.classRoomId.isEmpty) return;
+    final list = await fetchClassSubjectsOrFallback(
+      ref.read(apiClientProvider),
+      widget.classRoomId,
+      widget.subjects,
+    );
+    if (!mounted) return;
+    setState(() {
+      _availableSubjects = list;
+      if (_availableSubjects.isNotEmpty &&
+          (_selectedSubjectId == null || !_availableSubjects.any((s) => s.id == _selectedSubjectId))) {
+        _selectedSubjectId = _availableSubjects.first.id;
+      }
+    });
   }
 
   String _getDefaultStartTime(int period) {
@@ -142,7 +162,7 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
     });
 
     try {
-      final selectedSub = widget.subjects.firstWhere((s) => s.id == _selectedSubjectId);
+      final selectedSub = _availableSubjects.firstWhere((s) => s.id == _selectedSubjectId);
       final selectedTeacher = widget.teachers.firstWhere((t) => t.id == _selectedTeacherId);
 
       final client = ref.read(apiClientProvider);
@@ -284,7 +304,7 @@ class _SlotEditDialogState extends ConsumerState<SlotEditDialog> {
                       labelText: 'Subject *',
                       prefixIcon: Icon(Icons.menu_book_outlined),
                     ),
-                    items: widget.subjects.map((s) {
+                    items: _availableSubjects.map((s) {
                       return DropdownMenuItem(
                         value: s.id,
                         child: Text('${s.name}${s.code.isNotEmpty ? ' [${s.code}]' : ''}'),

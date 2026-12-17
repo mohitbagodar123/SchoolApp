@@ -7,11 +7,13 @@ namespace School.Tenancy.Application.Common;
 public interface ITenancyDbContext
 {
     DbSet<SchoolEntity> Schools { get; }
+    DbSet<SchoolPayment> SchoolPayments { get; }
     DbSet<AcademicYear> AcademicYears { get; }
     DbSet<AcademicTerm> AcademicTerms { get; }
     DbSet<ClassRoom> ClassRooms { get; }
     DbSet<Section> Sections { get; }
     DbSet<Subject> Subjects { get; }
+    DbSet<ClassSubject> ClassSubjects { get; }
     DbSet<SchoolSettings> SchoolSettings { get; }
     DbSet<ImportJob> ImportJobs { get; }
     DbSet<ImportRowError> ImportRowErrors { get; }
