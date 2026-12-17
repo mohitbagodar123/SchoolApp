@@ -94,17 +94,54 @@ jobs:
             sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/g; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 26/g' android/app/build.gradle
           fi
 
-      - name: Build Android Release APK
+      - name: Configure Android release signing
+        working-directory: apps/school_app
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            if [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 is set, but one or more signing secrets (ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD, ANDROID_KEY_ALIAS) are missing."
+              exit 1
+            fi
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+            cat <<EOF > android/key.properties
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+            echo "Android release signing configured."
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            echo "::error::Release tag builds require ANDROID_KEYSTORE_BASE64 and signing secrets to be configured."
+            exit 1
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; building with debug signing (not suitable for Play Store)."
+          fi
+
+      - name: Build Android Release APK & AAB
         working-directory: apps/school_app
         run: |
           flutter pub get
           flutter build apk --release --dart-define=API_BASE_URL=https://${{ vars.API_DOMAIN || 'api.vidyalayaa.com' }}
+          flutter build appbundle --release --dart-define=API_BASE_URL=https://${{ vars.API_DOMAIN || 'api.vidyalayaa.com' }}
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: vidyalaya-android-apk
           path: apps/school_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Android AAB artifact (Play Store)
+        uses: actions/upload-artifact@v4
+        with:
+          name: vidyalaya-android-aab
+          path: apps/school_app/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
 
@@ -176,6 +213,12 @@ jobs:
           name: vidyalaya-android-apk
           path: release-assets
 
+      - name: Download Android AAB
+        uses: actions/download-artifact@v4
+        with:
+          name: vidyalaya-android-aab
+          path: release-assets
+
       - name: Download Windows App
         uses: actions/download-artifact@v4
         with:
@@ -187,5 +230,6 @@ jobs:
         with:
           files: |
             release-assets/app-release.apk
+            release-assets/app-release.aab
             release-assets/vidyalaya-windows-x64.zip
           generate_release_notes: true

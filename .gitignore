@@ -39,6 +39,8 @@ docker/data/
 local_data/
 *.pfx
 *.keystore
+*.jks
+key.properties
 
 # OS files
 .DS_Store
