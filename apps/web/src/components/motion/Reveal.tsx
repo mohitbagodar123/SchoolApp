@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
+
+const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 
 export function FadeInUp({
   children,
@@ -12,12 +14,18 @@ export function FadeInUp({
   delay?: number;
   className?: string;
 }) {
+  const prefersReduced = useReducedMotion();
+
+  if (prefersReduced) {
+    return <div className={className}>{children}</div>;
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.45, delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.55, delay, ease: EASE_OUT_EXPO }}
       className={className}
     >
       {children}
@@ -32,6 +40,12 @@ export function StaggerGrid({
   children: React.ReactNode;
   className?: string;
 }) {
+  const prefersReduced = useReducedMotion();
+
+  if (prefersReduced) {
+    return <div className={className}>{children}</div>;
+  }
+
   return (
     <motion.div
       initial="hidden"
@@ -59,6 +73,12 @@ export function StaggerItem({
   children: React.ReactNode;
   className?: string;
 }) {
+  const prefersReduced = useReducedMotion();
+
+  if (prefersReduced) {
+    return <div className={className}>{children}</div>;
+  }
+
   return (
     <motion.div
       variants={{
@@ -66,7 +86,7 @@ export function StaggerItem({
         visible: {
           opacity: 1,
           y: 0,
-          transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
+          transition: { duration: 0.5, ease: EASE_OUT_EXPO },
         },
       }}
       whileHover={{ y: -4, transition: { duration: 0.2 } }}
