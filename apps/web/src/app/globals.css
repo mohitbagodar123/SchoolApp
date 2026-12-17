@@ -1,24 +1,49 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --surface: #ffffff;
-  --primary: #1e3a8a;
-  --primary-light: #3b82f6;
+  /* Core Palette: Brand Navy, Saffron Accent, Warm Cream, Deep Ink-Navy */
+  --background: #FAF7F2;
+  --foreground: #0B132B;
+  --surface: #FFFFFF;
+  --surface-warm: #F3EDE2;
+  --ink-navy: #080F24;
+  --ink-navy-elevated: #0F1A38;
+
+  --primary: #1E3A8A;
+  --primary-light: #3B82F6;
   --primary-dark: #172554;
-  --secondary: #d97706;
-  --secondary-light: #f59e0b;
+  --secondary: #E06D1B;
+  --secondary-light: #F59E0B;
   --success: #059669;
-  --error: #dc2626;
-  --border: #e2e8f0;
-  --muted: #64748b;
+  --error: #DC2626;
+  --border: #E5DFD3;
+  --border-dark: rgba(255, 255, 255, 0.12);
+  --muted: #526077;
+
+  /* Design System Tokens: Spacing, Radii, Shadows, Motion */
+  --radius-sm: 0.625rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.5rem;
+  --radius-xl: 2rem;
+
+  --shadow-card: 0 10px 30px -12px rgba(11, 19, 43, 0.08), 0 1px 3px rgba(11, 19, 43, 0.04);
+  --shadow-elevated: 0 24px 60px -15px rgba(11, 19, 43, 0.18);
+  --shadow-glow-saffron: 0 0 60px -12px rgba(224, 109, 27, 0.35);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-smooth: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 180ms;
+  --duration-base: 380ms;
+  --duration-slow: 700ms;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-surface-warm: var(--surface-warm);
+  --color-ink-navy: var(--ink-navy);
+  --color-ink-navy-elevated: var(--ink-navy-elevated);
   --color-primary: var(--primary);
   --color-primary-light: var(--primary-light);
   --color-primary-dark: var(--primary-dark);
@@ -29,21 +54,95 @@
   --color-border: var(--border);
   --color-muted: var(--muted);
   --font-sans: var(--font-jakarta), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), var(--font-tiro-devanagari), Georgia, serif;
   --font-devanagari: var(--font-devanagari);
+  --font-devanagari-display: var(--font-tiro-devanagari), var(--font-devanagari), serif;
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  overflow-x: clip;
 }
 
-.bg-grid-slate {
-  background-image: linear-gradient(to right, rgba(30, 58, 138, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 58, 138, 0.05) 1px, transparent 1px);
-  background-size: 36px 36px;
+::selection {
+  background: rgba(224, 109, 27, 0.22);
+  color: var(--ink-navy);
+}
+
+:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+/* Subtle Notebook-Ruled Lines (aria-hidden decorative motif) */
+.bg-notebook-ruled {
+  background-image:
+    linear-gradient(to bottom, rgba(30, 58, 138, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(224, 109, 27, 0.06) 1px, transparent 1px);
+  background-size: 100% 34px, 100% 100%;
+  background-position: 0 0, 56px 0;
+}
+
+/* Subtle Film Grain Overlay */
+.bg-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+}
+
+/* Glass Surface on Dark Ink-Navy */
+.glass-dark {
+  background: rgba(15, 26, 56, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 24px 60px -15px rgba(2, 6, 23, 0.55);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Subtle Aura / Shiny Text */
+@keyframes shiny-sweep {
+  0% {
+    background-position: 120% 50%;
+  }
+  100% {
+    background-position: -20% 50%;
+  }
+}
+
+.text-shiny-saffron {
+  background-image: linear-gradient(
+    110deg,
+    #1E3A8A 0%,
+    #1E3A8A 32%,
+    #E06D1B 48%,
+    #F59E0B 54%,
+    #1E3A8A 70%,
+    #1E3A8A 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shiny-sweep 6s var(--ease-in-out-smooth) infinite;
+}
+
+/* Reduced Motion Safeguards */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .text-shiny-saffron {
+    animation: none;
+    background-position: 50% 50%;
+  }
 }
