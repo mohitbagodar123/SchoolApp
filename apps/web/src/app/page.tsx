@@ -2,14 +2,10 @@
 
 import React from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
-  CheckCircle2,
   Sparkles,
-  Clock,
-  ShieldAlert,
-  TrendingUp,
   UserCheck,
   GraduationCap,
   Building2,
@@ -22,7 +18,15 @@ import { dictionary } from "@/lib/i18n/dictionary";
 import { InteractiveShowcase } from "@/components/home/InteractiveShowcase";
 import { ScreenshotGallery } from "@/components/home/ScreenshotGallery";
 import { HeroPreview } from "@/components/home/HeroPreview";
-import { FadeInUp, StaggerGrid, StaggerItem } from "@/components/motion/Reveal";
+import {
+  ProblemsStorySection,
+  RolesSection,
+  MigrationTimelineSection,
+  RoiSpotlightSection,
+} from "@/components/home/HomeSectionsMotion";
+import { FadeInUp } from "@/components/motion/Reveal";
+import { SplitText } from "@/components/motion/SplitText";
+import { MagneticButton } from "@/components/motion/MagneticButton";
 import { MarqueeTicker } from "@/components/motion/MarqueeTicker";
 import { CountUp } from "@/components/motion/CountUp";
 
@@ -72,6 +76,7 @@ export default function HomePage() {
   const { locale } = useLocale();
   const t = dictionary[locale];
   const about = ABOUT_COPY[locale];
+  const prefersReduced = useReducedMotion();
 
   const pillarIcons = [
     <UserCheck key="teacher" className="h-6 w-6 text-primary" />,
@@ -88,256 +93,221 @@ export default function HomePage() {
 
   return (
     <div className="flex flex-col">
-      {/* HERO SECTION */}
-      <section className="relative overflow-hidden bg-grid-slate border-b border-border/70">
+      {/* HERO SECTION (Warm Cream + Notebook-Ruled Motif + Soft Aurora) */}
+      <section className="relative overflow-hidden bg-background bg-notebook-ruled border-b border-border/80">
+        {/* Subtle Grain Overlay */}
+        <div aria-hidden="true" className="bg-grain pointer-events-none absolute inset-0" />
+
+        {/* Soft Aurora Glow (static on reduced motion / mobile) */}
         <motion.div
-          animate={{ opacity: [0.45, 0.75, 0.45], scale: [1, 1.05, 1] }}
-          transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
-          className="pointer-events-none absolute inset-x-0 -top-24 h-80 bg-gradient-to-b from-blue-100/70 via-amber-50/40 to-transparent blur-2xl"
+          aria-hidden="true"
+          animate={
+            prefersReduced
+              ? undefined
+              : { opacity: [0.5, 0.78, 0.5], scale: [1, 1.04, 1] }
+          }
+          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+          className="pointer-events-none absolute inset-x-0 -top-28 h-[28rem] bg-[radial-gradient(ellipse_70%_60%_at_50%_15%,rgba(224,109,27,0.16),rgba(30,58,138,0.12)_48%,transparent_80%)] blur-2xl"
         />
 
+        {/* Decorative Devanagari Watermark */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[-4%] top-8 select-none font-devanagari-display text-[10rem] leading-none text-primary/[0.035] sm:text-[15rem] lg:text-[19rem]"
+        >
+          विद्यालय
+        </div>
+
         <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-24">
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto max-w-3xl text-center"
-          >
+          <div className="mx-auto max-w-4xl text-center">
             <motion.span
-              animate={{ y: [0, -3, 0] }}
-              transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
-              className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/95 px-4 py-1.5 text-xs font-bold text-primary shadow-sm"
+              initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              className="inline-flex items-center gap-2 rounded-full border border-secondary/25 bg-white/90 px-4 py-1.5 text-xs font-bold text-primary shadow-xs backdrop-blur-sm"
             >
               <Sparkles className="h-3.5 w-3.5 text-secondary" />
               {t.hero.badge}
             </motion.span>
 
-            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl leading-[1.15]">
-              {t.hero.titleStart}{" "}
-              <span className="bg-gradient-to-r from-primary via-primary-light to-secondary bg-clip-text text-transparent">
-                {t.hero.titleHighlight}
+            <h1 className="mt-6 font-display text-[clamp(2.35rem,5.4vw,4.75rem)] font-semibold tracking-[-0.03em] text-foreground leading-[1.06]">
+              <SplitText text={t.hero.titleStart} delay={0.05} />{" "}
+              <span className="relative inline-block">
+                <span className="text-shiny-saffron italic font-semibold">
+                  {t.hero.titleHighlight}
+                </span>
+                {/* Subtle Chalk-Stroke Underline */}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 220 14"
+                  fill="none"
+                  className="pointer-events-none absolute -bottom-1.5 left-0 h-3 w-full text-secondary/70"
+                  preserveAspectRatio="none"
+                >
+                  <path
+                    d="M3 9.5C58 3.2 142 2.4 217 8.5"
+                    stroke="currentColor"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </span>
             </h1>
 
-            <p className="mt-6 text-base leading-relaxed text-slate-600 sm:text-lg">
+            <motion.p
+              initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted sm:text-lg"
+            >
               {t.hero.subtitle}
-            </p>
+            </motion.p>
 
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.98 }} className="w-full sm:w-auto">
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.36, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row"
+            >
+              <MagneticButton className="w-full sm:w-auto">
                 <Link
                   href="/contact"
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 text-base font-bold text-white shadow-lg shadow-primary/20 transition-all hover:bg-primary-dark sm:w-auto"
+                  className="group inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-ink-navy px-7 text-base font-bold text-white shadow-[0_14px_32px_-10px_rgba(11,19,43,0.45)] transition-all hover:bg-primary sm:w-auto"
                 >
                   {t.hero.primaryCta}
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
                 </Link>
-              </motion.div>
-              <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.98 }} className="w-full sm:w-auto">
-                <a
-                  href="#how-it-works"
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-6 text-base font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-slate-50 sm:w-auto"
-                >
-                  {t.hero.secondaryCta}
-                </a>
-              </motion.div>
-            </div>
+              </MagneticButton>
 
-            <p className="mt-5 text-xs font-semibold text-slate-500">{t.hero.trustNote}</p>
-          </motion.div>
+              <a
+                href="#how-it-works"
+                className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl border border-border bg-white/90 px-7 text-base font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-white sm:w-auto"
+              >
+                {t.hero.secondaryCta}
+              </a>
+            </motion.div>
+
+            <motion.p
+              initial={prefersReduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5, delay: 0.45 }}
+              className="mt-5 inline-flex items-center justify-center gap-2 text-xs font-semibold text-muted"
+            >
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              {t.hero.trustNote}
+            </motion.p>
+          </div>
 
           {/* 3D Scroll-Driven Real Dashboard Preview */}
           <HeroPreview />
 
-          {/* Animated CountUp Metrics Strip */}
-          <StaggerGrid className="mx-auto mt-12 grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-4">
-            {countMetrics.map((metric) => (
-              <StaggerItem
-                key={metric.label}
-                className="rounded-2xl border border-border bg-white/95 p-5 text-center shadow-sm"
-              >
-                <div className="text-2xl font-extrabold text-primary sm:text-3xl">
-                  <CountUp target={metric.target} prefix={metric.prefix} suffix={metric.suffix} />
+          {/* Continuous Metrics Band with Thin Dividers */}
+          <FadeInUp delay={0.12} className="mx-auto mt-14 max-w-5xl">
+            <div className="grid grid-cols-2 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-white/95 shadow-[var(--shadow-card)] backdrop-blur-sm sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              {countMetrics.map((metric) => (
+                <div key={metric.label} className="px-5 py-7 text-center">
+                  <div className="font-display text-3xl font-bold tracking-tight text-primary sm:text-4xl">
+                    <CountUp target={metric.target} prefix={metric.prefix} suffix={metric.suffix} />
+                  </div>
+                  <div className="mt-1.5 text-xs font-semibold leading-snug text-muted sm:text-sm">
+                    {metric.label}
+                  </div>
                 </div>
-                <div className="mt-1 text-xs font-semibold text-slate-600 sm:text-sm leading-snug">
-                  {metric.label}
-                </div>
-              </StaggerItem>
-            ))}
-          </StaggerGrid>
-
-          {/* Interactive Product Showcase */}
-          <FadeInUp className="mt-16" delay={0.1}>
-            <div className="mb-6 text-center">
-              <h2 className="text-2xl font-extrabold text-foreground sm:text-3xl">
-                {t.showcase.heading}
-              </h2>
-              <p className="mt-2 text-sm text-slate-600 sm:text-base">{t.showcase.subheading}</p>
+              ))}
             </div>
-            <InteractiveShowcase />
           </FadeInUp>
+        </div>
+      </section>
+
+      {/* INTERACTIVE PRODUCT SHOWCASE (Dark Ink-Navy Pinned Section) */}
+      <section className="relative overflow-hidden bg-ink-navy py-20 text-white lg:py-28">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(224,109,27,0.16),transparent_70%)]"
+        />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <FadeInUp className="mb-10 text-center">
+            <h2 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl leading-[1.15]">
+              {t.showcase.heading}
+            </h2>
+            <p className="mt-3 text-sm text-slate-300 sm:text-base">{t.showcase.subheading}</p>
+          </FadeInUp>
+          <InteractiveShowcase />
         </div>
       </section>
 
       {/* CONTINUOUS CAPABILITY MARQUEE */}
       <MarqueeTicker items={TICKER_ITEMS[locale]} />
 
-      {/* LIVE INTERFACE SCREENSHOT GALLERY */}
+      {/* LIVE INTERFACE SCREENSHOT GALLERY (Asymmetric Bento) */}
       <ScreenshotGallery />
 
-      {/* GROUND REALITY VS VIDYALAYA */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-        <FadeInUp className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3.5 py-1 text-xs font-bold text-error border border-rose-200">
-            <ShieldAlert className="h-3.5 w-3.5" />
-            {t.reality.badge}
-          </span>
-          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl leading-snug">
-            {t.reality.title}
-          </h2>
-          <p className="mt-3 text-base leading-relaxed text-slate-600">{t.reality.subtitle}</p>
-        </FadeInUp>
+      {/* GROUND REALITY VS VIDYALAYA (Sticky Storytelling + Green Chip Wipe) */}
+      <ProblemsStorySection
+        badge={t.reality.badge}
+        title={t.reality.title}
+        subtitle={t.reality.subtitle}
+        items={t.reality.items}
+      />
 
-        <StaggerGrid className="mt-12 grid gap-6 md:grid-cols-2">
-          {t.reality.items.map((item) => (
-            <StaggerItem
-              key={item.problem}
-              className="flex flex-col justify-between rounded-2xl border border-border bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
-            >
-              <div>
-                <h3 className="text-lg font-extrabold text-foreground">{item.problem}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.pain}</p>
-              </div>
-              <div className="mt-5 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm font-semibold text-emerald-900">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                <span>{item.solution}</span>
-              </div>
-            </StaggerItem>
-          ))}
-        </StaggerGrid>
-      </section>
+      {/* 3 PERSONA PILLARS (Accented Cards + Animated Checklists) */}
+      <RolesSection
+        badge={t.pillars.badge}
+        title={t.pillars.title}
+        cards={t.pillars.cards}
+        icons={pillarIcons}
+      />
 
-      {/* 3 PERSONA PILLARS */}
-      <section className="border-y border-border bg-white py-16 lg:py-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <FadeInUp className="mx-auto max-w-2xl text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3.5 py-1 text-xs font-bold text-primary border border-blue-200">
-              {t.pillars.badge}
-            </span>
-            <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl leading-snug">
-              {t.pillars.title}
-            </h2>
-          </FadeInUp>
+      {/* 48-HOUR ONBOARDING (Vertical Timeline with Drawing SVG Line) */}
+      <MigrationTimelineSection
+        badge={t.onboarding.badge}
+        title={t.onboarding.title}
+        steps={t.onboarding.steps}
+      />
 
-          <StaggerGrid className="mt-12 grid gap-6 lg:grid-cols-3">
-            {t.pillars.cards.map((card, index) => (
-              <StaggerItem
-                key={card.role}
-                className="flex flex-col rounded-2xl border border-border bg-background p-7 shadow-sm"
-              >
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white border border-border shadow-xs">
-                  {pillarIcons[index]}
-                </div>
-                <div className="mt-5 text-xs font-bold uppercase tracking-wider text-secondary">
-                  {card.role}
-                </div>
-                <h3 className="mt-1.5 text-xl font-extrabold text-foreground leading-snug">
-                  {card.headline}
-                </h3>
-                <ul className="mt-5 space-y-3">
-                  {card.points.map((pt) => (
-                    <li key={pt} className="flex items-start gap-2.5 text-sm text-slate-600 leading-relaxed">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-              </StaggerItem>
-            ))}
-          </StaggerGrid>
+      {/* MEASURABLE ROI BAND (Dark Section + Cursor Spotlight + Oversized Numerals) */}
+      <RoiSpotlightSection
+        title={t.roi.title}
+        subtitle={t.roi.subtitle}
+        stats={t.roi.stats}
+      />
+
+      {/* ABOUT VIDYALAYA & DIRECT CONTACT (Editorial + Devanagari Watermark) */}
+      <section
+        id="about"
+        className="relative overflow-hidden border-b border-border bg-white py-20 lg:py-28"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-8 top-1/2 -translate-y-1/2 select-none font-devanagari-display text-[11rem] leading-none text-primary/[0.03] sm:text-[16rem]"
+        >
+          विद्यालय
         </div>
-      </section>
 
-      {/* 48-HOUR ONBOARDING */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-        <FadeInUp className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3.5 py-1 text-xs font-bold text-secondary border border-amber-200">
-            <Clock className="h-3.5 w-3.5" />
-            {t.onboarding.badge}
-          </span>
-          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl leading-snug">
-            {t.onboarding.title}
-          </h2>
-        </FadeInUp>
-
-        <StaggerGrid className="mt-12 grid gap-6 md:grid-cols-3">
-          {t.onboarding.steps.map((s) => (
-            <StaggerItem
-              key={s.step}
-              className="relative rounded-2xl border border-border bg-white p-7 shadow-sm"
-            >
-              <span className="text-4xl font-black text-primary/15">{s.step}</span>
-              <h3 className="mt-2 text-lg font-extrabold text-foreground">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">{s.desc}</p>
-            </StaggerItem>
-          ))}
-        </StaggerGrid>
-      </section>
-
-      {/* MEASURABLE ROI BAND */}
-      <section className="bg-primary-dark py-16 text-white lg:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <FadeInUp className="mx-auto max-w-2xl text-center">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1 text-xs font-bold text-amber-300">
-              <TrendingUp className="h-3.5 w-3.5" />
-              ROI
-            </div>
-            <h2 className="mt-4 text-3xl font-extrabold sm:text-4xl">{t.roi.title}</h2>
-            <p className="mt-3 text-sm text-blue-100 sm:text-base">{t.roi.subtitle}</p>
-          </FadeInUp>
-
-          <StaggerGrid className="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {t.roi.stats.map((st) => (
-              <StaggerItem
-                key={st.label}
-                className="rounded-2xl border border-white/10 bg-white/5 p-6 text-center backdrop-blur-sm"
-              >
-                <div className="text-2xl font-extrabold text-secondary-light sm:text-3xl">
-                  {st.value}
-                </div>
-                <div className="mt-2 text-xs font-medium text-blue-100 sm:text-sm leading-relaxed">
-                  {st.label}
-                </div>
-              </StaggerItem>
-            ))}
-          </StaggerGrid>
-        </div>
-      </section>
-
-      {/* ABOUT VIDYALAYA & DIRECT CONTACT */}
-      <section id="about" className="border-b border-border bg-white py-16 lg:py-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid items-center gap-10 lg:grid-cols-12">
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-12 lg:grid-cols-12">
             <FadeInUp className="lg:col-span-7">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-bold text-primary">
                 <HeartHandshake className="h-3.5 w-3.5" />
                 {about.badge}
               </span>
-              <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl leading-snug">
+              <h2 className="mt-4 font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl lg:text-[2.75rem] leading-[1.15]">
                 {about.title}
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-slate-600">{about.p1}</p>
-              <p className="mt-3 text-base leading-relaxed text-slate-600">{about.p2}</p>
+              <p className="mt-5 text-base leading-relaxed text-muted sm:text-lg">{about.p1}</p>
+              <p className="mt-4 text-base leading-relaxed text-muted sm:text-lg">{about.p2}</p>
             </FadeInUp>
 
             <FadeInUp delay={0.1} className="lg:col-span-5">
-              <div className="rounded-3xl border border-border bg-background p-7 shadow-sm">
-                <h3 className="text-xl font-extrabold text-foreground">{about.contactHeading}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{about.contactSub}</p>
+              <div className="rounded-3xl border border-border bg-background p-7 shadow-[var(--shadow-card)] sm:p-8">
+                <h3 className="font-display text-xl font-semibold text-foreground sm:text-2xl">
+                  {about.contactHeading}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted">{about.contactSub}</p>
 
                 <div className="mt-6 space-y-3.5">
                   <motion.a
-                    whileHover={{ x: 4 }}
+                    whileHover={prefersReduced ? undefined : { x: 4 }}
                     href="tel:+918789484610"
                     className="flex items-center gap-3.5 rounded-2xl border border-border bg-white p-4 shadow-xs transition-colors hover:border-primary/40"
                   >
@@ -353,7 +323,7 @@ export default function HomePage() {
                   </motion.a>
 
                   <motion.a
-                    whileHover={{ x: 4 }}
+                    whileHover={prefersReduced ? undefined : { x: 4 }}
                     href="tel:+919835402241"
                     className="flex items-center gap-3.5 rounded-2xl border border-border bg-white p-4 shadow-xs transition-colors hover:border-primary/40"
                   >
@@ -369,7 +339,7 @@ export default function HomePage() {
                   </motion.a>
 
                   <motion.a
-                    whileHover={{ x: 4 }}
+                    whileHover={prefersReduced ? undefined : { x: 4 }}
                     href="mailto:vidyalayaa.edu@gmail.com"
                     className="flex items-center gap-3.5 rounded-2xl border border-border bg-white p-4 shadow-xs transition-colors hover:border-secondary/50"
                   >
@@ -380,7 +350,7 @@ export default function HomePage() {
                       <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
                         {locale === "en" ? "Email" : "ईमेल"}
                       </div>
-                      <div className="text-sm font-extrabold text-foreground sm:text-base break-all">
+                      <div className="break-all text-sm font-extrabold text-foreground sm:text-base">
                         vidyalayaa.edu@gmail.com
                       </div>
                     </div>
@@ -392,29 +362,32 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* FINAL CTA BANNER */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <FadeInUp>
-          <div className="flex flex-col items-center justify-between gap-6 rounded-3xl border border-blue-200 bg-gradient-to-r from-blue-50 via-white to-amber-50 p-8 text-center shadow-sm lg:flex-row lg:p-12 lg:text-left">
-            <div className="max-w-2xl">
-              <h2 className="text-2xl font-extrabold text-foreground sm:text-3xl leading-snug">
-                {t.ctaBanner.title}
-              </h2>
-              <p className="mt-2 text-base text-slate-600 leading-relaxed">
-                {t.ctaBanner.subtitle}
-              </p>
+      {/* FINAL CTA BANNER (Full-Bleed Navy-to-Saffron Gradient) */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-ink-navy via-primary-dark to-secondary/90 py-20 text-white lg:py-24">
+        <div aria-hidden="true" className="bg-grain pointer-events-none absolute inset-0 opacity-60" />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <FadeInUp>
+            <div className="flex flex-col items-center justify-between gap-8 text-center lg:flex-row lg:text-left">
+              <div className="max-w-2xl">
+                <h2 className="font-display text-3xl font-semibold text-white sm:text-4xl leading-[1.15]">
+                  {t.ctaBanner.title}
+                </h2>
+                <p className="mt-3 text-base leading-relaxed text-blue-100/90 sm:text-lg">
+                  {t.ctaBanner.subtitle}
+                </p>
+              </div>
+              <MagneticButton>
+                <Link
+                  href="/contact"
+                  className="group inline-flex min-h-[54px] shrink-0 items-center gap-2.5 rounded-2xl bg-white px-8 py-3.5 text-base font-extrabold text-ink-navy shadow-[0_20px_45px_-12px_rgba(0,0,0,0.4)] transition-all hover:bg-amber-50"
+                >
+                  {t.ctaBanner.button}
+                  <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+                </Link>
+              </MagneticButton>
             </div>
-            <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.98 }}>
-              <Link
-                href="/contact"
-                className="inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-bold text-white shadow-md shadow-primary/20 transition-all hover:bg-primary-dark"
-              >
-                {t.ctaBanner.button}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </motion.div>
-          </div>
-        </FadeInUp>
+          </FadeInUp>
+        </div>
       </section>
     </div>
   );

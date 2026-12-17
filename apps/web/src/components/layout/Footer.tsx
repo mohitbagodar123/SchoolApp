@@ -13,8 +13,8 @@ export function Footer() {
   const t = dictionary[locale];
 
   return (
-    <footer className="border-t border-border bg-white">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <footer className="border-t border-border bg-background">
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-4">
           {/* Brand Column */}
           <div className="md:col-span-2">
@@ -24,7 +24,7 @@ export function Footer() {
                 alt="Vidyalayaa — Schooling Made Simple"
                 width={400}
                 height={108}
-                className="h-24 w-auto object-contain"
+                className="h-20 w-auto object-contain mix-blend-multiply"
               />
             </Link>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-600">

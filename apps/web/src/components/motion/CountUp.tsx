@@ -20,11 +20,12 @@ export function CountUp({
 
   useEffect(() => {
     if (!isInView) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let rafId = 0;
     const start = performance.now();
 
     const step = (now: number) => {
-      const progress = Math.min((now - start) / durationMs, 1);
+      const progress = reduced ? 1 : Math.min((now - start) / durationMs, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
       setValue(Math.round(eased * target));
       if (progress < 1) {

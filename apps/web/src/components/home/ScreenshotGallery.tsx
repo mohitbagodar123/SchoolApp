@@ -1,12 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "motion/react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Monitor, Smartphone, Maximize2, X } from "lucide-react";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { assetUrl } from "@/lib/assetUrl";
-import { FadeInUp, StaggerGrid, StaggerItem } from "@/components/motion/Reveal";
+import { FadeInUp } from "@/components/motion/Reveal";
+import { TiltCard } from "@/components/motion/TiltCard";
+import { useSmoothScroll } from "@/components/motion/SmoothScroll";
+
+gsap.registerPlugin(ScrollTrigger);
 
 const GALLERY_COPY = {
   en: {
@@ -135,81 +141,204 @@ const GALLERY_COPY = {
   },
 } as const;
 
+const BENTO_SPANS = [
+  "lg:col-span-12",
+  "lg:col-span-7",
+  "lg:col-span-5",
+  "lg:col-span-4",
+  "lg:col-span-4",
+  "lg:col-span-4",
+] as const;
+
 export function ScreenshotGallery() {
   const { locale } = useLocale();
   const copy = GALLERY_COPY[locale];
+  const { stop, start } = useSmoothScroll();
   const [zoomed, setZoomed] = useState<{ src: string; alt: string; title: string } | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  // Lock Lenis + body scroll and listen for Escape when lightbox is open
+  useEffect(() => {
+    if (!zoomed) {
+      start();
+      document.body.style.overflow = "";
+      return;
+    }
+
+    stop();
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setZoomed(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = "";
+      start();
+    };
+  }, [zoomed, stop, start]);
+
+  // Subtle staggered reveal + per-card parallax on desktop
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isCoarse = window.matchMedia("(pointer: coarse)").matches;
+    if (reduced) return;
+
+    const cards = grid.querySelectorAll<HTMLElement>("[data-bento-card]");
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        cards,
+        { opacity: 0, y: 28 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.65,
+          stagger: 0.08,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: grid,
+            start: "top 82%",
+            once: true,
+          },
+        }
+      );
+
+      if (!isCoarse) {
+        cards.forEach((card, idx) => {
+          if (idx === 0) return;
+          const offset = idx % 2 === 0 ? -12 : 12;
+          gsap.to(card, {
+            y: offset,
+            ease: "none",
+            scrollTrigger: {
+              trigger: card,
+              start: "top bottom",
+              end: "bottom top",
+              scrub: 0.5,
+            },
+          });
+        });
+      }
+    }, grid);
+
+    return () => ctx.revert();
+  }, []);
 
   return (
-    <section className="border-b border-border bg-white py-16 lg:py-24">
+    <section className="relative border-b border-border bg-surface-warm/50 py-20 lg:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <FadeInUp className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-bold text-primary">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-white px-3.5 py-1 text-xs font-bold text-primary shadow-xs">
             {copy.badge}
           </span>
-          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl leading-snug">
+          <h2 className="mt-4 font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl lg:text-5xl leading-[1.15]">
             {copy.title}
           </h2>
-          <p className="mt-3 text-base leading-relaxed text-slate-600">{copy.subtitle}</p>
+          <p className="mt-3 text-base leading-relaxed text-muted">{copy.subtitle}</p>
         </FadeInUp>
 
-        <StaggerGrid className="mt-12 grid gap-8 lg:grid-cols-2">
-          {copy.items.map((item) => {
+        <div ref={gridRef} className="mt-12 grid gap-6 lg:grid-cols-12">
+          {copy.items.map((item, idx) => {
             const isMobile = item.type === "mobile";
+            const isFeature = idx === 0;
+            const spanClass = BENTO_SPANS[idx] ?? "lg:col-span-4";
+
             return (
-              <StaggerItem key={item.id}>
-                <div className="group flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-slate-50 shadow-md shadow-slate-200/50 transition-shadow hover:border-primary/35 hover:shadow-xl">
-                  <div className="flex items-center justify-between border-b border-border bg-white px-5 py-3.5">
-                    <div className="flex items-center gap-2">
-                      {isMobile ? (
-                        <Smartphone className="h-4 w-4 text-secondary" />
-                      ) : (
-                        <Monitor className="h-4 w-4 text-primary" />
-                      )}
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        {item.platform}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setZoomed({ src: item.src, alt: item.alt, title: item.title })
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
-                    >
-                      <Maximize2 className="h-3.5 w-3.5" />
-                      {locale === "en" ? "Enlarge" : "बड़ा देखें"}
-                    </button>
-                  </div>
-
+              <div key={item.id} data-bento-card className={`${spanClass} will-change-transform`}>
+                <TiltCard maxTilt={3.5} className="h-full rounded-3xl">
                   <div
-                    className={`relative w-full cursor-pointer overflow-hidden bg-slate-100 ${
-                      isMobile ? "aspect-[4/3]" : "aspect-[16/10]"
+                    className={`group flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-white shadow-[var(--shadow-card)] transition-shadow duration-300 hover:border-primary/35 hover:shadow-[var(--shadow-elevated)] ${
+                      isFeature ? "lg:grid lg:grid-cols-12" : ""
                     }`}
-                    onClick={() =>
-                      setZoomed({ src: item.src, alt: item.alt, title: item.title })
-                    }
                   >
-                    <Image
-                      src={assetUrl(item.src)}
-                      alt={item.alt}
-                      fill
-                      className={`transition-transform duration-500 group-hover:scale-[1.03] ${
-                        isMobile ? "object-contain p-3" : "object-cover object-top"
+                    {/* Device Frame + Image */}
+                    <div
+                      className={`flex flex-col ${
+                        isFeature ? "lg:col-span-8 lg:border-r lg:border-border" : ""
                       }`}
-                      sizes="(max-width: 1024px) 100vw, 750px"
-                    />
-                  </div>
+                    >
+                      {/* Device Top Bar */}
+                      <div className="flex items-center justify-between border-b border-border bg-slate-50/90 px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <span className="flex items-center gap-1" aria-hidden="true">
+                            <span className="h-2 w-2 rounded-full bg-rose-400/80" />
+                            <span className="h-2 w-2 rounded-full bg-amber-400/80" />
+                            <span className="h-2 w-2 rounded-full bg-emerald-400/80" />
+                          </span>
+                          {isMobile ? (
+                            <Smartphone className="ml-1 h-3.5 w-3.5 text-secondary" />
+                          ) : (
+                            <Monitor className="ml-1 h-3.5 w-3.5 text-primary" />
+                          )}
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            {item.platform}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setZoomed({ src: item.src, alt: item.alt, title: item.title })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 py-1 text-xs font-bold text-slate-700 transition-colors hover:border-primary/40 hover:bg-slate-50"
+                        >
+                          <Maximize2 className="h-3 w-3" />
+                          {locale === "en" ? "Enlarge" : "बड़ा देखें"}
+                        </button>
+                      </div>
 
-                  <div className="mt-auto border-t border-border bg-white px-6 py-4">
-                    <h3 className="text-lg font-extrabold text-foreground">{item.title}</h3>
-                    <p className="mt-1 text-sm text-slate-600">{item.desc}</p>
+                      {/* Screenshot Viewport */}
+                      <div
+                        className={`relative w-full cursor-pointer overflow-hidden bg-slate-100 ${
+                          isFeature
+                            ? "aspect-[16/9]"
+                            : isMobile
+                            ? "aspect-[4/3] bg-gradient-to-b from-slate-100 to-slate-200/70"
+                            : "aspect-[16/10]"
+                        }`}
+                        onClick={() =>
+                          setZoomed({ src: item.src, alt: item.alt, title: item.title })
+                        }
+                      >
+                        <Image
+                          src={assetUrl(item.src)}
+                          alt={item.alt}
+                          fill
+                          className={`transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] ${
+                            isMobile ? "object-contain p-3 drop-shadow-md" : "object-cover object-top"
+                          }`}
+                          sizes={
+                            isFeature
+                              ? "(max-width: 1024px) 100vw, 800px"
+                              : "(max-width: 1024px) 100vw, 480px"
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    {/* Caption */}
+                    <div
+                      className={`flex flex-col justify-center bg-white px-6 py-5 ${
+                        isFeature ? "lg:col-span-4 lg:p-8" : "mt-auto border-t border-border"
+                      }`}
+                    >
+                      <h3
+                        className={`font-extrabold text-foreground ${
+                          isFeature ? "font-display text-2xl sm:text-3xl leading-tight" : "text-lg"
+                        }`}
+                      >
+                        {item.title}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-muted">{item.desc}</p>
+                    </div>
                   </div>
-                </div>
-              </StaggerItem>
+                </TiltCard>
+              </div>
             );
           })}
-        </StaggerGrid>
+        </div>
       </div>
 
       {/* Animated Lightbox Modal */}
@@ -219,34 +348,38 @@ export function ScreenshotGallery() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-ink-navy/85 p-4 backdrop-blur-md"
             onClick={() => setZoomed(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={zoomed.title}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              initial={{ opacity: 0, scale: 0.92, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              transition={{ duration: 0.2 }}
-              className="relative max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-2xl bg-white shadow-2xl"
+              exit={{ opacity: 0, scale: 0.94, y: 12 }}
+              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+              className="relative max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-3xl border border-white/15 bg-white shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between border-b border-border px-5 py-3">
+              <div className="flex items-center justify-between border-b border-border bg-slate-50 px-5 py-3.5">
                 <span className="text-sm font-bold text-foreground">{zoomed.title}</span>
                 <button
                   type="button"
                   onClick={() => setZoomed(null)}
                   aria-label="Close preview"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-foreground"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="relative h-[78vh] w-full bg-slate-100">
+              <div className="relative h-[78vh] w-full bg-slate-900">
                 <Image
                   src={assetUrl(zoomed.src)}
                   alt={zoomed.alt}
                   fill
-                  className="object-contain p-2"
+                  className="object-contain p-3"
                   sizes="100vw"
                 />
               </div>
