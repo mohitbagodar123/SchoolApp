@@ -86,3 +86,12 @@ Each module follows clean architecture layering:
   - **Async Side Effects**: Transactional Outbox (`IOutboxWriter`) rather than in-request blocking external calls.
   - **Flutter Client**: Feature-first structure, Riverpod state, `Drift` offline-first queue with UUIDv7 `op_id`, `design_system` tokens (`AppColors`, `AppTypography`), and `l10n` (`en`/`hi`).
 - **Guardian Skill & Agent**: Activate `.agents/skills/senior-code-guardian/SKILL.md` or invoke the `senior-code-guardian` subagent for design-pattern selection, architecture compliance checks, and pre-completion review of new code.
+
+---
+
+## 7. Play Store Release Reminder (PRs to `main`)
+
+- Whenever the user asks to create a PR for `main` (especially when `apps/school_app` or `packages/` changed), **remind them**:
+  1. Bump `version:` (`<versionName>+<versionCode>`, incrementing the `+N` build number) in `apps/school_app/pubspec.yaml` before merging if this will be a new Play Store release.
+  2. After merging to `main`, create and push a matching `v*` tag (e.g., `git tag v1.0.1 && git push origin v1.0.1`) so `.github/workflows/flutter.yml` builds and publishes the signed `app-release.aab` on GitHub Releases.
+  3. Download `app-release.aab` from the GitHub Release and upload it to Google Play Console (Internal testing / Production).
