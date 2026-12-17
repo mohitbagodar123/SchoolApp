@@ -9,7 +9,26 @@
       "client_info": {
         "mobilesdk_app_id": "1:192887246686:android:24be0caf3741743b8a89cf",
         "android_client_info": {
-          "package_name": "com.vidyalayaa.app"
+          "package_name": "com.vidyalaya.school_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAWdLSrl3cUgCvXoIx9nSgLn7VHcrVEweo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:192887246686:android:927d7cb2a209bdce8a89cf",
+        "android_client_info": {
+          "package_name": "com.vidyalayaa.schoolapp"
         }
       },
       "oauth_client": [],
