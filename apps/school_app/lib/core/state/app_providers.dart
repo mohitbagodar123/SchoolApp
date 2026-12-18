@@ -432,21 +432,26 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> _restoreSession() async {
     try {
       final token = await _tokenStorage.getAccessToken();
+      if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
       if (token == null || token.isEmpty) {
         await _clearCachedAuth();
+        if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
         state = const AuthState(isRestoring: false);
         return;
       }
 
       if (await isSessionIdleExpired()) {
+        if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
         await _tokenStorage.clearTokens();
         await _clearLastActive();
         await _clearCachedAuth();
+        if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
         state = const AuthState(isRestoring: false);
         return;
       }
 
       final cached = await _loadCachedAuth();
+      if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
       if (cached != null && cached.role != null) {
         state = cached;
         unawaited(_revalidateSessionInBackground());
@@ -456,6 +461,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final me = await _apiClient.getMe();
       final memberships = await _fetchMembershipsSafe();
       await recordActivity(force: true);
+      if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
       final restored = AuthState(
         isAuthenticated: true,
         isRestoring: false,
@@ -470,12 +476,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = restored;
       await _saveCachedAuth(restored);
     } catch (_) {
+      if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
       try {
         await _tokenStorage.clearTokens();
       } catch (_) {
         // Ignore storage errors (e.g. missing plugin in widget tests)
       }
       await _clearCachedAuth();
+      if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
       state = const AuthState(isRestoring: false);
     }
   }
