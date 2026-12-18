@@ -965,7 +965,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                             controller: _searchController,
                             decoration: InputDecoration(
                               prefixIcon: const Icon(Icons.search, size: 20),
-                              hintText: 'Search by student name, roll number, or invoice #',
+                              hintText: 'Search name, roll no, invoice #',
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               suffixIcon: _searchController.text.isNotEmpty

@@ -329,8 +329,8 @@ class _CertificateManagementScreenState
                               onSubmitted: (_) => _searchStudents(),
                               decoration: InputDecoration(
                                 prefixIcon: const Icon(Icons.search),
-                                hintText: _text('Name or admission number',
-                                    'नाम या प्रवेश संख्या'),
+                                hintText: _text('Name or adm. no.',
+                                    'नाम या प्रवेश सं.'),
                                 border: const OutlineInputBorder(),
                               ),
                             ),
@@ -361,13 +361,13 @@ class _CertificateManagementScreenState
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.06),
+                              color: context.primaryColor.withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(AppRadius.md),
                               border: Border.all(color: context.borderColor),
                             ),
                             child: Row(children: [
-                              const Icon(Icons.person_outline,
-                                  color: AppColors.primary),
+                              Icon(Icons.person_outline,
+                                  color: context.primaryColor),
                               const SizedBox(width: 10),
                               Expanded(
                                   child: Text(

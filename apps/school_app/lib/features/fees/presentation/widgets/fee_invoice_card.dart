@@ -22,23 +22,24 @@ class FeeInvoiceCard extends StatelessWidget {
     this.onPreviewReceipt,
   });
 
-  Color _getStatusColor(String status) {
+  Color _getStatusColor(BuildContext context, String status) {
     switch (status.toLowerCase()) {
       case 'paid':
-        return AppColors.success;
+        return context.isDarkMode ? const Color(0xFF34D399) : AppColors.success;
       case 'partial':
-        return AppColors.primary;
+        return context.primaryColor;
       case 'overdue':
-        return AppColors.error;
+        return context.isDarkMode ? const Color(0xFFF87171) : AppColors.error;
       default:
-        return AppColors.warning;
+        return context.isDarkMode ? const Color(0xFFFBBF24) : AppColors.warning;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final status = (invoice['status'] ?? 'Pending').toString();
-    final statusColor = _getStatusColor(status);
+    final statusColor = _getStatusColor(context, status);
+    final primaryColor = context.primaryColor;
     final net = (invoice['netAmount'] as num?)?.toDouble() ?? 0.0;
     final paid = (invoice['paidAmount'] as num?)?.toDouble() ?? 0.0;
     final balance = (invoice['balanceAmount'] as num?)?.toDouble() ?? 0.0;
@@ -83,13 +84,13 @@ class FeeInvoiceCard extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.08),
+                              color: primaryColor.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               invoice['className']?.toString() ?? 'Class',
                               style: AppTypography.bodySmall.copyWith(
-                                color: AppColors.primary,
+                                color: primaryColor,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 11,
                               ),

@@ -234,21 +234,30 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     final isHindi = l10n.isHindi;
     final assignedProxiesCount = _substitutions.where((s) => s.status == 'Assigned').length;
 
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
+
     return DefaultTabController(
       length: 3,
       child: Scaffold(
         backgroundColor: context.backgroundColor,
         appBar: AppBar(
           title: Text(
-            isHindi ? 'समय सारिणी एवं शिक्षक प्रतिस्थापन' : 'Timetable & Proxy Substitution',
+            isHindi
+                ? (isCompact ? 'समय सारिणी' : 'समय सारिणी एवं शिक्षक प्रतिस्थापन')
+                : (isCompact ? 'Timetable' : 'Timetable & Proxy Substitution'),
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            overflow: TextOverflow.ellipsis,
           ),
           actions: [
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: FilledButton.tonalIcon(
                 icon: const Icon(Icons.schedule_outlined, size: 18),
-                label: Text(isHindi ? 'सत्र एवं कालांश' : 'Setup Schedule'),
+                label: Text(
+                  isHindi
+                      ? (isCompact ? 'सेटिंग' : 'सत्र एवं कालांश')
+                      : (isCompact ? 'Setup' : 'Setup Schedule'),
+                ),
                 onPressed: _openScheduleConfig,
               ),
             ),
@@ -260,8 +269,10 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
             ),
           ],
           bottom: TabBar(
-            indicatorColor: AppColors.primary,
-            labelColor: AppColors.primary,
+            isScrollable: isCompact,
+            tabAlignment: isCompact ? TabAlignment.start : TabAlignment.fill,
+            indicatorColor: context.primaryColor,
+            labelColor: context.primaryColor,
             unselectedLabelColor: context.textSecondaryColor,
             labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             tabs: [
@@ -306,7 +317,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.meeting_room_outlined, color: AppColors.primary, size: 20),
+                                    Icon(Icons.meeting_room_outlined, color: context.primaryColor, size: 20),
                                     const SizedBox(width: AppSpacing.sm),
                                     Text(
                                       isHindi ? 'कक्षा चुनें:' : 'Classroom:',
@@ -371,17 +382,17 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 5),
                                   decoration: BoxDecoration(
-                                    color: AppColors.primary.withValues(alpha: 0.08),
+                                    color: context.primaryColor.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(AppRadius.pill),
                                   ),
                                   child: Text(
                                     isHindi
                                         ? '${_slots.length}/${_activeDays.length * _activePeriods.length} कालांश'
                                         : '${_slots.length}/${_activeDays.length * _activePeriods.length} slots',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: AppColors.primary,
+                                      color: context.primaryColor,
                                     ),
                                   ),
                                 ),

@@ -275,20 +275,34 @@ class _OmniSearchDialogState extends ConsumerState<OmniSearchDialog> {
 
               // Footer Bar with Keyboard Shortcuts
               Container(
+                width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
                   color: context.backgroundColor,
                   borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
                   border: Border(top: BorderSide(color: context.borderColor)),
                 ),
-                child: Row(
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    _buildShortcutHint(context, '↑↓', 'Navigate'),
-                    const SizedBox(width: 16),
-                    _buildShortcutHint(context, '↵', 'Open / Select'),
-                    const SizedBox(width: 16),
-                    _buildShortcutHint(context, 'ESC', 'Close'),
-                    const Spacer(),
+                    if (MediaQuery.sizeOf(context).width >= 520)
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: [
+                          _buildShortcutHint(context, '↑↓', 'Navigate'),
+                          _buildShortcutHint(context, '↵', 'Open'),
+                          _buildShortcutHint(context, 'ESC', 'Close'),
+                        ],
+                      )
+                    else
+                      const Text(
+                        'Tap a result to open',
+                        style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                      ),
                     const Text(
                       'Omni-Search Hub',
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted),

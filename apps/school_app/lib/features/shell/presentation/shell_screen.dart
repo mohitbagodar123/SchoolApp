@@ -266,7 +266,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
             titleSpacing: MediaQuery.sizeOf(context).width < 600 ? 0 : null,
             title: Row(
               children: [
-                Icon(Icons.school, color: AppColors.primary, size: MediaQuery.sizeOf(context).width < 600 ? 20 : 24),
+                Icon(Icons.school, color: context.primaryColor, size: MediaQuery.sizeOf(context).width < 600 ? 20 : 24),
                 SizedBox(width: MediaQuery.sizeOf(context).width < 600 ? 6 : 8),
                 Flexible(
                   child: Text(
@@ -282,15 +282,15 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
+                      color: context.primaryColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
                     child: Text(
                       isParent ? 'Parent' : (isTeacher ? 'Teacher' : 'Principal'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                        color: context.primaryColor,
                       ),
                     ),
                   ),
@@ -304,7 +304,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   tooltip: 'Search',
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
                   icon: const Icon(Icons.search, size: 20),
                   onPressed: () => OmniSearchDialog.show(context),
                 )
@@ -348,44 +348,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                     ),
                   ),
                 ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  minimumSize: const Size(32, 36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: () {
-                  ref.read(localeProvider.notifier).setLanguageCode(isHindi ? 'en' : 'hi');
-                },
-                child: Text(isHindi ? 'EN' : 'हिं'),
-              ),
-              IconButton(
-                tooltip: context.isDarkMode
-                    ? (isHindi ? 'लाइट मोड' : 'Switch to Light Mode')
-                    : (isHindi ? 'डार्क मोड' : 'Switch to Dark Mode'),
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
-                onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
-                icon: Icon(
-                  context.isDarkMode ? LucideIcons.sun : LucideIcons.moon,
-                  size: 19,
-                ),
-              ),
-              IconButton(
-                tooltip: isHindi ? 'सहायता' : 'Help',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
-                onPressed: () => HelpDrawer.show(context, currentRoute: location),
-                icon: const Icon(Icons.help_outline, size: 20),
-              ),
               IconButton(
                 tooltip: l10n.inboxTab,
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
                 onPressed: () => context.go('/inbox'),
                 icon: Badge(
                   isLabelVisible: unreadNotifications > 0,
@@ -401,32 +368,154 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   onSyncTap: _triggerSync,
                 ),
               ),
-              if (auth.memberships.length > 1)
+              if (MediaQuery.sizeOf(context).width < 600)
+                PopupMenuButton<String>(
+                  tooltip: isHindi ? 'और विकल्प' : 'More options',
+                  icon: const Icon(Icons.more_vert, size: 20),
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'lang':
+                        ref.read(localeProvider.notifier).setLanguageCode(isHindi ? 'en' : 'hi');
+                      case 'theme':
+                        ref.read(themeModeProvider.notifier).toggle();
+                      case 'help':
+                        HelpDrawer.show(context, currentRoute: location);
+                      case 'switch_school':
+                        _showSwitchSchoolDialog(context, auth);
+                      case 'change_pin':
+                        _showChangePinDialog(context);
+                      case 'logout':
+                        ref.read(authProvider.notifier).logout();
+                    }
+                  },
+                  itemBuilder: (ctx) => [
+                    PopupMenuItem(
+                      value: 'lang',
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.translate, size: 18),
+                        title: Text(isHindi ? 'Switch to English (EN)' : 'हिन्दी में बदलें (हिं)'),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'theme',
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(context.isDarkMode ? LucideIcons.sun : LucideIcons.moon, size: 18),
+                        title: Text(
+                          context.isDarkMode
+                              ? (isHindi ? 'लाइट मोड' : 'Light Mode')
+                              : (isHindi ? 'डार्क मोड' : 'Dark Mode'),
+                        ),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'help',
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.help_outline, size: 18),
+                        title: Text(isHindi ? 'सहायता' : 'Help'),
+                      ),
+                    ),
+                    if (auth.memberships.length > 1)
+                      const PopupMenuItem(
+                        value: 'switch_school',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.apartment_outlined, size: 18),
+                          title: Text('Switch school'),
+                        ),
+                      ),
+                    if (isParent)
+                      const PopupMenuItem(
+                        value: 'change_pin',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.pin_outlined, size: 18),
+                          title: Text('Change PIN'),
+                        ),
+                      ),
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: 'logout',
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.logout, size: 18, color: AppColors.error),
+                        title: Text(
+                          isHindi ? 'लॉग आउट' : 'Sign out',
+                          style: const TextStyle(color: AppColors.error),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              else ...[
+                TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    minimumSize: const Size(32, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () {
+                    ref.read(localeProvider.notifier).setLanguageCode(isHindi ? 'en' : 'hi');
+                  },
+                  child: Text(isHindi ? 'EN' : 'हिं'),
+                ),
                 IconButton(
-                  tooltip: 'Switch school',
+                  tooltip: context.isDarkMode
+                      ? (isHindi ? 'लाइट मोड' : 'Switch to Light Mode')
+                      : (isHindi ? 'डार्क मोड' : 'Switch to Dark Mode'),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
-                  icon: const Icon(Icons.apartment_outlined, size: 20),
-                  onPressed: () => _showSwitchSchoolDialog(context, auth),
+                  onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
+                  icon: Icon(
+                    context.isDarkMode ? LucideIcons.sun : LucideIcons.moon,
+                    size: 19,
+                  ),
                 ),
-              if (isParent)
                 IconButton(
-                  tooltip: 'Change PIN',
+                  tooltip: isHindi ? 'सहायता' : 'Help',
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
-                  icon: const Icon(Icons.pin_outlined, size: 20),
-                  onPressed: () => _showChangePinDialog(context),
+                  onPressed: () => HelpDrawer.show(context, currentRoute: location),
+                  icon: const Icon(Icons.help_outline, size: 20),
                 ),
-              IconButton(
-                tooltip: 'Sign out',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
-                icon: const Icon(Icons.logout, size: 20),
-                onPressed: () => ref.read(authProvider.notifier).logout(),
-              ),
+                if (auth.memberships.length > 1)
+                  IconButton(
+                    tooltip: 'Switch school',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                    icon: const Icon(Icons.apartment_outlined, size: 20),
+                    onPressed: () => _showSwitchSchoolDialog(context, auth),
+                  ),
+                if (isParent)
+                  IconButton(
+                    tooltip: 'Change PIN',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                    icon: const Icon(Icons.pin_outlined, size: 20),
+                    onPressed: () => _showChangePinDialog(context),
+                  ),
+                IconButton(
+                  tooltip: 'Sign out',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                  icon: const Icon(Icons.logout, size: 20),
+                  onPressed: () => ref.read(authProvider.notifier).logout(),
+                ),
+              ],
             ],
           ),
           body: subNavItems.isEmpty

@@ -253,7 +253,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                       if (submittedCount > 0)
                         _AlertBanner(
-                          color: AppColors.primary,
+                          color: context.primaryColor,
                           icon: Icons.verified_outlined,
                           title: text(
                             '$submittedCount Mark Sheet(s) Awaiting Approval',
@@ -337,7 +337,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           value: deliveryPct,
                           subtitle: deliverySub,
                           icon: Icons.campaign_outlined,
-                          accentColor: AppColors.primary,
+                          accentColor: context.primaryColor,
                           onTap: () => context.go('/inbox'),
                         ),
                         _KpiCard(
@@ -389,7 +389,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     _QuickAction(
                       icon: Icons.article_outlined,
                       label: text('Issue Certificate', 'प्रमाण पत्र'),
-                      color: AppColors.primary,
+                      color: context.primaryColor,
                       onTap: () => context.go('/certificates'),
                     ),
                     _QuickAction(
@@ -407,13 +407,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     _QuickAction(
                       icon: Icons.verified_outlined,
                       label: text('Approve Marks', 'अंक अनुमोदन'),
-                      color: AppColors.primary,
+                      color: context.primaryColor,
                       onTap: () => context.go('/marks/approval'),
                     ),
                     _QuickAction(
                       icon: Icons.search,
-                      label: text('All Tools (Ctrl+K)', 'सभी टूल (Ctrl+K)'),
-                      color: AppColors.textSecondary,
+                      label: MediaQuery.sizeOf(context).width < 768
+                          ? text('All Tools', 'सभी टूल')
+                          : text('All Tools (Ctrl+K)', 'सभी टूल (Ctrl+K)'),
+                      color: context.textSecondaryColor,
                       onTap: () => OmniSearchDialog.show(context),
                     ),
                   ],
@@ -464,7 +466,7 @@ class _AlertBanner extends StatelessWidget {
               children: [
                 Text(title, style: AppTypography.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+                Text(subtitle, style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor)),
               ],
             ),
           ),
@@ -647,7 +649,7 @@ class _SchoolSnapshotStrip extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.groups_outlined, size: 18, color: AppColors.primary),
+                            Icon(Icons.groups_outlined, size: 18, color: context.primaryColor),
                             const SizedBox(width: AppSpacing.sm),
                             Text(
                               _t('School Strength', 'विद्यालय संख्या'),
@@ -662,7 +664,7 @@ class _SchoolSnapshotStrip extends StatelessWidget {
                               child: _MiniMetric(
                                 label: _t('Students', 'विद्यार्थी'),
                                 value: '$totalStudents',
-                                color: AppColors.primary,
+                                color: context.primaryColor,
                               ),
                             ),
                             Expanded(
@@ -960,7 +962,7 @@ class _AnalyticsCardShell extends StatelessWidget {
                     style: AppTypography.titleMedium.copyWith(
                       color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
                     ),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -1475,7 +1477,7 @@ class _MarkSheetPipelineCard extends StatelessWidget {
 
     return _AnalyticsCardShell(
       icon: Icons.verified_outlined,
-      iconColor: AppColors.primary,
+      iconColor: context.primaryColor,
       title: isHindi ? 'परीक्षा व अंकतालिका प्रगति' : 'Exam & Mark Sheet Pipeline',
       actionLabel: isHindi ? 'अनुमोदन' : 'Approve',
       onAction: () => context.go('/marks/approval'),
@@ -1588,7 +1590,7 @@ class _CircularDeliveryCard extends StatelessWidget {
 
     return _AnalyticsCardShell(
       icon: Icons.campaign_outlined,
-      iconColor: AppColors.primary,
+      iconColor: context.primaryColor,
       title: isHindi ? 'सूचना वितरण स्वास्थ्य' : 'Circular Delivery Health',
       actionLabel: isHindi ? 'इनबॉक्स' : 'Inbox',
       onAction: () => context.go('/inbox'),
@@ -1704,52 +1706,67 @@ class _QuickActionsBar extends StatelessWidget {
     final cardColor = isDark ? AppColors.darkCard : AppColors.card;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
 
-    return Wrap(
-      spacing: AppSpacing.md,
-      runSpacing: AppSpacing.md,
-      children: actions
-          .map(
-            (action) => Material(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: InkWell(
-                onTap: action.onTap,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.md,
-                  ),
-                  decoration: BoxDecoration(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isMobile = constraints.maxWidth < 600;
+        final tileWidth = isMobile ? (constraints.maxWidth - AppSpacing.sm) / 2 : null;
+
+        return Wrap(
+          spacing: isMobile ? AppSpacing.sm : AppSpacing.md,
+          runSpacing: isMobile ? AppSpacing.sm : AppSpacing.md,
+          children: actions
+              .map(
+                (action) => SizedBox(
+                  width: tileWidth,
+                  child: Material(
+                    color: cardColor,
                     borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
+                    child: InkWell(
+                      onTap: action.onTap,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isMobile ? AppSpacing.md : AppSpacing.lg,
+                          vertical: AppSpacing.md,
+                        ),
                         decoration: BoxDecoration(
-                          color: action.color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          border: Border.all(color: borderColor),
                         ),
-                        child: Icon(action.icon, size: 18, color: action.color),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        action.label,
-                        style: AppTypography.bodyMedium.copyWith(
-                          fontWeight: FontWeight.w600,
+                        child: Row(
+                          mainAxisSize: isMobile ? MainAxisSize.max : MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: action.color.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(AppRadius.sm),
+                              ),
+                              child: Icon(action.icon, size: 18, color: action.color),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Flexible(
+                              child: Text(
+                                action.label,
+                                style: AppTypography.bodyMedium.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: isMobile ? 13 : null,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
-          )
-          .toList(),
+              )
+              .toList(),
+        );
+      },
     );
   }
 }

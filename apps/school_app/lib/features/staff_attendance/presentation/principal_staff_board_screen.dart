@@ -183,6 +183,8 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
         title: const Text('Staff Presence & Approvals'),
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: MediaQuery.sizeOf(context).width < 600,
+          tabAlignment: MediaQuery.sizeOf(context).width < 600 ? TabAlignment.start : TabAlignment.fill,
           tabs: [
             const Tab(text: 'Daily Board'),
             Tab(text: 'Overrides (${_overrides.length})'),
@@ -222,12 +224,12 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            _StatChip('Present', _board!['presentCount'], AppColors.success),
-                            _StatChip('Late', _board!['lateCount'], AppColors.warning),
-                            _StatChip('Half-Day', _board!['halfDayCount'], Colors.orange),
-                            _StatChip('On Leave', _board!['onLeaveCount'], Colors.blue),
-                            _StatChip('Absent', _board!['absentCount'], AppColors.error),
-                            _StatChip('Pending', _board!['pendingReviewCount'], Colors.purple),
+                            _StatChip('Present', _board!['presentCount'], context.isDarkMode ? const Color(0xFF34D399) : AppColors.success),
+                            _StatChip('Late', _board!['lateCount'], context.isDarkMode ? const Color(0xFFFBBF24) : AppColors.warning),
+                            _StatChip('Half-Day', _board!['halfDayCount'], context.isDarkMode ? const Color(0xFFFB923C) : Colors.orange),
+                            _StatChip('On Leave', _board!['onLeaveCount'], context.primaryColor),
+                            _StatChip('Absent', _board!['absentCount'], context.isDarkMode ? const Color(0xFFF87171) : AppColors.error),
+                            _StatChip('Pending', _board!['pendingReviewCount'], context.isDarkMode ? const Color(0xFFC084FC) : Colors.purple),
                           ],
                         ),
                       ),
@@ -240,19 +242,43 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
                           final resolvedPhoto = ref.read(apiClientProvider).resolveMediaUrl(s['photoUrl']?.toString());
                           final name = s['fullName']?.toString() ?? '';
                           return Card(
-                            child: ListTile(
-                              leading: ProfileAvatar(
-                                resolvedPhotoUrl: resolvedPhoto,
-                                fallbackText: ProfileAvatar.initialsFromName(name),
-                                radius: 20,
-                              ),
-                              title: Text('$name (${s['employeeCode']})'),
-                              subtitle: Text('${s['role']} • Status: ${s['status']}'),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              child: Row(
                                 children: [
+                                  ProfileAvatar(
+                                    resolvedPhotoUrl: resolvedPhoto,
+                                    fallbackText: ProfileAvatar.initialsFromName(name),
+                                    radius: 20,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          name,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 15,
+                                            color: context.textPrimaryColor,
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${s['employeeCode']} • ${s['role']} • ${s['status']}',
+                                          style: TextStyle(fontSize: 12, color: context.textSecondaryColor),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                   IconButton(
-                                    icon: const Icon(Icons.draw_outlined),
+                                    icon: const Icon(Icons.draw_outlined, size: 20),
+                                    visualDensity: VisualDensity.compact,
                                     tooltip: 'Set Digital Signature',
                                     onPressed: () async {
                                       final staffId = s['staffId']?.toString();
@@ -275,7 +301,8 @@ class _PrincipalStaffBoardScreenState extends ConsumerState<PrincipalStaffBoardS
                                     },
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.edit),
+                                    icon: const Icon(Icons.edit_outlined, size: 20),
+                                    visualDensity: VisualDensity.compact,
                                     tooltip: 'Manual Override',
                                     onPressed: () => _manualMarkDialog(s),
                                   ),

@@ -276,15 +276,28 @@ class _TimetableScheduleConfigDialogState
   Widget build(BuildContext context) {
     final isHindi = VidyalayaLocalizations.of(context).isHindi;
     final selectedProfile = _profiles.where((p) => p.id == _selectedId).firstOrNull;
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
 
     return AlertDialog(
+      insetPadding: isCompact
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 16)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      titlePadding: isCompact
+          ? const EdgeInsets.fromLTRB(16, 14, 8, 8)
+          : null,
+      contentPadding: isCompact
+          ? const EdgeInsets.fromLTRB(16, 8, 16, 8)
+          : null,
       title: Row(
         children: [
-          const Icon(Icons.schedule_outlined, color: AppColors.primary),
+          Icon(Icons.schedule_outlined, color: context.primaryColor),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
-              isHindi ? 'समय-सारणी एवं सत्र विन्यास' : 'Configure Timetable & Sessions',
+              isHindi
+                  ? 'समय-सारणी एवं सत्र विन्यास'
+                  : (isCompact ? 'Timetable & Sessions' : 'Configure Timetable & Sessions'),
+              style: isCompact ? const TextStyle(fontSize: 17, fontWeight: FontWeight.bold) : null,
             ),
           ),
           IconButton(
@@ -294,8 +307,8 @@ class _TimetableScheduleConfigDialogState
         ],
       ),
       content: SizedBox(
-        width: 720,
-        height: 540,
+        width: isCompact ? double.maxFinite : 720,
+        height: isCompact ? MediaQuery.sizeOf(context).height * 0.72 : 540,
         child: Form(
           key: _formKey,
           child: Column(
@@ -331,47 +344,80 @@ class _TimetableScheduleConfigDialogState
                 child: ListView(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: TextFormField(
-                            controller: _nameCtrl,
-                            validator: (v) =>
-                                (v == null || v.trim().isEmpty) ? 'Required' : null,
-                            decoration: InputDecoration(
-                              labelText: isHindi ? 'सत्र का नाम *' : 'Session Name *',
-                              hintText: 'e.g., Summer Morning Session',
-                              border: const OutlineInputBorder(),
-                              isDense: true,
+                    if (isCompact) ...[
+                      TextFormField(
+                        controller: _nameCtrl,
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                        decoration: InputDecoration(
+                          labelText: isHindi ? 'सत्र का नाम *' : 'Session Name *',
+                          hintText: 'e.g., Summer Morning Session',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('sessionType_$_sessionType'),
+                        initialValue: _sessionType,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: isHindi ? 'प्रकार' : 'Session Type',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'Regular', child: Text('Regular')),
+                          DropdownMenuItem(
+                              value: 'Morning', child: Text('Morning / Summer')),
+                          DropdownMenuItem(value: 'Custom', child: Text('Custom')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _sessionType = v);
+                        },
+                      ),
+                    ] else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: TextFormField(
+                              controller: _nameCtrl,
+                              validator: (v) =>
+                                  (v == null || v.trim().isEmpty) ? 'Required' : null,
+                              decoration: InputDecoration(
+                                labelText: isHindi ? 'सत्र का नाम *' : 'Session Name *',
+                                hintText: 'e.g., Summer Morning Session',
+                                border: const OutlineInputBorder(),
+                                isDense: true,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            key: ValueKey('sessionType_$_sessionType'),
-                            initialValue: _sessionType,
-                            isExpanded: true,
-                            decoration: InputDecoration(
-                              labelText: isHindi ? 'प्रकार' : 'Session Type',
-                              border: const OutlineInputBorder(),
-                              isDense: true,
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              key: ValueKey('sessionType_$_sessionType'),
+                              initialValue: _sessionType,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: isHindi ? 'प्रकार' : 'Session Type',
+                                border: const OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                              items: const [
+                                DropdownMenuItem(value: 'Regular', child: Text('Regular')),
+                                DropdownMenuItem(
+                                    value: 'Morning', child: Text('Morning / Summer')),
+                                DropdownMenuItem(value: 'Custom', child: Text('Custom')),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) setState(() => _sessionType = v);
+                              },
                             ),
-                            items: const [
-                              DropdownMenuItem(value: 'Regular', child: Text('Regular')),
-                              DropdownMenuItem(
-                                  value: 'Morning', child: Text('Morning / Summer')),
-                              DropdownMenuItem(value: 'Custom', child: Text('Custom')),
-                            ],
-                            onChanged: (v) {
-                              if (v != null) setState(() => _sessionType = v);
-                            },
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                     const SizedBox(height: AppSpacing.sm),
                     Wrap(
                       spacing: AppSpacing.sm,
@@ -479,6 +525,9 @@ class _TimetableScheduleConfigDialogState
 
   Widget _buildPeriodEditorRow(int index, bool isHindi) {
     final p = _periods[index];
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
+    final primaryColor = context.primaryColor;
+
     return Card(
       key: ObjectKey(p),
       elevation: 0,
@@ -490,18 +539,19 @@ class _TimetableScheduleConfigDialogState
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 CircleAvatar(
                   radius: 14,
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                  backgroundColor: primaryColor.withValues(alpha: 0.14),
                   child: Text(
                     '${index + 1}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                      color: primaryColor,
                     ),
                   ),
                 ),
@@ -517,22 +567,25 @@ class _TimetableScheduleConfigDialogState
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                OutlinedButton(
-                  onPressed: () => _pickTime(p.startTime, (v) => p.startTime = v),
-                  child: Text(p.startTime),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: Text('–'),
-                ),
-                OutlinedButton(
-                  onPressed: () => _pickTime(p.endTime, (v) => p.endTime = v),
-                  child: Text(p.endTime),
-                ),
+                if (!isCompact) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  OutlinedButton(
+                    onPressed: () => _pickTime(p.startTime, (v) => p.startTime = v),
+                    child: Text(p.startTime),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    child: Text('–'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => _pickTime(p.endTime, (v) => p.endTime = v),
+                    child: Text(p.endTime),
+                  ),
+                ],
                 const SizedBox(width: AppSpacing.xs),
                 IconButton(
                   tooltip: isHindi ? 'अवकाश जोड़ें' : 'Toggle break after',
+                  visualDensity: VisualDensity.compact,
                   icon: Icon(
                     p.hasBreakAfter ? Icons.free_breakfast : Icons.free_breakfast_outlined,
                     color: p.hasBreakAfter ? AppColors.secondary : context.textSecondaryColor,
@@ -543,48 +596,99 @@ class _TimetableScheduleConfigDialogState
                 if (_periods.length > 1)
                   IconButton(
                     tooltip: 'Remove period',
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.error),
                     onPressed: () => setState(() => _periods.removeAt(index)),
                   ),
               ],
             ),
+            if (isCompact) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Padding(
+                padding: const EdgeInsets.only(left: 36),
+                child: Wrap(
+                  spacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      ),
+                      onPressed: () => _pickTime(p.startTime, (v) => p.startTime = v),
+                      child: Text(p.startTime),
+                    ),
+                    const Text('–'),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      ),
+                      onPressed: () => _pickTime(p.endTime, (v) => p.endTime = v),
+                      child: Text(p.endTime),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (p.hasBreakAfter) ...[
               const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  const SizedBox(width: 36),
-                  Expanded(
-                    child: TextFormField(
-                      initialValue: p.breakLabel,
-                      onChanged: (v) => p.breakLabel = v,
-                      decoration: const InputDecoration(
-                        labelText: 'Break Label',
-                        isDense: true,
-                        border: OutlineInputBorder(),
+              Padding(
+                padding: const EdgeInsets.only(left: 36),
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: isCompact ? double.infinity : 180,
+                      child: TextFormField(
+                        initialValue: p.breakLabel,
+                        onChanged: (v) => p.breakLabel = v,
+                        decoration: const InputDecoration(
+                          labelText: 'Break Label',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  OutlinedButton(
-                    onPressed: () =>
-                        _pickTime(p.breakStartTime, (v) => p.breakStartTime = v),
-                    child: Text(p.breakStartTime),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
-                    child: Text('–'),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => _pickTime(p.breakEndTime, (v) => p.breakEndTime = v),
-                    child: Text(p.breakEndTime),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  FilterChip(
-                    label: const Text('Lunch'),
-                    selected: p.isLunchBreak,
-                    onSelected: (v) => setState(() => p.isLunchBreak = v),
-                  ),
-                ],
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        OutlinedButton(
+                          style: isCompact
+                              ? OutlinedButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                )
+                              : null,
+                          onPressed: () =>
+                              _pickTime(p.breakStartTime, (v) => p.breakStartTime = v),
+                          child: Text(p.breakStartTime),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 4),
+                          child: Text('–'),
+                        ),
+                        OutlinedButton(
+                          style: isCompact
+                              ? OutlinedButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                )
+                              : null,
+                          onPressed: () => _pickTime(p.breakEndTime, (v) => p.breakEndTime = v),
+                          child: Text(p.breakEndTime),
+                        ),
+                      ],
+                    ),
+                    FilterChip(
+                      label: const Text('Lunch'),
+                      selected: p.isLunchBreak,
+                      onSelected: (v) => setState(() => p.isLunchBreak = v),
+                    ),
+                  ],
+                ),
               ),
             ],
           ],

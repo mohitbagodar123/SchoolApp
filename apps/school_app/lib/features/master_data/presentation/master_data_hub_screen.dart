@@ -94,8 +94,10 @@ class _MasterDataHubScreenState extends ConsumerState<MasterDataHubScreen> {
             ),
           ],
           bottom: TabBar(
-            indicatorColor: AppColors.primary,
-            labelColor: AppColors.primary,
+            isScrollable: MediaQuery.sizeOf(context).width < 600,
+            tabAlignment: MediaQuery.sizeOf(context).width < 600 ? TabAlignment.start : TabAlignment.fill,
+            indicatorColor: context.primaryColor,
+            labelColor: context.primaryColor,
             unselectedLabelColor: context.textSecondaryColor,
             labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             tabs: [

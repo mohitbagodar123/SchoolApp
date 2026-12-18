@@ -411,12 +411,12 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                             decoration: BoxDecoration(
-                                              color: AppColors.primary.withValues(alpha: 0.1),
+                                              color: context.primaryColor.withValues(alpha: 0.14),
                                               borderRadius: BorderRadius.circular(8),
                                             ),
                                             child: Text(
                                               'Roll #$rollNo',
-                                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.primaryColor),
                                             ),
                                           ),
                                         ],
@@ -527,7 +527,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                                 const SizedBox(height: 16),
                                 Row(
                                   children: [
-                                    Expanded(child: _MetricItem(label: 'Total Sessions', value: '$_totalDays', color: AppColors.primary)),
+                                    Expanded(child: _MetricItem(label: 'Total Sessions', value: '$_totalDays', color: context.primaryColor)),
                                     Expanded(child: _MetricItem(label: 'Present', value: '$_presentDays', color: AppColors.success)),
                                     Expanded(child: _MetricItem(label: 'Absent', value: '$_absentDays', color: AppColors.error)),
                                     Expanded(child: _MetricItem(label: 'Late', value: '$_lateDays', color: AppColors.warning)),

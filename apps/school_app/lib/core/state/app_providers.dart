@@ -19,6 +19,13 @@ String resolveDefaultApiBaseUrl() {
     return configured;
   }
 
+  if (kIsWeb) {
+    final host = Uri.base.host;
+    if (host == 'localhost' || host == '127.0.0.1') {
+      return 'http://localhost:5000';
+    }
+  }
+
   if (kReleaseMode) {
     return 'https://api.vidyalaya.local';
   }

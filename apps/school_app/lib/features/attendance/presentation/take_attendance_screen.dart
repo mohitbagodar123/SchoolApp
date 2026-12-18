@@ -646,7 +646,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
                 _buildSummaryBadge(
                   label: l10n.isHindi ? 'कुल' : 'Total',
                   count: _roster.length,
-                  color: AppColors.primary,
+                  color: context.primaryColor,
                   icon: Icons.group,
                 ),
               ],
@@ -657,10 +657,10 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
           // Instructions & Cutoff Banner
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppColors.primary.withValues(alpha: 0.04),
+            color: context.primaryColor.withValues(alpha: 0.06),
             child: Row(
               children: [
-                const Icon(Icons.info_outline, size: 16, color: AppColors.primary),
+                Icon(Icons.info_outline, size: 16, color: context.primaryColor),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -786,6 +786,9 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
         break;
     }
 
+    final isCompact = MediaQuery.sizeOf(context).width < 480;
+    final primaryColor = context.primaryColor;
+
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -795,50 +798,80 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
         ),
       ),
       color: student.status == AttendanceStatusState.absent ? AppColors.error.withValues(alpha: 0.04) : context.surfaceColor,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: () {
           context.push(
             '/attendance/history?name=${Uri.encodeComponent(student.name)}&adm=${Uri.encodeComponent(student.admissionNumber)}&roll=${student.rollNumber}',
           );
         },
-        leading: ProfileAvatar(
-          resolvedPhotoUrl:
-              ref.read(apiClientProvider).resolveMediaUrl(student.photoUrl),
-          fallbackText: ProfileAvatar.initialsFromName(student.name),
-          radius: 20,
-        ),
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(child: Text(student.name, style: AppTypography.titleMedium)),
-            const SizedBox(width: 4),
-            const Icon(Icons.info_outline, size: 16, color: AppColors.primary),
-          ],
-        ),
-        subtitle: Text('Adm: ${student.admissionNumber} • Tap for history', style: AppTypography.bodySmall),
-        trailing: InkWell(
-          onTap: () => _cycleStatus(student),
-          borderRadius: BorderRadius.circular(20),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: badgeColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: badgeColor, width: 1.5),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(badgeIcon, size: 16, color: badgeColor),
-                const SizedBox(width: 4),
-                Text(
-                  badgeText,
-                  style: AppTypography.labelLarge.copyWith(color: badgeColor, fontWeight: FontWeight.bold),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 16, vertical: 10),
+          child: Row(
+            children: [
+              ProfileAvatar(
+                resolvedPhotoUrl:
+                    ref.read(apiClientProvider).resolveMediaUrl(student.photoUrl),
+                fallbackText: ProfileAvatar.initialsFromName(student.name),
+                radius: isCompact ? 18 : 20,
+              ),
+              SizedBox(width: isCompact ? 10 : 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            student.name,
+                            style: AppTypography.titleMedium.copyWith(color: context.textPrimaryColor),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Icons.info_outline, size: 15, color: primaryColor),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Adm: ${student.admissionNumber}',
+                      style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: () => _cycleStatus(student),
+                borderRadius: BorderRadius.circular(20),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: EdgeInsets.symmetric(horizontal: isCompact ? 10 : 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: badgeColor, width: 1.5),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(badgeIcon, size: 15, color: badgeColor),
+                      const SizedBox(width: 4),
+                      Text(
+                        badgeText,
+                        style: AppTypography.labelLarge.copyWith(
+                          color: badgeColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: isCompact ? 12 : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

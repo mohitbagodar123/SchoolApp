@@ -554,11 +554,11 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                   InkWell(
                     onTap: () => _openAllocation(staff),
                     borderRadius: BorderRadius.circular(4),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       child: Text(
                         '+ Add Allocation',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.primaryColor),
                       ),
                     ),
                   ),
@@ -600,9 +600,11 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                             ),
                           ),
                         ],
-                        Text(
-                          '$sectionLabel ($subjectLabel)',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.textPrimaryColor),
+                        Flexible(
+                          child: Text(
+                            '$sectionLabel ($subjectLabel)',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.textPrimaryColor),
+                          ),
                         ),
                         const SizedBox(width: 6),
                         InkWell(
@@ -620,11 +622,11 @@ class _StaffTabViewState extends ConsumerState<StaffTabView> {
                 onPressed: () => _openAllocation(staff),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  side: const BorderSide(color: AppColors.primary),
+                  side: BorderSide(color: context.primaryColor),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
-                icon: const Icon(Icons.assignment_ind_outlined, size: 16, color: AppColors.primary),
-                label: const Text('Allocate Class / Subject', style: TextStyle(fontSize: 12, color: AppColors.primary)),
+                icon: Icon(Icons.assignment_ind_outlined, size: 16, color: context.primaryColor),
+                label: Text('Allocate Class / Subject', style: TextStyle(fontSize: 12, color: context.primaryColor)),
               ),
             ],
           ],
