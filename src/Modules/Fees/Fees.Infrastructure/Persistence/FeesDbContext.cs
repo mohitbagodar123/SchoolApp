@@ -97,6 +97,7 @@ public class FeesDbContext : DbContext, IFeesDbContext
                 .IsUnique()
                 .HasFilter("\"ProviderTransactionId\" IS NOT NULL");
             b.HasIndex(p => new { p.TenantId, p.StudentId, p.Status });
+            b.HasIndex(p => new { p.TenantId, p.Status });
             b.Property(p => p.Amount).HasPrecision(10, 2);
             b.Property(p => p.RowVersion).IsRowVersion();
             b.Property(p => p.Method).HasConversion<string>().HasMaxLength(30).IsRequired();
@@ -107,6 +108,7 @@ public class FeesDbContext : DbContext, IFeesDbContext
             b.Property(p => p.ReceiptNumber).HasMaxLength(64);
             b.Property(p => p.VerificationHash).HasMaxLength(64);
             b.Property(p => p.Notes).HasMaxLength(500);
+            b.Property(p => p.RejectionReason).HasMaxLength(500);
             b.HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
         });
 

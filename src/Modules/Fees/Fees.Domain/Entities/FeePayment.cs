@@ -23,6 +23,10 @@ public class FeePayment : TenantEntity
     public DateTimeOffset? PaidAt { get; private set; }
     public Guid? CollectedByUserId { get; private set; }
     public string? Notes { get; private set; }
+    public DateTimeOffset? SubmittedAt { get; private set; }
+    public Guid? VerifiedByUserId { get; private set; }
+    public DateTimeOffset? VerifiedAt { get; private set; }
+    public string? RejectionReason { get; private set; }
 
     internal static FeePayment CreatePending(
         Guid tenantId,
@@ -106,6 +110,81 @@ public class FeePayment : TenantEntity
         VerificationHash = verificationHash.Trim();
         PaidAt = paidAt;
         UpdatedAt = paidAt;
+    }
+
+    public void SubmitUtr(string utrNumber, string? notes, DateTimeOffset submittedAt)
+    {
+        if (Method != PaymentMethod.UpiIntent)
+        {
+            throw new InvalidOperationException("UTR can only be submitted for UPI intent payments.");
+        }
+
+        if (Status != PaymentStatus.Pending)
+        {
+            throw new InvalidOperationException("UTR can only be submitted for pending UPI payments.");
+        }
+
+        var normalizedUtr = utrNumber.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(normalizedUtr))
+        {
+            throw new ArgumentException("UTR number is required.", nameof(utrNumber));
+        }
+
+        ProviderTransactionId = normalizedUtr;
+        Status = PaymentStatus.PendingVerification;
+        SubmittedAt = submittedAt;
+        if (!string.IsNullOrWhiteSpace(notes))
+        {
+            Notes = notes.Trim();
+        }
+        UpdatedAt = submittedAt;
+    }
+
+    public void ApproveUpi(
+        Guid verifiedByUserId,
+        string receiptNumber,
+        string verificationHash,
+        DateTimeOffset approvedAt)
+    {
+        if (Status != PaymentStatus.PendingVerification)
+        {
+            throw new InvalidOperationException("Only payments pending verification can be approved.");
+        }
+
+        if (string.IsNullOrWhiteSpace(ProviderTransactionId))
+        {
+            throw new InvalidOperationException("Cannot approve UPI payment without a submitted UTR.");
+        }
+
+        VerifiedByUserId = verifiedByUserId;
+        VerifiedAt = approvedAt;
+        RejectionReason = null;
+        MarkSucceeded(ProviderTransactionId, receiptNumber, verificationHash, approvedAt);
+    }
+
+    public void RejectUpi(
+        Guid rejectedByUserId,
+        string reason,
+        DateTimeOffset rejectedAt)
+    {
+        if (Status != PaymentStatus.PendingVerification)
+        {
+            throw new InvalidOperationException("Only payments pending verification can be rejected.");
+        }
+
+        var trimmedReason = string.IsNullOrWhiteSpace(reason) ? "UTR verification failed" : reason.Trim();
+        var rejectedUtr = ProviderTransactionId;
+
+        VerifiedByUserId = rejectedByUserId;
+        VerifiedAt = rejectedAt;
+        RejectionReason = trimmedReason;
+        // Clear ProviderTransactionId so the unique index does not block a corrected retry.
+        ProviderTransactionId = null;
+        Status = PaymentStatus.Failed;
+        Notes = string.IsNullOrWhiteSpace(rejectedUtr)
+            ? $"Rejected: {trimmedReason}"
+            : $"Rejected UTR {rejectedUtr}: {trimmedReason}";
+        UpdatedAt = rejectedAt;
     }
 
     public void MarkFailed(string? reason, DateTimeOffset at)

@@ -17,6 +17,7 @@ import 'widgets/fee_executive_summary.dart';
 import 'widgets/fee_invoice_card.dart';
 import 'widgets/fee_structure_editor_dialog.dart';
 import 'widgets/fee_structures_tab_view.dart';
+import 'widgets/upi_approvals_tab.dart';
 import 'widgets/upi_payment_dialog.dart';
 
 class FeesScreen extends ConsumerStatefulWidget {
@@ -43,6 +44,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
   List<Map<String, dynamic>> _structures = [];
   List<ClassRoomItem> _classes = [];
   List<Map<String, dynamic>> _academicYears = [];
+  List<Map<String, dynamic>> _pendingUpiVerifications = [];
   bool _loading = true;
   Object? _loadError;
 
@@ -171,6 +173,10 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
           api.getAcademicYears().catchError((_) => <dynamic>[])
         else
           Future.value(<dynamic>[]),
+        if (canManage)
+          api.getPendingUpiVerifications().catchError((_) => <dynamic>[])
+        else
+          Future.value(<dynamic>[]),
       ]);
 
       if (!mounted) return;
@@ -185,6 +191,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
             .map(ClassRoomItem.fromJson)
             .toList();
         _academicYears = (results[5] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _pendingUpiVerifications = (results[6] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         _loading = false;
       });
     } catch (e) {
@@ -453,49 +460,135 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     try {
       final api = ref.read(apiClientProvider);
       final res = await api.initiateUpiPayment(inv['id'].toString(), amount: balance);
+      final paymentId = res['paymentId']?.toString() ?? '';
       final upiUri = res['upiIntentUri'] as String? ?? 'upi://pay';
       final merchantRef = res['merchantTransactionRef'] as String? ?? 'TXN';
       final amount = (res['amount'] as num?)?.toDouble() ?? balance;
-      final auth = ref.read(authProvider);
-      final tenantId = GuidOrNull(auth.tenantId) ?? GuidOrNull(_demoTenantId)!;
 
       if (!mounted) return;
-      UpiPaymentDialog.show(
-        context: context,
-        invoice: inv,
+      await _openUpiDialog(
+        inv,
+        paymentId: paymentId,
         upiUri: upiUri,
         merchantRef: merchantRef,
         amount: amount,
-        onSimulateSuccess: kDebugMode
-            ? () async {
-                try {
-                  await api.confirmDevUpiPayment(
-                    tenantId: tenantId,
-                    merchantTransactionRef: merchantRef,
-                    amount: amount,
-                  );
-                  await _loadData();
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('UPI Payment succeeded and verified!'), backgroundColor: AppColors.success),
-                  );
-                } catch (e) {
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to verify UPI payment.')),
-                      backgroundColor: AppColors.error,
-                    ),
-                  );
-                }
-              }
-            : null,
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to initiate UPI payment.')),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _resumePendingUpi(Map<String, dynamic> inv, Map<String, dynamic> pendingPayment) async {
+    final paymentId = pendingPayment['id']?.toString() ?? '';
+    final upiUri = pendingPayment['upiIntentUri'] as String? ?? 'upi://pay';
+    final merchantRef = pendingPayment['merchantTransactionRef'] as String? ?? 'TXN';
+    final amount = (pendingPayment['amount'] as num?)?.toDouble() ??
+        (inv['balanceAmount'] as num?)?.toDouble() ??
+        0.0;
+    if (paymentId.isEmpty) return;
+
+    await _openUpiDialog(
+      inv,
+      paymentId: paymentId,
+      upiUri: upiUri,
+      merchantRef: merchantRef,
+      amount: amount,
+    );
+  }
+
+  Future<void> _openUpiDialog(
+    Map<String, dynamic> inv, {
+    required String paymentId,
+    required String upiUri,
+    required String merchantRef,
+    required double amount,
+  }) async {
+    final api = ref.read(apiClientProvider);
+    final auth = ref.read(authProvider);
+    final tenantId = GuidOrNull(auth.tenantId) ?? GuidOrNull(_demoTenantId)!;
+
+    await UpiPaymentDialog.show(
+      context: context,
+      invoice: inv,
+      upiUri: upiUri,
+      merchantRef: merchantRef,
+      amount: amount,
+      onSubmitUtr: (utrNumber, notes) async {
+        try {
+          await api.submitUpiUtr(paymentId, utrNumber, notes: notes);
+          await _loadData();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('UTR submitted! The school will verify and issue your receipt.'),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to submit UTR.')),
+                backgroundColor: AppColors.error,
+              ),
+            );
+          }
+          rethrow;
+        }
+      },
+      onSimulateSuccess: kDebugMode
+          ? () async {
+              try {
+                await api.confirmDevUpiPayment(
+                  tenantId: tenantId,
+                  merchantTransactionRef: merchantRef,
+                  amount: amount,
+                );
+                await _loadData();
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('UPI Payment succeeded and verified!'), backgroundColor: AppColors.success),
+                );
+              } catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to verify UPI payment.')),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+              }
+            }
+          : null,
+    );
+  }
+
+  Future<void> _verifyUpiPayment(String paymentId, bool approved, String? reason) async {
+    try {
+      await ref.read(apiClientProvider).verifyUpiPayment(
+            paymentId,
+            approved: approved,
+            rejectionReason: reason,
+          );
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(approved ? 'UPI payment approved and receipt issued!' : 'UPI payment rejected.'),
+          backgroundColor: approved ? AppColors.success : AppColors.warning,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to verify UPI payment.')),
           backgroundColor: AppColors.error,
         ),
       );
@@ -900,10 +993,16 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
           ],
         ],
         bottom: canManage
-            ? const TabBar(
+            ? TabBar(
                 tabs: [
-                  Tab(icon: Icon(Icons.receipt_long_outlined, size: 18), text: 'Invoices & Collections'),
-                  Tab(icon: Icon(Icons.tune_outlined, size: 18), text: 'Fee Structures'),
+                  const Tab(icon: Icon(Icons.receipt_long_outlined, size: 18), text: 'Invoices & Collections'),
+                  const Tab(icon: Icon(Icons.tune_outlined, size: 18), text: 'Fee Structures'),
+                  Tab(
+                    icon: const Icon(Icons.verified_outlined, size: 18),
+                    text: _pendingUpiVerifications.isEmpty
+                        ? 'UPI Approvals'
+                        : 'UPI Approvals (${_pendingUpiVerifications.length})',
+                  ),
                 ],
               )
             : null,
@@ -923,13 +1022,19 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                   onDeleteStructure: _deleteFeeStructure,
                   onPublishInvoices: _publishFeeStructure,
                 ),
+                UpiApprovalsTabView(
+                  verifications: _pendingUpiVerifications,
+                  isLoading: _loading,
+                  onRefresh: _loadData,
+                  onVerify: _verifyUpiPayment,
+                ),
               ],
             )
           : _buildInvoicesTab(isParent, canManage, filtered),
     );
 
     if (canManage) {
-      return DefaultTabController(length: 2, child: scaffold);
+      return DefaultTabController(length: 3, child: scaffold);
     }
     return scaffold;
   }
@@ -1195,6 +1300,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                           canManage: canManage,
                           canPayViaUpi: ref.watch(authProvider).isParent || ref.watch(authProvider).role == 'SchoolAdmin',
                           onPayViaUpi: () => _payViaUpi(inv),
+                          onResumeUpi: (pending) => _resumePendingUpi(inv, pending),
                           onRecordCounterPayment: () => _recordCounterPayment(inv),
                           onPreviewReceipt: (paymentId, receiptNo) {
                             if (ref.read(authProvider).isDemoMode) return;

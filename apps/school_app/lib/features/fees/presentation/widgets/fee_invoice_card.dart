@@ -7,6 +7,7 @@ class FeeInvoiceCard extends StatelessWidget {
   final bool canManage;
   final bool canPayViaUpi;
   final VoidCallback onPayViaUpi;
+  final void Function(Map<String, dynamic> pendingPayment)? onResumeUpi;
   final VoidCallback onRecordCounterPayment;
   final void Function(String paymentId, String receiptNumber) onDownloadReceipt;
   final void Function(String paymentId, String receiptNumber)? onPreviewReceipt;
@@ -17,6 +18,7 @@ class FeeInvoiceCard extends StatelessWidget {
     required this.canManage,
     this.canPayViaUpi = false,
     required this.onPayViaUpi,
+    this.onResumeUpi,
     required this.onRecordCounterPayment,
     required this.onDownloadReceipt,
     this.onPreviewReceipt,
@@ -43,7 +45,31 @@ class FeeInvoiceCard extends StatelessWidget {
     final net = (invoice['netAmount'] as num?)?.toDouble() ?? 0.0;
     final paid = (invoice['paidAmount'] as num?)?.toDouble() ?? 0.0;
     final balance = (invoice['balanceAmount'] as num?)?.toDouble() ?? 0.0;
-    final payments = (invoice['payments'] as List<dynamic>? ?? []);
+    final payments = (invoice['payments'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final succeededPayments = payments
+        .where((p) => (p['status'] ?? '').toString().toLowerCase() == 'succeeded')
+        .toList();
+    final pendingVerificationUpi = payments.cast<Map<String, dynamic>?>().firstWhere(
+          (p) =>
+              (p!['method'] ?? '').toString().toLowerCase() == 'upiintent' &&
+              (p['status'] ?? '').toString().toLowerCase() == 'pendingverification',
+          orElse: () => null,
+        );
+    final pendingUpi = payments.cast<Map<String, dynamic>?>().firstWhere(
+          (p) =>
+              (p!['method'] ?? '').toString().toLowerCase() == 'upiintent' &&
+              (p['status'] ?? '').toString().toLowerCase() == 'pending',
+          orElse: () => null,
+        );
+    final latestRejectedUpi = payments.cast<Map<String, dynamic>?>().firstWhere(
+          (p) =>
+              (p!['method'] ?? '').toString().toLowerCase() == 'upiintent' &&
+              (p['status'] ?? '').toString().toLowerCase() == 'failed' &&
+              (p['rejectionReason'] ?? '').toString().isNotEmpty,
+          orElse: () => null,
+        );
 
     return Card(
       elevation: 0,
@@ -199,6 +225,54 @@ class FeeInvoiceCard extends StatelessWidget {
 
             const SizedBox(height: 12),
 
+            if (pendingVerificationUpi != null) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.warning.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.hourglass_top, size: 16, color: AppColors.warning),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'UPI Verification Pending • UTR: ${pendingVerificationUpi['providerTransactionId'] ?? '-'}',
+                        style: AppTypography.bodySmall.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (latestRejectedUpi != null && balance > 0) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, size: 16, color: AppColors.error),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Previous UPI rejected: ${latestRejectedUpi['rejectionReason']}',
+                        style: AppTypography.bodySmall.copyWith(color: AppColors.error),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             // Action Buttons
             Wrap(
               spacing: 8,
@@ -206,12 +280,18 @@ class FeeInvoiceCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (balance > 0) ...[
-                  if (canPayViaUpi)
-                    FilledButton.icon(
-                      icon: const Icon(Icons.qr_code, size: 16),
-                      label: const Text('Pay via UPI'),
-                      onPressed: onPayViaUpi,
-                    ),
+                  if (canPayViaUpi && pendingVerificationUpi == null)
+                    pendingUpi != null && onResumeUpi != null
+                        ? FilledButton.icon(
+                            icon: const Icon(Icons.verified_outlined, size: 16),
+                            label: const Text('Submit UTR'),
+                            onPressed: () => onResumeUpi!(pendingUpi),
+                          )
+                        : FilledButton.icon(
+                            icon: const Icon(Icons.qr_code, size: 16),
+                            label: const Text('Pay via UPI'),
+                            onPressed: onPayViaUpi,
+                          ),
                   if (canManage)
                     OutlinedButton.icon(
                       icon: const Icon(Icons.point_of_sale, size: 16),
@@ -227,13 +307,13 @@ class FeeInvoiceCard extends StatelessWidget {
                       Text('Fees fully settled', style: AppTypography.bodySmall.copyWith(color: AppColors.success)),
                     ],
                   ),
-                if (payments.isNotEmpty) ...[
+                if (succeededPayments.isNotEmpty) ...[
                   if (onPreviewReceipt != null)
                     OutlinedButton.icon(
                       icon: const Icon(Icons.visibility_outlined, size: 16),
                       label: const Text('Preview'),
                       onPressed: () {
-                        final latestPayment = payments.last as Map<String, dynamic>;
+                        final latestPayment = succeededPayments.last;
                         final paymentId = latestPayment['id']?.toString() ?? '';
                         final receiptNo = latestPayment['receiptNumber']?.toString() ?? 'Receipt';
                         onPreviewReceipt!(paymentId, receiptNo);
@@ -243,7 +323,7 @@ class FeeInvoiceCard extends StatelessWidget {
                     icon: const Icon(Icons.receipt_long, size: 16),
                     label: const Text('Receipt PDF'),
                     onPressed: () {
-                      final latestPayment = payments.last as Map<String, dynamic>;
+                      final latestPayment = succeededPayments.last;
                       final paymentId = latestPayment['id']?.toString() ?? '';
                       final receiptNo = latestPayment['receiptNumber']?.toString() ?? 'Receipt';
                       onDownloadReceipt(paymentId, receiptNo);
