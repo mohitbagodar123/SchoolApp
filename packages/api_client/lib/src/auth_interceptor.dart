@@ -43,17 +43,24 @@ class AuthInterceptor extends QueuedInterceptor {
     final isAuthEndpoint = path.contains('/api/v1/auth/parent/login') ||
         path.contains('/api/v1/auth/staff/login') ||
         path.contains('/api/v1/auth/mfa/verify') ||
+        path.contains('/api/v1/auth/change-password') ||
+        path.contains('/api/v1/auth/change-pin') ||
         path.contains('/api/v1/auth/refresh');
 
     if (err.response?.statusCode == 401 && !isAuthEndpoint) {
       final refreshToken = await _tokenStorage.getRefreshToken();
       if (refreshToken != null && refreshToken.isNotEmpty) {
         try {
-          // Attempt token refresh per AUTH-006
-          final refreshResponse = await _dio.post(
+          // Use a separate Dio instance to avoid QueuedInterceptor deadlock.
+          final refreshDio = Dio(BaseOptions(
+            baseUrl: _dio.options.baseUrl,
+            connectTimeout: _dio.options.connectTimeout,
+            receiveTimeout: _dio.options.receiveTimeout,
+            headers: const {'Content-Type': 'application/json'},
+          ));
+          final refreshResponse = await refreshDio.post(
             '/api/v1/auth/refresh',
             data: {'refreshToken': refreshToken},
-            options: Options(headers: {'Authorization': null}),
           );
 
           if (refreshResponse.statusCode == 200) {

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/utils/file_download_helper.dart';
 import '../../../core/widgets/pdf_preview_dialog.dart';
@@ -43,6 +44,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
   List<ClassRoomItem> _classes = [];
   List<Map<String, dynamic>> _academicYears = [];
   bool _loading = true;
+  Object? _loadError;
 
   final List<String> _classList = const [
     'All',
@@ -91,7 +93,10 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     final auth = ref.read(authProvider);
 
     if (auth.isDemoMode) {
@@ -149,17 +154,30 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
           status: statusFilter,
           searchTerm: isParent ? null : searchFilter,
         ),
-        api.getFeeSummary(),
-        if (!isParent) api.getClassFeeSummaries() else Future.value(<dynamic>[]),
-        if (canManage) api.getFeeStructures() else Future.value(<dynamic>[]),
-        if (canManage) api.getAcademicClasses() else Future.value(<dynamic>[]),
-        if (canManage) api.getAcademicYears() else Future.value(<dynamic>[]),
+        api.getFeeSummary().catchError((_) => <String, dynamic>{}),
+        if (!isParent)
+          api.getClassFeeSummaries().catchError((_) => <dynamic>[])
+        else
+          Future.value(<dynamic>[]),
+        if (canManage)
+          api.getFeeStructures().catchError((_) => <dynamic>[])
+        else
+          Future.value(<dynamic>[]),
+        if (canManage)
+          api.getAcademicClasses().catchError((_) => <dynamic>[])
+        else
+          Future.value(<dynamic>[]),
+        if (canManage)
+          api.getAcademicYears().catchError((_) => <dynamic>[])
+        else
+          Future.value(<dynamic>[]),
       ]);
 
       if (!mounted) return;
+      final summaryMap = Map<String, dynamic>.from(results[1] as Map);
       setState(() {
         _invoices = (results[0] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        _summary = Map<String, dynamic>.from(results[1] as Map);
+        _summary = summaryMap.isEmpty ? null : summaryMap;
         _classSummaries = (results[2] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         _structures = (results[3] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         _classes = (results[4] as List<dynamic>)
@@ -169,11 +187,14 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
         _academicYears = (results[5] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (auth.isDemoMode) {
         _loadDemoData();
       } else if (mounted) {
-        setState(() => _loading = false);
+        setState(() {
+          _loading = false;
+          _loadError = e;
+        });
       }
     }
   }
@@ -1106,24 +1127,64 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                   ),
                   const SizedBox(height: 8),
 
-                  if (filtered.isEmpty)
-                    Container(
-                      margin: const EdgeInsets.all(24),
-                      padding: const EdgeInsets.all(32),
-                      decoration: BoxDecoration(
-                        color: context.surfaceColor,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: context.borderColor),
+                  if (_loadError != null && filtered.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: ErrorPresenter.buildStateCard(
+                        context,
+                        _loadError!,
+                        onRetry: _loadData,
                       ),
-                      child: Column(
-                        children: [
-                          Icon(Icons.receipt_long_outlined, size: 48, color: context.textSecondaryColor),
-                          const SizedBox(height: 12),
-                          Text('No fee invoices match your filters', style: AppTypography.titleSmall),
-                          const SizedBox(height: 4),
-                          Text('Try selecting "All Months" or reset class/status filters.', style: TextStyle(color: context.textSecondaryColor, fontSize: 12)),
-                        ],
-                      ),
+                    )
+                  else if (filtered.isEmpty)
+                    Builder(
+                      builder: (tabContext) {
+                        final hasUnpublishedStructures = _invoices.isEmpty &&
+                            _structures.isNotEmpty &&
+                            _selectedClass == 'All' &&
+                            _selectedMonth == 'All Months' &&
+                            _selectedStatus == 'All' &&
+                            _searchController.text.trim().isEmpty;
+
+                        return Container(
+                          margin: const EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(32),
+                          decoration: BoxDecoration(
+                            color: context.surfaceColor,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: context.borderColor),
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(Icons.receipt_long_outlined, size: 48, color: context.textSecondaryColor),
+                              const SizedBox(height: 12),
+                              Text(
+                                hasUnpublishedStructures
+                                    ? 'No fee invoices published yet'
+                                    : 'No fee invoices match your filters',
+                                style: AppTypography.titleSmall,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                hasUnpublishedStructures
+                                    ? 'You have ${_structures.length} fee structure(s) saved. Open Fee Structures and click "Publish Invoices" to generate student invoices.'
+                                    : 'Try selecting "All Months" or reset class/status filters.',
+                                style: TextStyle(color: context.textSecondaryColor, fontSize: 12),
+                                textAlign: TextAlign.center,
+                              ),
+                              if (hasUnpublishedStructures && canManage) ...[
+                                const SizedBox(height: 16),
+                                FilledButton.icon(
+                                  onPressed: () => DefaultTabController.maybeOf(tabContext)?.animateTo(1),
+                                  icon: const Icon(Icons.tune, size: 16),
+                                  label: const Text('Go to Fee Structures'),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
                     )
                   else
                     ...filtered.map((inv) {

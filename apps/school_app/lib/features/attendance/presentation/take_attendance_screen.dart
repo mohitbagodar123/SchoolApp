@@ -534,6 +534,7 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
     final visibleSections = _visibleSections;
     final activeSection = _selectedSection;
     final titleText = activeSection?.label ?? '${widget.className} - ${widget.sectionName}';
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
 
     return Scaffold(
       appBar: AppBar(
@@ -550,62 +551,120 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
         children: [
           // Class/Section & Date selector bar
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            padding: EdgeInsets.fromLTRB(isCompact ? 12 : 16, isCompact ? 8 : 10, isCompact ? 12 : 16, isCompact ? 8 : 10),
             color: context.surfaceColor,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (visibleSections.isNotEmpty)
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 200, maxWidth: 280),
-                        child: DropdownButtonFormField<String>(
-                          key: ValueKey('section_${_showAllSectionsForTeacher}_${visibleSections.length}_$_selectedSectionId'),
-                          initialValue: visibleSections.any((s) => s.id == _selectedSectionId)
-                              ? _selectedSectionId
-                              : visibleSections.first.id,
-                          isDense: true,
-                          decoration: InputDecoration(
-                            labelText: l10n.isHindi ? 'कक्षा व वर्ग' : 'Class & Section',
-                            border: const OutlineInputBorder(),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                if (isCompact)
+                  Row(
+                    children: [
+                      if (visibleSections.isNotEmpty)
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            key: ValueKey('section_${_showAllSectionsForTeacher}_${visibleSections.length}_$_selectedSectionId'),
+                            initialValue: visibleSections.any((s) => s.id == _selectedSectionId)
+                                ? _selectedSectionId
+                                : visibleSections.first.id,
+                            isDense: true,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: l10n.isHindi ? 'कक्षा व वर्ग' : 'Class & Section',
+                              border: const OutlineInputBorder(),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            ),
+                            items: visibleSections
+                                .map((s) => DropdownMenuItem(value: s.id, child: Text(s.label, overflow: TextOverflow.ellipsis)))
+                                .toList(),
+                            onChanged: (val) {
+                              if (val == null || val == _selectedSectionId) return;
+                              setState(() => _selectedSectionId = val);
+                              _loadRosterForSelectedSection();
+                            },
                           ),
-                          items: visibleSections
-                              .map((s) => DropdownMenuItem(value: s.id, child: Text(s.label, overflow: TextOverflow.ellipsis)))
-                              .toList(),
-                          onChanged: (val) {
-                            if (val == null || val == _selectedSectionId) return;
-                            setState(() => _selectedSectionId = val);
+                        ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: _pickDate,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Icons.calendar_today, size: 15),
+                        label: Text(_selectedDateIso, style: const TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  )
+                else
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (visibleSections.isNotEmpty)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 200, maxWidth: 280),
+                          child: DropdownButtonFormField<String>(
+                            key: ValueKey('section_${_showAllSectionsForTeacher}_${visibleSections.length}_$_selectedSectionId'),
+                            initialValue: visibleSections.any((s) => s.id == _selectedSectionId)
+                                ? _selectedSectionId
+                                : visibleSections.first.id,
+                            isDense: true,
+                            decoration: InputDecoration(
+                              labelText: l10n.isHindi ? 'कक्षा व वर्ग' : 'Class & Section',
+                              border: const OutlineInputBorder(),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            ),
+                            items: visibleSections
+                                .map((s) => DropdownMenuItem(value: s.id, child: Text(s.label, overflow: TextOverflow.ellipsis)))
+                                .toList(),
+                            onChanged: (val) {
+                              if (val == null || val == _selectedSectionId) return;
+                              setState(() => _selectedSectionId = val);
+                              _loadRosterForSelectedSection();
+                            },
+                          ),
+                        ),
+                      OutlinedButton.icon(
+                        onPressed: _pickDate,
+                        icon: const Icon(Icons.calendar_today, size: 16),
+                        label: Text(_selectedDateIso),
+                      ),
+                      if (isTeacher && _assignedSectionIds.isNotEmpty)
+                        FilterChip(
+                          selected: _showAllSectionsForTeacher,
+                          label: Text(l10n.isHindi ? 'सभी कक्षाएं (प्रॉक्सी)' : 'All Classes (Proxy)'),
+                          onSelected: (v) {
+                            setState(() {
+                              _showAllSectionsForTeacher = v;
+                              final updated = _visibleSections;
+                              if (updated.isNotEmpty && !updated.any((s) => s.id == _selectedSectionId)) {
+                                _selectedSectionId = updated.first.id;
+                              }
+                            });
                             _loadRosterForSelectedSection();
                           },
                         ),
-                      ),
-                    OutlinedButton.icon(
-                      onPressed: _pickDate,
-                      icon: const Icon(Icons.calendar_today, size: 16),
-                      label: Text(_selectedDateIso),
-                    ),
-                    if (isTeacher && _assignedSectionIds.isNotEmpty)
-                      FilterChip(
-                        selected: _showAllSectionsForTeacher,
-                        label: Text(l10n.isHindi ? 'सभी कक्षाएं (प्रॉक्सी)' : 'All Classes (Proxy)'),
-                        onSelected: (v) {
-                          setState(() {
-                            _showAllSectionsForTeacher = v;
-                            final updated = _visibleSections;
-                            if (updated.isNotEmpty && !updated.any((s) => s.id == _selectedSectionId)) {
-                              _selectedSectionId = updated.first.id;
-                            }
-                          });
-                          _loadRosterForSelectedSection();
-                        },
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
+                if (isCompact && isTeacher && _assignedSectionIds.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  FilterChip(
+                    visualDensity: VisualDensity.compact,
+                    selected: _showAllSectionsForTeacher,
+                    label: Text(l10n.isHindi ? 'सभी कक्षाएं (प्रॉक्सी)' : 'All Classes (Proxy)'),
+                    onSelected: (v) {
+                      setState(() {
+                        _showAllSectionsForTeacher = v;
+                        final updated = _visibleSections;
+                        if (updated.isNotEmpty && !updated.any((s) => s.id == _selectedSectionId)) {
+                          _selectedSectionId = updated.first.id;
+                        }
+                      });
+                      _loadRosterForSelectedSection();
+                    },
+                  ),
+                ],
                 if (_isOfflineFallback) ...[
                   const SizedBox(height: 6),
                   Text(
@@ -618,61 +677,78 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
           ),
           Divider(height: 1, color: context.borderColor),
 
-          // Header summary cards
+          // Header summary strip (compact single-line on mobile)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 16, vertical: isCompact ? 6 : 12),
             color: context.surfaceColor,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildSummaryBadge(
-                  label: l10n.presentLabel,
-                  count: _presentCount,
-                  color: AppColors.success,
-                  icon: Icons.check,
-                ),
-                _buildSummaryBadge(
-                  label: l10n.absentLabel,
-                  count: _absentCount,
-                  color: AppColors.error,
-                  icon: Icons.close,
-                ),
-                _buildSummaryBadge(
-                  label: l10n.lateLabel,
-                  count: _lateCount,
-                  color: AppColors.warning,
-                  icon: Icons.access_time,
-                ),
-                _buildSummaryBadge(
-                  label: l10n.isHindi ? 'कुल' : 'Total',
-                  count: _roster.length,
-                  color: context.primaryColor,
-                  icon: Icons.group,
-                ),
-              ],
-            ),
+            child: isCompact
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _buildCompactStatChip(Icons.check, '$_presentCount', AppColors.success),
+                      _buildCompactStatChip(Icons.close, '$_absentCount', AppColors.error),
+                      _buildCompactStatChip(Icons.access_time, '$_lateCount', AppColors.warning),
+                      _buildCompactStatChip(Icons.group, '${_roster.length} ${l10n.isHindi ? 'कुल' : 'Total'}', context.primaryColor),
+                      Tooltip(
+                        message: l10n.isHindi
+                            ? 'अंगूठे से टैप करके अनुपस्थिति / देरी बदलें (कट-ऑफ: 11:00 AM)'
+                            : 'Tap status to cycle: Present → Absent → Late (Cut-off: 11:00 AM)',
+                        child: Icon(Icons.info_outline, size: 17, color: context.primaryColor),
+                      ),
+                    ],
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildSummaryBadge(
+                        label: l10n.presentLabel,
+                        count: _presentCount,
+                        color: AppColors.success,
+                        icon: Icons.check,
+                      ),
+                      _buildSummaryBadge(
+                        label: l10n.absentLabel,
+                        count: _absentCount,
+                        color: AppColors.error,
+                        icon: Icons.close,
+                      ),
+                      _buildSummaryBadge(
+                        label: l10n.lateLabel,
+                        count: _lateCount,
+                        color: AppColors.warning,
+                        icon: Icons.access_time,
+                      ),
+                      _buildSummaryBadge(
+                        label: l10n.isHindi ? 'कुल' : 'Total',
+                        count: _roster.length,
+                        color: context.primaryColor,
+                        icon: Icons.group,
+                      ),
+                    ],
+                  ),
           ),
           Divider(height: 1, color: context.borderColor),
 
-          // Instructions & Cutoff Banner
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: context.primaryColor.withValues(alpha: 0.06),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, size: 16, color: context.primaryColor),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    l10n.isHindi
-                        ? 'अंगूठे से टैप करके अनुपस्थिति / देरी बदलें (कट-ऑफ: 11:00 AM)'
-                        : 'Tap status to cycle: Present → Absent → Late (Cut-off: 11:00 AM)',
-                    style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+          // Instructions & Cutoff Banner (desktop/tablet only; compact tooltip on mobile)
+          if (!isCompact)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: context.primaryColor.withValues(alpha: 0.06),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, size: 16, color: context.primaryColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.isHindi
+                          ? 'अंगूठे से टैप करके अनुपस्थिति / देरी बदलें (कट-ऑफ: 11:00 AM)'
+                          : 'Tap status to cycle: Present → Absent → Late (Cut-off: 11:00 AM)',
+                      style: AppTypography.bodySmall.copyWith(color: context.textSecondaryColor),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
 
           // Student roster list
           Expanded(
@@ -731,6 +807,20 @@ class _TakeAttendanceScreenState extends ConsumerState<TakeAttendanceScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCompactStatChip(IconData icon, String text, Color color) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: AppTypography.labelLarge.copyWith(color: color, fontWeight: FontWeight.bold, fontSize: 13),
+        ),
+      ],
     );
   }
 

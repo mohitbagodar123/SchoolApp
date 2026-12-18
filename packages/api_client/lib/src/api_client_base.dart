@@ -1403,7 +1403,9 @@ class VidyalayaApiClient {
 
   Future<Map<String, dynamic>?> getMyStaffAttendanceToday() async {
     final response = await dio.get('/api/v1/staff-attendance/my/today');
-    return response.data as Map<String, dynamic>?;
+    final data = response.data;
+    if (data is Map<String, dynamic>) return data;
+    return null;
   }
 
   Future<List<dynamic>> getMyStaffAttendanceHistory(
