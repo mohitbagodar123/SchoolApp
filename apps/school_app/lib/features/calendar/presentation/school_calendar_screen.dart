@@ -439,30 +439,54 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('School Calendar & Holidays', style: AppTypography.titleMedium),
+        title: Text(
+          isWide ? 'School Calendar & Holidays' : 'School Calendar',
+          style: AppTypography.titleMedium,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
-          SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, icon: Icon(Icons.calendar_month, size: 16), label: Text('Calendar')),
-              ButtonSegment(value: true, icon: Icon(Icons.view_agenda_outlined, size: 16), label: Text('Agenda')),
-            ],
-            selected: {_agendaView},
-            onSelectionChanged: (v) => setState(() => _agendaView = v.first),
-          ),
-          const SizedBox(width: 8),
-          if (isAdmin) ...[
-            OutlinedButton.icon(
-              onPressed: () => _showAddHolidayDialog(initialDate: _selectedDate),
-              icon: const Icon(Icons.beach_access_outlined, size: 16),
-              label: const Text('Holiday'),
+          if (isWide) ...[
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, icon: Icon(Icons.calendar_month, size: 16), label: Text('Calendar')),
+                ButtonSegment(value: true, icon: Icon(Icons.view_agenda_outlined, size: 16), label: Text('Agenda')),
+              ],
+              selected: {_agendaView},
+              onSelectionChanged: (v) => setState(() => _agendaView = v.first),
             ),
             const SizedBox(width: 8),
-            FilledButton.icon(
-              onPressed: () => _showAddEventDialog(initialDate: _selectedDate),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Event'),
+            if (isAdmin) ...[
+              OutlinedButton.icon(
+                onPressed: () => _showAddHolidayDialog(initialDate: _selectedDate),
+                icon: const Icon(Icons.beach_access_outlined, size: 16),
+                label: const Text('Holiday'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                onPressed: () => _showAddEventDialog(initialDate: _selectedDate),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Event'),
+              ),
+              const SizedBox(width: 12),
+            ],
+          ] else ...[
+            IconButton(
+              tooltip: _agendaView ? 'Calendar View' : 'Agenda View',
+              icon: Icon(_agendaView ? Icons.calendar_month : Icons.view_agenda_outlined, size: 20),
+              onPressed: () => setState(() => _agendaView = !_agendaView),
             ),
-            const SizedBox(width: 12),
+            if (isAdmin) ...[
+              IconButton(
+                tooltip: 'Add Holiday',
+                icon: const Icon(Icons.beach_access_outlined, size: 20),
+                onPressed: () => _showAddHolidayDialog(initialDate: _selectedDate),
+              ),
+              IconButton(
+                tooltip: 'Add Event',
+                icon: Icon(Icons.add_circle_outline, size: 22, color: context.primaryColor),
+                onPressed: () => _showAddEventDialog(initialDate: _selectedDate),
+              ),
+            ],
           ],
         ],
       ),
@@ -470,37 +494,55 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
         children: [
           // Month Navigation Bar
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             color: context.surfaceColor,
-            child: Row(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                IconButton(
-                  tooltip: 'Previous Month',
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: () => _changeMonth(-1),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Previous Month',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.chevron_left),
+                      onPressed: () => _changeMonth(-1),
+                    ),
+                    Text(
+                      '${_monthNames[_selectedMonth - 1]} $_selectedYear',
+                      style: AppTypography.titleMedium,
+                    ),
+                    IconButton(
+                      tooltip: 'Next Month',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.chevron_right),
+                      onPressed: () => _changeMonth(1),
+                    ),
+                    const SizedBox(width: 4),
+                    OutlinedButton(
+                      onPressed: _jumpToToday,
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      ),
+                      child: const Text('Today'),
+                    ),
+                  ],
                 ),
-                Text(
-                  '${_monthNames[_selectedMonth - 1]} $_selectedYear',
-                  style: AppTypography.titleMedium,
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    const _LegendDot(color: AppColors.error, label: 'Holiday'),
+                    _LegendDot(color: context.primaryColor, label: 'Exam'),
+                    const _LegendDot(color: AppColors.warning, label: 'PTM'),
+                    const _LegendDot(color: AppColors.success, label: 'Event'),
+                  ],
                 ),
-                IconButton(
-                  tooltip: 'Next Month',
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: () => _changeMonth(1),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: _jumpToToday,
-                  child: const Text('Today'),
-                ),
-                const Spacer(),
-                _LegendDot(color: AppColors.error, label: 'Holiday'),
-                const SizedBox(width: 12),
-                _LegendDot(color: AppColors.primary, label: 'Exam'),
-                const SizedBox(width: 12),
-                _LegendDot(color: AppColors.warning, label: 'PTM'),
-                const SizedBox(width: 12),
-                _LegendDot(color: AppColors.success, label: 'Event'),
               ],
             ),
           ),
@@ -591,15 +633,15 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                   onTap: () => setState(() => _selectedDate = cellDate),
                   onDoubleTap: isAdmin ? () => _showAddEventDialog(initialDate: cellDate) : null,
                   child: Container(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AppColors.primary.withValues(alpha: 0.08)
+                          ? context.primaryColor.withValues(alpha: 0.1)
                           : context.surfaceColor,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: isSelected
-                            ? AppColors.primary
+                            ? context.primaryColor
                             : (isToday ? AppColors.success : context.borderColor),
                         width: isSelected ? 1.8 : 1,
                       ),
@@ -614,7 +656,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: isToday
                                   ? BoxDecoration(
-                                      color: AppColors.primary,
+                                      color: context.primaryColor,
                                       borderRadius: BorderRadius.circular(12),
                                     )
                                   : null,
@@ -636,29 +678,46 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 4),
-                        ...dayItems.take(2).map((item) {
-                          final color = _itemColor(item);
-                          return Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 2),
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: color.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              (item['title'] ?? '').toString(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: color,
+                        if (MediaQuery.sizeOf(context).width < 650 && dayItems.isNotEmpty) ...[
+                          const Spacer(),
+                          Row(
+                            children: dayItems.take(3).map((item) {
+                              return Container(
+                                width: 6,
+                                height: 6,
+                                margin: const EdgeInsets.only(right: 3),
+                                decoration: BoxDecoration(
+                                  color: _itemColor(item),
+                                  shape: BoxShape.circle,
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ] else if (dayItems.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          ...dayItems.take(2).map((item) {
+                            final color = _itemColor(item);
+                            return Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(bottom: 2),
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(4),
                               ),
-                            ),
-                          );
-                        }),
+                              child: Text(
+                                (item['title'] ?? '').toString(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: color,
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
                       ],
                     ),
                   ),
@@ -683,7 +742,7 @@ class _SchoolCalendarScreenState extends ConsumerState<SchoolCalendarScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.event_note, color: AppColors.primary, size: 20),
+              Icon(Icons.event_note, color: context.primaryColor, size: 20),
               const SizedBox(width: 8),
               Expanded(child: Text(dateLabel, style: AppTypography.titleMedium)),
             ],

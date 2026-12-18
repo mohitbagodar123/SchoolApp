@@ -1089,6 +1089,52 @@ class VidyalayaApiClient {
     return response.data as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> submitUpiUtr(
+    String paymentId,
+    String utrNumber, {
+    String? notes,
+  }) async {
+    final response = await dio.post(
+      '/api/v1/fees/payments/$paymentId/submit-utr',
+      data: {
+        'utrNumber': utrNumber,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getPendingUpiVerifications({
+    String? status,
+    String? searchTerm,
+  }) async {
+    final response = await dio.get(
+      '/api/v1/fees/payments/pending-verification',
+      queryParameters: {
+        if (status != null) 'status': status,
+        if (searchTerm != null && searchTerm.isNotEmpty)
+          'searchTerm': searchTerm,
+      },
+    );
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> verifyUpiPayment(
+    String paymentId, {
+    required bool approved,
+    String? rejectionReason,
+  }) async {
+    final response = await dio.post(
+      '/api/v1/fees/payments/$paymentId/verify',
+      data: {
+        'approved': approved,
+        if (rejectionReason != null && rejectionReason.isNotEmpty)
+          'rejectionReason': rejectionReason,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
   Future<Map<String, dynamic>> recordOfflineFeePayment(
       String invoiceId, Map<String, dynamic> payload) async {
     final response = await dio
@@ -1403,7 +1449,9 @@ class VidyalayaApiClient {
 
   Future<Map<String, dynamic>?> getMyStaffAttendanceToday() async {
     final response = await dio.get('/api/v1/staff-attendance/my/today');
-    return response.data as Map<String, dynamic>?;
+    final data = response.data;
+    if (data is Map<String, dynamic>) return data;
+    return null;
   }
 
   Future<List<dynamic>> getMyStaffAttendanceHistory(

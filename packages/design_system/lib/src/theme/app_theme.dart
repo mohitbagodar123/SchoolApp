@@ -92,7 +92,7 @@ class AppTheme {
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primaryLight,
         brightness: Brightness.dark,
-        primary: AppColors.primaryLight,
+        primary: AppColors.darkPrimary,
         secondary: AppColors.secondaryLight,
         surface: AppColors.darkSurface,
         error: AppColors.error,
@@ -163,6 +163,13 @@ class AppTheme {
           ),
           textStyle: AppTypography.button,
           elevation: 0,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primaryLight,
+          foregroundColor: Colors.white,
+          textStyle: AppTypography.button,
         ),
       ),
     );

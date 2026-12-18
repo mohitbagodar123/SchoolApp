@@ -35,12 +35,14 @@ class AppColors {
   static const Color darkCard = Color(0xFF1E293B);
   static const Color darkBorder = Color(0xFF334155);
   static const Color darkDivider = Color(0xFF1E293B);
+  static const Color darkPrimary = Color(0xFF60A5FA);
   static const Color darkTextPrimary = Color(0xFFF8FAFC);
   static const Color darkTextSecondary = Color(0xFFCBD5E1);
 }
 
 extension AppThemeColors on BuildContext {
   bool get isDarkMode => Theme.of(this).brightness == Brightness.dark;
+  Color get primaryColor => isDarkMode ? AppColors.darkPrimary : AppColors.primary;
   Color get backgroundColor => isDarkMode ? AppColors.darkBackground : AppColors.background;
   Color get surfaceColor => isDarkMode ? AppColors.darkSurface : AppColors.surface;
   Color get cardColor => isDarkMode ? AppColors.darkCard : AppColors.card;

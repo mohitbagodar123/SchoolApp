@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
+import '../../../core/errors/error_presenter.dart';
 import '../../../core/state/app_providers.dart';
 import '../../../core/utils/file_download_helper.dart';
 import '../../../core/widgets/pdf_preview_dialog.dart';
@@ -16,6 +17,7 @@ import 'widgets/fee_executive_summary.dart';
 import 'widgets/fee_invoice_card.dart';
 import 'widgets/fee_structure_editor_dialog.dart';
 import 'widgets/fee_structures_tab_view.dart';
+import 'widgets/upi_approvals_tab.dart';
 import 'widgets/upi_payment_dialog.dart';
 
 class FeesScreen extends ConsumerStatefulWidget {
@@ -42,7 +44,9 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
   List<Map<String, dynamic>> _structures = [];
   List<ClassRoomItem> _classes = [];
   List<Map<String, dynamic>> _academicYears = [];
+  List<Map<String, dynamic>> _pendingUpiVerifications = [];
   bool _loading = true;
+  Object? _loadError;
 
   final List<String> _classList = const [
     'All',
@@ -91,7 +95,10 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     final auth = ref.read(authProvider);
 
     if (auth.isDemoMode) {
@@ -149,17 +156,34 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
           status: statusFilter,
           searchTerm: isParent ? null : searchFilter,
         ),
-        api.getFeeSummary(),
-        if (!isParent) api.getClassFeeSummaries() else Future.value(<dynamic>[]),
-        if (canManage) api.getFeeStructures() else Future.value(<dynamic>[]),
-        if (canManage) api.getAcademicClasses() else Future.value(<dynamic>[]),
-        if (canManage) api.getAcademicYears() else Future.value(<dynamic>[]),
+        api.getFeeSummary().catchError((_) => <String, dynamic>{}),
+        if (!isParent)
+          api.getClassFeeSummaries().catchError((_) => <dynamic>[])
+        else
+          Future.value(<dynamic>[]),
+        if (canManage)
+          api.getFeeStructures().catchError((_) => <dynamic>[])
+        else
+          Future.value(<dynamic>[]),
+        if (canManage)
+          api.getAcademicClasses().catchError((_) => <dynamic>[])
+        else
+          Future.value(<dynamic>[]),
+        if (canManage)
+          api.getAcademicYears().catchError((_) => <dynamic>[])
+        else
+          Future.value(<dynamic>[]),
+        if (canManage)
+          api.getPendingUpiVerifications().catchError((_) => <dynamic>[])
+        else
+          Future.value(<dynamic>[]),
       ]);
 
       if (!mounted) return;
+      final summaryMap = Map<String, dynamic>.from(results[1] as Map);
       setState(() {
         _invoices = (results[0] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        _summary = Map<String, dynamic>.from(results[1] as Map);
+        _summary = summaryMap.isEmpty ? null : summaryMap;
         _classSummaries = (results[2] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         _structures = (results[3] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         _classes = (results[4] as List<dynamic>)
@@ -167,13 +191,17 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
             .map(ClassRoomItem.fromJson)
             .toList();
         _academicYears = (results[5] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _pendingUpiVerifications = (results[6] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (auth.isDemoMode) {
         _loadDemoData();
       } else if (mounted) {
-        setState(() => _loading = false);
+        setState(() {
+          _loading = false;
+          _loadError = e;
+        });
       }
     }
   }
@@ -432,49 +460,135 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     try {
       final api = ref.read(apiClientProvider);
       final res = await api.initiateUpiPayment(inv['id'].toString(), amount: balance);
+      final paymentId = res['paymentId']?.toString() ?? '';
       final upiUri = res['upiIntentUri'] as String? ?? 'upi://pay';
       final merchantRef = res['merchantTransactionRef'] as String? ?? 'TXN';
       final amount = (res['amount'] as num?)?.toDouble() ?? balance;
-      final auth = ref.read(authProvider);
-      final tenantId = GuidOrNull(auth.tenantId) ?? GuidOrNull(_demoTenantId)!;
 
       if (!mounted) return;
-      UpiPaymentDialog.show(
-        context: context,
-        invoice: inv,
+      await _openUpiDialog(
+        inv,
+        paymentId: paymentId,
         upiUri: upiUri,
         merchantRef: merchantRef,
         amount: amount,
-        onSimulateSuccess: kDebugMode
-            ? () async {
-                try {
-                  await api.confirmDevUpiPayment(
-                    tenantId: tenantId,
-                    merchantTransactionRef: merchantRef,
-                    amount: amount,
-                  );
-                  await _loadData();
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('UPI Payment succeeded and verified!'), backgroundColor: AppColors.success),
-                  );
-                } catch (e) {
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to verify UPI payment.')),
-                      backgroundColor: AppColors.error,
-                    ),
-                  );
-                }
-              }
-            : null,
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to initiate UPI payment.')),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _resumePendingUpi(Map<String, dynamic> inv, Map<String, dynamic> pendingPayment) async {
+    final paymentId = pendingPayment['id']?.toString() ?? '';
+    final upiUri = pendingPayment['upiIntentUri'] as String? ?? 'upi://pay';
+    final merchantRef = pendingPayment['merchantTransactionRef'] as String? ?? 'TXN';
+    final amount = (pendingPayment['amount'] as num?)?.toDouble() ??
+        (inv['balanceAmount'] as num?)?.toDouble() ??
+        0.0;
+    if (paymentId.isEmpty) return;
+
+    await _openUpiDialog(
+      inv,
+      paymentId: paymentId,
+      upiUri: upiUri,
+      merchantRef: merchantRef,
+      amount: amount,
+    );
+  }
+
+  Future<void> _openUpiDialog(
+    Map<String, dynamic> inv, {
+    required String paymentId,
+    required String upiUri,
+    required String merchantRef,
+    required double amount,
+  }) async {
+    final api = ref.read(apiClientProvider);
+    final auth = ref.read(authProvider);
+    final tenantId = GuidOrNull(auth.tenantId) ?? GuidOrNull(_demoTenantId)!;
+
+    await UpiPaymentDialog.show(
+      context: context,
+      invoice: inv,
+      upiUri: upiUri,
+      merchantRef: merchantRef,
+      amount: amount,
+      onSubmitUtr: (utrNumber, notes) async {
+        try {
+          await api.submitUpiUtr(paymentId, utrNumber, notes: notes);
+          await _loadData();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('UTR submitted! The school will verify and issue your receipt.'),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to submit UTR.')),
+                backgroundColor: AppColors.error,
+              ),
+            );
+          }
+          rethrow;
+        }
+      },
+      onSimulateSuccess: kDebugMode
+          ? () async {
+              try {
+                await api.confirmDevUpiPayment(
+                  tenantId: tenantId,
+                  merchantTransactionRef: merchantRef,
+                  amount: amount,
+                );
+                await _loadData();
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('UPI Payment succeeded and verified!'), backgroundColor: AppColors.success),
+                );
+              } catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to verify UPI payment.')),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+              }
+            }
+          : null,
+    );
+  }
+
+  Future<void> _verifyUpiPayment(String paymentId, bool approved, String? reason) async {
+    try {
+      await ref.read(apiClientProvider).verifyUpiPayment(
+            paymentId,
+            approved: approved,
+            rejectionReason: reason,
+          );
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(approved ? 'UPI payment approved and receipt issued!' : 'UPI payment rejected.'),
+          backgroundColor: approved ? AppColors.success : AppColors.warning,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiErrorMapper.toUserMessage(e, fallback: 'Unable to verify UPI payment.')),
           backgroundColor: AppColors.error,
         ),
       );
@@ -879,10 +993,16 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
           ],
         ],
         bottom: canManage
-            ? const TabBar(
+            ? TabBar(
                 tabs: [
-                  Tab(icon: Icon(Icons.receipt_long_outlined, size: 18), text: 'Invoices & Collections'),
-                  Tab(icon: Icon(Icons.tune_outlined, size: 18), text: 'Fee Structures'),
+                  const Tab(icon: Icon(Icons.receipt_long_outlined, size: 18), text: 'Invoices & Collections'),
+                  const Tab(icon: Icon(Icons.tune_outlined, size: 18), text: 'Fee Structures'),
+                  Tab(
+                    icon: const Icon(Icons.verified_outlined, size: 18),
+                    text: _pendingUpiVerifications.isEmpty
+                        ? 'UPI Approvals'
+                        : 'UPI Approvals (${_pendingUpiVerifications.length})',
+                  ),
                 ],
               )
             : null,
@@ -902,13 +1022,19 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                   onDeleteStructure: _deleteFeeStructure,
                   onPublishInvoices: _publishFeeStructure,
                 ),
+                UpiApprovalsTabView(
+                  verifications: _pendingUpiVerifications,
+                  isLoading: _loading,
+                  onRefresh: _loadData,
+                  onVerify: _verifyUpiPayment,
+                ),
               ],
             )
           : _buildInvoicesTab(isParent, canManage, filtered),
     );
 
     if (canManage) {
-      return DefaultTabController(length: 2, child: scaffold);
+      return DefaultTabController(length: 3, child: scaffold);
     }
     return scaffold;
   }
@@ -965,7 +1091,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                             controller: _searchController,
                             decoration: InputDecoration(
                               prefixIcon: const Icon(Icons.search, size: 20),
-                              hintText: 'Search by student name, roll number, or invoice #',
+                              hintText: 'Search name, roll no, invoice #',
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               suffixIcon: _searchController.text.isNotEmpty
@@ -1106,24 +1232,64 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                   ),
                   const SizedBox(height: 8),
 
-                  if (filtered.isEmpty)
-                    Container(
-                      margin: const EdgeInsets.all(24),
-                      padding: const EdgeInsets.all(32),
-                      decoration: BoxDecoration(
-                        color: context.surfaceColor,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: context.borderColor),
+                  if (_loadError != null && filtered.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: ErrorPresenter.buildStateCard(
+                        context,
+                        _loadError!,
+                        onRetry: _loadData,
                       ),
-                      child: Column(
-                        children: [
-                          Icon(Icons.receipt_long_outlined, size: 48, color: context.textSecondaryColor),
-                          const SizedBox(height: 12),
-                          Text('No fee invoices match your filters', style: AppTypography.titleSmall),
-                          const SizedBox(height: 4),
-                          Text('Try selecting "All Months" or reset class/status filters.', style: TextStyle(color: context.textSecondaryColor, fontSize: 12)),
-                        ],
-                      ),
+                    )
+                  else if (filtered.isEmpty)
+                    Builder(
+                      builder: (tabContext) {
+                        final hasUnpublishedStructures = _invoices.isEmpty &&
+                            _structures.isNotEmpty &&
+                            _selectedClass == 'All' &&
+                            _selectedMonth == 'All Months' &&
+                            _selectedStatus == 'All' &&
+                            _searchController.text.trim().isEmpty;
+
+                        return Container(
+                          margin: const EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(32),
+                          decoration: BoxDecoration(
+                            color: context.surfaceColor,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: context.borderColor),
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(Icons.receipt_long_outlined, size: 48, color: context.textSecondaryColor),
+                              const SizedBox(height: 12),
+                              Text(
+                                hasUnpublishedStructures
+                                    ? 'No fee invoices published yet'
+                                    : 'No fee invoices match your filters',
+                                style: AppTypography.titleSmall,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                hasUnpublishedStructures
+                                    ? 'You have ${_structures.length} fee structure(s) saved. Open Fee Structures and click "Publish Invoices" to generate student invoices.'
+                                    : 'Try selecting "All Months" or reset class/status filters.',
+                                style: TextStyle(color: context.textSecondaryColor, fontSize: 12),
+                                textAlign: TextAlign.center,
+                              ),
+                              if (hasUnpublishedStructures && canManage) ...[
+                                const SizedBox(height: 16),
+                                FilledButton.icon(
+                                  onPressed: () => DefaultTabController.maybeOf(tabContext)?.animateTo(1),
+                                  icon: const Icon(Icons.tune, size: 16),
+                                  label: const Text('Go to Fee Structures'),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
                     )
                   else
                     ...filtered.map((inv) {
@@ -1134,6 +1300,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                           canManage: canManage,
                           canPayViaUpi: ref.watch(authProvider).isParent || ref.watch(authProvider).role == 'SchoolAdmin',
                           onPayViaUpi: () => _payViaUpi(inv),
+                          onResumeUpi: (pending) => _resumePendingUpi(inv, pending),
                           onRecordCounterPayment: () => _recordCounterPayment(inv),
                           onPreviewReceipt: (paymentId, receiptNo) {
                             if (ref.read(authProvider).isDemoMode) return;

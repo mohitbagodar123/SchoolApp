@@ -45,6 +45,8 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
   List<TimetableDayInfo> get _activeDays =>
       _activeSchedule?.toDayInfoList() ?? TimetableStyle.days;
 
+  bool _mobileFiltersExpanded = false;
+
   @override
   void initState() {
     super.initState();
@@ -234,21 +236,30 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     final isHindi = l10n.isHindi;
     final assignedProxiesCount = _substitutions.where((s) => s.status == 'Assigned').length;
 
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
+
     return DefaultTabController(
       length: 3,
       child: Scaffold(
         backgroundColor: context.backgroundColor,
         appBar: AppBar(
           title: Text(
-            isHindi ? 'समय सारिणी एवं शिक्षक प्रतिस्थापन' : 'Timetable & Proxy Substitution',
+            isHindi
+                ? (isCompact ? 'समय सारिणी' : 'समय सारिणी एवं शिक्षक प्रतिस्थापन')
+                : (isCompact ? 'Timetable' : 'Timetable & Proxy Substitution'),
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            overflow: TextOverflow.ellipsis,
           ),
           actions: [
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: FilledButton.tonalIcon(
                 icon: const Icon(Icons.schedule_outlined, size: 18),
-                label: Text(isHindi ? 'सत्र एवं कालांश' : 'Setup Schedule'),
+                label: Text(
+                  isHindi
+                      ? (isCompact ? 'सेटिंग' : 'सत्र एवं कालांश')
+                      : (isCompact ? 'Setup' : 'Setup Schedule'),
+                ),
                 onPressed: _openScheduleConfig,
               ),
             ),
@@ -260,8 +271,10 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
             ),
           ],
           bottom: TabBar(
-            indicatorColor: AppColors.primary,
-            labelColor: AppColors.primary,
+            isScrollable: isCompact,
+            tabAlignment: isCompact ? TabAlignment.start : TabAlignment.fill,
+            indicatorColor: context.primaryColor,
+            labelColor: context.primaryColor,
             unselectedLabelColor: context.textSecondaryColor,
             labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             tabs: [
@@ -297,126 +310,198 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                           Container(
                             width: double.infinity,
                             color: context.surfaceColor,
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-                            child: Wrap(
-                              spacing: AppSpacing.md,
-                              runSpacing: AppSpacing.sm,
-                              crossAxisAlignment: WrapCrossAlignment.center,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isCompact ? AppSpacing.md : AppSpacing.lg,
+                              vertical: isCompact ? AppSpacing.sm : AppSpacing.md,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.meeting_room_outlined, color: AppColors.primary, size: 20),
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Text(
-                                      isHindi ? 'कक्षा चुनें:' : 'Classroom:',
-                                      style: AppTypography.labelLarge,
-                                    ),
-                                  ],
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: context.backgroundColor,
-                                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                                    border: Border.all(color: context.borderColor),
-                                  ),
-                                  child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
-                                      value: _selectedClassId,
-                                      isDense: true,
-                                      items: _classes.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
-                                      onChanged: (val) {
-                                        if (val != null) {
-                                          setState(() {
-                                            _selectedClassId = val;
-                                            final cls = _classes.firstWhere((c) => c.id == val);
-                                            if (cls.sections.isNotEmpty) {
-                                              _selectedSectionId = cls.sections.first.id;
-                                            }
-                                          });
-                                          _loadSectionTimetable();
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                ),
-                                if (_currentClass != null && _currentClass!.sections.isNotEmpty)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: context.backgroundColor,
-                                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                                      border: Border.all(color: context.borderColor),
-                                    ),
-                                    child: DropdownButtonHideUnderline(
-                                      child: DropdownButton<String>(
-                                        value: _selectedSectionId,
-                                        isDense: true,
-                                        items: _currentClass!.sections
-                                            .map((s) => DropdownMenuItem(
-                                                  value: s.id,
-                                                  child: Text(isHindi ? 'अनुभाग ${s.name}' : 'Section ${s.name}'),
-                                                ))
-                                            .toList(),
-                                        onChanged: (val) {
-                                          if (val != null) {
-                                            setState(() => _selectedSectionId = val);
-                                            _loadSectionTimetable();
-                                          }
-                                        },
+                                if (isCompact)
+                                  Row(
+                                    children: [
+                                      Icon(Icons.meeting_room_outlined, color: context.primaryColor, size: 18),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: InkWell(
+                                          onTap: () => setState(() => _mobileFiltersExpanded = !_mobileFiltersExpanded),
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(vertical: 4),
+                                            child: Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    [
+                                                      _currentClass?.name ?? 'Class',
+                                                      if (_currentClass != null && _selectedSectionId != null)
+                                                        'Sec ${_currentClass!.sections.where((s) => s.id == _selectedSectionId).firstOrNull?.name ?? ''}',
+                                                      if (_activeSchedule != null) _activeSchedule!.name,
+                                                    ].join(' • '),
+                                                    style: AppTypography.labelLarge.copyWith(fontSize: 13),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: context.primaryColor.withValues(alpha: 0.12),
+                                                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                                                  ),
+                                                  child: Text(
+                                                    '${_slots.length}/${_activeDays.length * _activePeriods.length}',
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: context.primaryColor,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Icon(
+                                                  _mobileFiltersExpanded ? Icons.expand_less : Icons.expand_more,
+                                                  size: 18,
+                                                  color: context.textSecondaryColor,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary.withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                                  ),
-                                  child: Text(
-                                    isHindi
-                                        ? '${_slots.length}/${_activeDays.length * _activePeriods.length} कालांश'
-                                        : '${_slots.length}/${_activeDays.length * _activePeriods.length} slots',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ),
-                                if (_schedules.isNotEmpty)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: context.backgroundColor,
-                                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                                      border: Border.all(color: context.borderColor),
-                                    ),
-                                    child: DropdownButtonHideUnderline(
-                                      child: DropdownButton<String>(
-                                        value: _activeSchedule?.id,
-                                        isDense: true,
-                                        items: _schedules
-                                            .map((s) => DropdownMenuItem(
-                                                  value: s.id,
-                                                  child: Text(s.name),
-                                                ))
-                                            .toList(),
-                                        onChanged: (val) {
-                                          if (val != null && val != _activeSchedule?.id) {
-                                            _switchActiveSchedule(val);
-                                          }
-                                        },
+                                      IconButton(
+                                        tooltip: isHindi ? 'सत्र विन्यास' : 'Configure Periods',
+                                        visualDensity: VisualDensity.compact,
+                                        icon: Icon(Icons.tune, size: 19, color: context.primaryColor),
+                                        onPressed: _openScheduleConfig,
                                       ),
-                                    ),
+                                    ],
                                   ),
-                                OutlinedButton.icon(
-                                  icon: const Icon(Icons.tune, size: 16),
-                                  label: Text(isHindi ? 'सत्र विन्यास' : 'Configure Periods'),
-                                  onPressed: _openScheduleConfig,
-                                ),
-                                if (assignedProxiesCount > 0)
+                                if (!isCompact || _mobileFiltersExpanded) ...[
+                                  if (isCompact) const SizedBox(height: AppSpacing.sm),
+                                  Wrap(
+                                    spacing: AppSpacing.md,
+                                    runSpacing: AppSpacing.sm,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      if (!isCompact)
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.meeting_room_outlined, color: context.primaryColor, size: 20),
+                                            const SizedBox(width: AppSpacing.sm),
+                                            Text(
+                                              isHindi ? 'कक्षा चुनें:' : 'Classroom:',
+                                              style: AppTypography.labelLarge,
+                                            ),
+                                          ],
+                                        ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: context.backgroundColor,
+                                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                                          border: Border.all(color: context.borderColor),
+                                        ),
+                                        child: DropdownButtonHideUnderline(
+                                          child: DropdownButton<String>(
+                                            value: _selectedClassId,
+                                            isDense: true,
+                                            items: _classes.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
+                                            onChanged: (val) {
+                                              if (val != null) {
+                                                setState(() {
+                                                  _selectedClassId = val;
+                                                  final cls = _classes.firstWhere((c) => c.id == val);
+                                                  if (cls.sections.isNotEmpty) {
+                                                    _selectedSectionId = cls.sections.first.id;
+                                                  }
+                                                });
+                                                _loadSectionTimetable();
+                                              }
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                      if (_currentClass != null && _currentClass!.sections.isNotEmpty)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: context.backgroundColor,
+                                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                                            border: Border.all(color: context.borderColor),
+                                          ),
+                                          child: DropdownButtonHideUnderline(
+                                            child: DropdownButton<String>(
+                                              value: _selectedSectionId,
+                                              isDense: true,
+                                              items: _currentClass!.sections
+                                                  .map((s) => DropdownMenuItem(
+                                                        value: s.id,
+                                                        child: Text(isHindi ? 'अनुभाग ${s.name}' : 'Section ${s.name}'),
+                                                      ))
+                                                  .toList(),
+                                              onChanged: (val) {
+                                                if (val != null) {
+                                                  setState(() => _selectedSectionId = val);
+                                                  _loadSectionTimetable();
+                                                }
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                      if (!isCompact)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 5),
+                                          decoration: BoxDecoration(
+                                            color: context.primaryColor.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                                          ),
+                                          child: Text(
+                                            isHindi
+                                                ? '${_slots.length}/${_activeDays.length * _activePeriods.length} कालांश'
+                                                : '${_slots.length}/${_activeDays.length * _activePeriods.length} slots',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: context.primaryColor,
+                                            ),
+                                          ),
+                                        ),
+                                      if (_schedules.isNotEmpty)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: context.backgroundColor,
+                                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                                            border: Border.all(color: context.borderColor),
+                                          ),
+                                          child: DropdownButtonHideUnderline(
+                                            child: DropdownButton<String>(
+                                              value: _activeSchedule?.id,
+                                              isDense: true,
+                                              items: _schedules
+                                                  .map((s) => DropdownMenuItem(
+                                                        value: s.id,
+                                                        child: Text(s.name),
+                                                      ))
+                                                  .toList(),
+                                              onChanged: (val) {
+                                                if (val != null && val != _activeSchedule?.id) {
+                                                  _switchActiveSchedule(val);
+                                                }
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                      if (!isCompact)
+                                        OutlinedButton.icon(
+                                          icon: const Icon(Icons.tune, size: 16),
+                                          label: Text(isHindi ? 'सत्र विन्यास' : 'Configure Periods'),
+                                          onPressed: _openScheduleConfig,
+                                        ),
+                                      if (assignedProxiesCount > 0)
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 5),
                                     decoration: BoxDecoration(
@@ -436,7 +521,10 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                                   ),
                               ],
                             ),
-                          ),
+                          ],
+                        ],
+                      ),
+                    ),
                           const Divider(height: 1),
                           Expanded(
                             child: TimetableGridView(

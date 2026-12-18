@@ -31,7 +31,7 @@ class WorkspaceSubNav extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final surface = isDark ? AppColors.darkSurface : AppColors.surface;
     final border = isDark ? AppColors.darkBorder : AppColors.border;
-    final primary = isDark ? AppColors.primaryLight : AppColors.primary;
+    final primary = context.primaryColor;
     final mutedText = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
 
     return Container(

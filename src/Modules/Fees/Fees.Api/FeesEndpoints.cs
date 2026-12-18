@@ -112,6 +112,24 @@ public static class FeesEndpoints
             return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
         }).RequireAuthorization("perm:fees.manage").WithName("RecordOfflineFeePayment");
 
+        fees.MapPost("/payments/{id:guid}/submit-utr", async (Guid id, SubmitUpiUtrRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new SubmitUpiUtrCommand(id, req.UtrNumber, req.Notes), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.pay").WithName("SubmitUpiUtr");
+
+        fees.MapGet("/payments/pending-verification", async (string? status, string? searchTerm, IQueryDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.QueryAsync(new GetPendingUpiVerificationsQuery(status, searchTerm), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("GetPendingUpiVerifications");
+
+        fees.MapPost("/payments/{id:guid}/verify", async (Guid id, VerifyUpiPaymentRequest req, ICommandDispatcher dispatcher, CancellationToken ct) =>
+        {
+            var result = await dispatcher.SendAsync(new VerifyUpiPaymentCommand(id, req.Approved, req.RejectionReason), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapError(result.Error);
+        }).RequireAuthorization("perm:fees.manage").WithName("VerifyUpiPayment");
+
         // FEE-003: Receipt QuestPDF download
         fees.MapGet("/payments/{id:guid}/receipt", async (Guid id, string? lang, IQueryDispatcher dispatcher, CancellationToken ct) =>
         {
@@ -248,6 +266,10 @@ public record ApplyCreditRequest(decimal? Amount, string? Notes);
 public record CloseCounterSessionRequest(decimal DeclaredCashAmount, string? Notes);
 
 public record InitiateUpiRequest(decimal? Amount);
+
+public record SubmitUpiUtrRequest(string UtrNumber, string? Notes);
+
+public record VerifyUpiPaymentRequest(bool Approved, string? RejectionReason);
 
 public record RecordOfflinePaymentRequest(
     decimal Amount,

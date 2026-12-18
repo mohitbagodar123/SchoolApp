@@ -109,12 +109,12 @@ class TimetableMobileTimeline extends StatelessWidget {
                         constraints: const BoxConstraints(minHeight: 44, minWidth: 56),
                         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                         decoration: BoxDecoration(
-                          color: isSelected ? AppColors.primary : context.backgroundColor,
+                          color: isSelected ? context.primaryColor : context.backgroundColor,
                           borderRadius: BorderRadius.circular(AppRadius.pill),
                           border: Border.all(
                             color: isSelected
-                                ? AppColors.primary
-                                : (isToday ? AppColors.primary.withValues(alpha: 0.45) : context.borderColor),
+                                ? context.primaryColor
+                                : (isToday ? context.primaryColor.withValues(alpha: 0.45) : context.borderColor),
                           ),
                         ),
                         alignment: Alignment.center,
@@ -135,7 +135,7 @@ class TimetableMobileTimeline extends StatelessWidget {
                                 width: 6,
                                 height: 6,
                                 decoration: BoxDecoration(
-                                  color: isSelected ? Colors.white : AppColors.primary,
+                                  color: isSelected ? Colors.white : context.primaryColor,
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -151,7 +151,7 @@ class TimetableMobileTimeline extends StatelessWidget {
           ),
           IconButton(
             tooltip: isHindi ? 'साप्ताहिक ग्रिड' : 'Week Grid',
-            icon: const Icon(Icons.grid_view_rounded, color: AppColors.primary),
+            icon: Icon(Icons.grid_view_rounded, color: context.primaryColor),
             onPressed: onSwitchToWeekView,
           ),
         ],
@@ -170,7 +170,7 @@ class TimetableMobileTimeline extends StatelessWidget {
               Text(
                 'P${period.periodNumber}',
                 style: AppTypography.titleSmall.copyWith(
-                  color: isCurrent ? AppColors.primary : context.textPrimaryColor,
+                  color: isCurrent ? context.primaryColor : context.textPrimaryColor,
                 ),
               ),
               if (isCurrent) ...[
@@ -178,7 +178,7 @@ class TimetableMobileTimeline extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   decoration: BoxDecoration(
-                    color: AppColors.primary,
+                    color: context.primaryColor,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   child: Text(
