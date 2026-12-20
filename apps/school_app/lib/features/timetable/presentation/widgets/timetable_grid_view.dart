@@ -22,6 +22,7 @@ class TimetableGridView extends StatefulWidget {
   final List<TimetablePeriodInfo> periods;
   final List<TimetableDayInfo> days;
   final VoidCallback onRefresh;
+  final DateTime? currentDate;
 
   const TimetableGridView({
     super.key,
@@ -36,6 +37,7 @@ class TimetableGridView extends StatefulWidget {
     this.periods = TimetableStyle.periods,
     this.days = TimetableStyle.days,
     required this.onRefresh,
+    this.currentDate,
   });
 
   @override
@@ -48,10 +50,12 @@ class _TimetableGridViewState extends State<TimetableGridView> {
   late int _selectedMobileDay;
   bool _forceWeekViewOnMobile = false;
 
+  DateTime get _now => widget.currentDate ?? DateTime.now();
+
   @override
   void initState() {
     super.initState();
-    final weekday = DateTime.now().weekday;
+    final weekday = _now.weekday;
     _selectedMobileDay = (weekday >= 1 && weekday <= 6) ? weekday : 1;
   }
 
@@ -113,7 +117,7 @@ class _TimetableGridViewState extends State<TimetableGridView> {
   }
 
   TeacherSubstitutionItem? _findTodaySubstitution(int dayOfWeek, int periodNumber) {
-    if (dayOfWeek != DateTime.now().weekday) return null;
+    if (dayOfWeek != _now.weekday) return null;
 
     for (final sub in widget.substitutions) {
       if (sub.sectionId == widget.sectionId &&
@@ -128,7 +132,7 @@ class _TimetableGridViewState extends State<TimetableGridView> {
   @override
   Widget build(BuildContext context) {
     final isHindi = VidyalayaLocalizations.of(context).isHindi;
-    final todayWeekday = DateTime.now().weekday;
+    final todayWeekday = _now.weekday;
     final nowTime = TimeOfDay.now();
 
     return LayoutBuilder(
