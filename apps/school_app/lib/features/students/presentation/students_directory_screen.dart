@@ -214,12 +214,15 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
   @override
   Widget build(BuildContext context) {
     final l10n = VidyalayaLocalizations.of(context);
+    final isCompact = MediaQuery.sizeOf(context).width < 520;
 
     return Scaffold(
       backgroundColor: context.backgroundColor,
       appBar: AppBar(
         title: Text(
-          l10n.isHindi ? 'विद्यार्थी निर्देशिका एवं प्रवेश' : 'Student Directory & Admissions',
+          l10n.isHindi
+              ? (isCompact ? 'विद्यार्थी' : 'विद्यार्थी निर्देशिका एवं प्रवेश')
+              : (isCompact ? 'Students' : 'Student Directory & Admissions'),
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
@@ -266,7 +269,7 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
                       child: TextField(
                         controller: _searchController,
                         decoration: InputDecoration(
-                          hintText: 'Search by student name, admission number, roll no...',
+                          hintText: isCompact ? 'Search name, adm. no...' : 'Search by student name, admission number, roll no...',
                           prefixIcon: const Icon(Icons.search),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? IconButton(
@@ -288,17 +291,17 @@ class _StudentsDirectoryScreenState extends ConsumerState<StudentsDirectoryScree
                         onSubmitted: (_) => _loadData(),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     ElevatedButton.icon(
                       onPressed: _openAdmissionDialog,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 16, vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      icon: const Icon(Icons.person_add_rounded, size: 20),
-                      label: const Text('New Admission', style: TextStyle(fontWeight: FontWeight.bold)),
+                      icon: const Icon(Icons.person_add_rounded, size: 18),
+                      label: Text(isCompact ? 'Admit' : 'New Admission', style: const TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),

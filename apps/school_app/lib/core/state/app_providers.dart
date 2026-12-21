@@ -19,6 +19,13 @@ String resolveDefaultApiBaseUrl() {
     return configured;
   }
 
+  if (kIsWeb) {
+    final host = Uri.base.host;
+    if (host == 'localhost' || host == '127.0.0.1') {
+      return 'http://localhost:5000';
+    }
+  }
+
   if (kReleaseMode) {
     return 'https://api.vidyalaya.local';
   }
@@ -197,6 +204,7 @@ class AuthState {
   final bool isAuthenticated;
   final bool isDemoMode;
   final bool isLoading;
+  final bool isRestoring;
   final String? role;
   final String? tenantId;
   final String? userId;
@@ -213,6 +221,7 @@ class AuthState {
     this.isAuthenticated = false,
     this.isDemoMode = false,
     this.isLoading = false,
+    this.isRestoring = false,
     this.role,
     this.tenantId,
     this.userId,
@@ -240,6 +249,7 @@ class AuthState {
     bool? isAuthenticated,
     bool? isDemoMode,
     bool? isLoading,
+    bool? isRestoring,
     String? role,
     String? tenantId,
     String? userId,
@@ -257,6 +267,7 @@ class AuthState {
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       isDemoMode: isDemoMode ?? this.isDemoMode,
       isLoading: isLoading ?? this.isLoading,
+      isRestoring: isRestoring ?? this.isRestoring,
       role: role ?? this.role,
       tenantId: tenantId ?? this.tenantId,
       userId: userId ?? this.userId,
@@ -275,13 +286,14 @@ class AuthState {
 class AuthNotifier extends StateNotifier<AuthState> {
   static const Duration inactivityTimeout = Duration(minutes: 30);
   static const String _lastActiveKey = 'vidyalaya_last_active_ms';
+  static const String _cachedAuthKey = 'vidyalaya_cached_auth_v1';
 
   final VidyalayaApiClient _apiClient;
   final TokenStorage _tokenStorage;
   DateTime? _lastActiveAt;
   DateTime? _lastPersistedAt;
 
-  AuthNotifier(this._apiClient, this._tokenStorage) : super(const AuthState()) {
+  AuthNotifier(this._apiClient, this._tokenStorage) : super(const AuthState(isRestoring: true)) {
     _restoreSession();
   }
 
@@ -341,22 +353,64 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> _restoreSession() async {
-    final token = await _tokenStorage.getAccessToken();
-    if (token == null || token.isEmpty) return;
-
-    if (await isSessionIdleExpired()) {
-      await _tokenStorage.clearTokens();
-      await _clearLastActive();
-      return;
+  Future<void> _saveCachedAuth(AuthState auth) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final payload = jsonEncode({
+        'role': auth.role,
+        'tenantId': auth.tenantId,
+        'userId': auth.userId,
+        'mobile': auth.mobile,
+        'identifier': auth.identifier,
+        'mustChangePassword': auth.mustChangePassword,
+        'memberships': auth.memberships,
+      });
+      await prefs.setString(_cachedAuthKey, payload);
+    } catch (_) {
+      // Best-effort cache
     }
+  }
 
+  Future<AuthState?> _loadCachedAuth() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cachedAuthKey);
+      if (raw == null || raw.isEmpty) return null;
+      final map = jsonDecode(raw);
+      if (map is! Map<String, dynamic>) return null;
+      final membershipsRaw = map['memberships'] as List<dynamic>? ?? const [];
+      return AuthState(
+        isAuthenticated: true,
+        isRestoring: false,
+        role: map['role'] as String?,
+        tenantId: map['tenantId']?.toString(),
+        userId: map['userId']?.toString(),
+        mobile: map['mobile'] as String?,
+        identifier: map['identifier'] as String?,
+        mustChangePassword: map['mustChangePassword'] == true,
+        memberships: membershipsRaw.whereType<Map<String, dynamic>>().toList(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _clearCachedAuth() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_cachedAuthKey);
+    } catch (_) {
+      // Best-effort cleanup
+    }
+  }
+
+  Future<void> _revalidateSessionInBackground() async {
     try {
       final me = await _apiClient.getMe();
       final memberships = await _fetchMembershipsSafe();
       await recordActivity(force: true);
-      state = AuthState(
-        isAuthenticated: true,
+      if (!mounted || state.isDemoMode || !state.isAuthenticated) return;
+      final updated = state.copyWith(
         role: me['role'] as String?,
         tenantId: me['tenantId']?.toString(),
         userId: me['id']?.toString(),
@@ -365,8 +419,72 @@ class AuthNotifier extends StateNotifier<AuthState> {
         mustChangePassword: me['mustChangePassword'] == true,
         memberships: memberships,
       );
+      state = updated;
+      await _saveCachedAuth(updated);
+    } catch (e) {
+      final msg = e.toString();
+      if (msg.contains('401') || msg.contains('Unauthorized')) {
+        await logout();
+      }
+    }
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final token = await _tokenStorage.getAccessToken();
+      if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
+      if (token == null || token.isEmpty) {
+        await _clearCachedAuth();
+        if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
+        state = const AuthState(isRestoring: false);
+        return;
+      }
+
+      if (await isSessionIdleExpired()) {
+        if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
+        await _tokenStorage.clearTokens();
+        await _clearLastActive();
+        await _clearCachedAuth();
+        if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
+        state = const AuthState(isRestoring: false);
+        return;
+      }
+
+      final cached = await _loadCachedAuth();
+      if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
+      if (cached != null && cached.role != null) {
+        state = cached;
+        unawaited(_revalidateSessionInBackground());
+        return;
+      }
+
+      final me = await _apiClient.getMe();
+      final memberships = await _fetchMembershipsSafe();
+      await recordActivity(force: true);
+      if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
+      final restored = AuthState(
+        isAuthenticated: true,
+        isRestoring: false,
+        role: me['role'] as String?,
+        tenantId: me['tenantId']?.toString(),
+        userId: me['id']?.toString(),
+        mobile: me['mobile'] as String?,
+        identifier: (me['email'] as String?) ?? (me['mobile'] as String?),
+        mustChangePassword: me['mustChangePassword'] == true,
+        memberships: memberships,
+      );
+      state = restored;
+      await _saveCachedAuth(restored);
     } catch (_) {
-      await _tokenStorage.clearTokens();
+      if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
+      try {
+        await _tokenStorage.clearTokens();
+      } catch (_) {
+        // Ignore storage errors (e.g. missing plugin in widget tests)
+      }
+      await _clearCachedAuth();
+      if (!mounted || !state.isRestoring || state.isAuthenticated || state.isDemoMode) return;
+      state = const AuthState(isRestoring: false);
     }
   }
 
@@ -560,6 +678,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       memberships: memberships,
       needsSchoolSelection: promptSchoolSelection && memberships.length > 1,
     );
+    await _saveCachedAuth(state);
   }
 
   Map<String, dynamic> _decodeJwtPayload(String token) {
@@ -589,6 +708,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> logout({String? reason}) async {
     await _tokenStorage.clearTokens();
     await _clearLastActive();
+    await _clearCachedAuth();
     state = AuthState(errorMessage: reason);
   }
 }

@@ -76,10 +76,10 @@ class _HelpCenterScreenState extends ConsumerState<HelpCenterScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.08),
+                          color: context.primaryColor.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(AppRadius.md),
                           border: Border.all(
-                            color: AppColors.primary.withValues(alpha: 0.25),
+                            color: context.primaryColor.withValues(alpha: 0.25),
                           ),
                         ),
                         child: Wrap(
@@ -89,27 +89,28 @@ class _HelpCenterScreenState extends ConsumerState<HelpCenterScreen> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Row(
-                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.menu_book_rounded, color: AppColors.primary, size: 28),
+                                Icon(Icons.menu_book_rounded, color: context.primaryColor, size: 28),
                                 const SizedBox(width: 12),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      isHindi ? 'सहायता केंद्र व उपयोग मार्गदर्शिका' : 'Help Center & User Guide',
-                                      style: AppTypography.titleLarge,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      isHindi
-                                          ? '${persona.displayName.hi} के लिए ${allForRole.length} सुविधा गाइड'
-                                          : '${allForRole.length} feature guides tailored for ${persona.displayName.en}',
-                                      style: AppTypography.bodySmall.copyWith(
-                                        color: context.textSecondaryColor,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isHindi ? 'सहायता केंद्र व उपयोग मार्गदर्शिका' : 'Help Center & User Guide',
+                                        style: AppTypography.titleLarge,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        isHindi
+                                            ? '${persona.displayName.hi} के लिए ${allForRole.length} सुविधा गाइड'
+                                            : '${allForRole.length} feature guides tailored for ${persona.displayName.en}',
+                                        style: AppTypography.bodySmall.copyWith(
+                                          color: context.textSecondaryColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),

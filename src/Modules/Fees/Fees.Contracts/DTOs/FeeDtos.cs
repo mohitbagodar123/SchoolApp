@@ -35,7 +35,10 @@ public record FeePaymentDto(
     string? ReceiptNumber,
     string? VerificationHash,
     DateTimeOffset? PaidAt,
-    string? Notes);
+    string? Notes,
+    DateTimeOffset? SubmittedAt = null,
+    DateTimeOffset? VerifiedAt = null,
+    string? RejectionReason = null);
 
 public record FeeInvoiceDto(
     Guid Id,
@@ -125,4 +128,22 @@ public record CashCounterSessionDto(
     decimal ExpectedNetBankingAmount,
     decimal? VarianceAmount,
     string Status,
+    string? Notes);
+
+public record PendingUpiVerificationDto(
+    Guid PaymentId,
+    Guid InvoiceId,
+    Guid StudentId,
+    string StudentName,
+    string AdmissionNumber,
+    string ClassName,
+    string InvoiceNumber,
+    string TermName,
+    decimal Amount,
+    string MerchantTransactionRef,
+    string UtrNumber,
+    string Status,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? VerifiedAt,
+    string? RejectionReason,
     string? Notes);

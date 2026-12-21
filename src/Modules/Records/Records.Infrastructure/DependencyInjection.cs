@@ -99,6 +99,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GenerateBonafideCertificateQuery, byte[]>, GenerateBonafideCertificateQueryHandler>();
         services.AddScoped<IQueryHandler<GetCertificateIssuancesQuery, List<IssuedCertificateDto>>, GetCertificateIssuancesQueryHandler>();
         services.AddScoped<IQueryHandler<GetIssuedCertificateDocumentQuery, IssuedCertificateDocumentDto>, GetIssuedCertificateDocumentQueryHandler>();
+        services.AddScoped<IQueryHandler<ExportUdiseStudentsQuery, (byte[] CsvBytes, string FileName)>, ExportUdiseStudentsQueryHandler>();
 
         return services;
     }

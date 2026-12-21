@@ -200,8 +200,10 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
             // 4 Tabs
             TabBar(
               controller: _tabController,
-              indicatorColor: AppColors.primary,
-              labelColor: AppColors.primary,
+              isScrollable: MediaQuery.sizeOf(context).width < 600,
+              tabAlignment: MediaQuery.sizeOf(context).width < 600 ? TabAlignment.start : TabAlignment.fill,
+              indicatorColor: context.primaryColor,
+              labelColor: context.primaryColor,
               unselectedLabelColor: context.textSecondaryColor,
               labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               tabs: const [
@@ -256,110 +258,155 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
     }
   }
 
+  Future<void> _editStudent() async {
+    final s = _student;
+    if (s == null || ref.read(authProvider).isDemoMode) return;
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => EditStudentDialog(
+        student: s,
+        classes: widget.classes,
+      ),
+    );
+    if (updated == true && mounted) {
+      await _loadAllStudentData();
+    }
+  }
+
+  void _previewBonafide(String classLabel) {
+    final s = _student;
+    if (s == null || ref.read(authProvider).isDemoMode) return;
+    showPdfPreviewDialog(
+      context,
+      title: 'Bonafide Certificate • ${s.fullName}',
+      fileName: 'bonafide-${s.admissionNumber}.pdf',
+      fetchPdfBytes: () => ref.read(apiClientProvider).downloadStudentBonafidePdf(
+            widget.studentId,
+            className: classLabel,
+          ),
+    );
+  }
+
   Widget _buildProfileHeader() {
     final s = _student!;
     final classLabel = _resolveClassSectionLabel(s.classRoomId, s.sectionId);
     final resolvedPhoto = ref.read(apiClientProvider).resolveMediaUrl(s.photoUrl);
     final fallback = ProfileAvatar.initialsFromName(s.fullName);
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
+    final primaryColor = context.primaryColor;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      padding: EdgeInsets.fromLTRB(isCompact ? 14 : 20, 8, isCompact ? 8 : 20, 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ProfileAvatar(
             resolvedPhotoUrl: resolvedPhoto,
             fallbackText: fallback,
-            radius: 28,
+            radius: isCompact ? 24 : 28,
             onUploadTap: _uploadStudentPhoto,
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Text(
+                  s.fullName,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Flexible(
-                      child: Text(
-                        s.fullName,
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.textPrimaryColor),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
+                        color: primaryColor.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         classLabel,
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: primaryColor),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
                     Text('Adm: ${s.admissionNumber}', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
-                    const SizedBox(width: 8),
-                    Text('•', style: TextStyle(color: context.textSecondaryColor)),
-                    const SizedBox(width: 8),
                     Text('Roll: ${s.rollNumber ?? 'N/A'}', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
-                    const SizedBox(width: 8),
-                    Text('•', style: TextStyle(color: context.textSecondaryColor)),
-                    const SizedBox(width: 8),
                     Text(s.gender ?? 'N/A', style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                   ],
                 ),
               ],
             ),
           ),
-          IconButton(
-            tooltip: 'Edit Student Profile',
-            icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
-            onPressed: () async {
-              final s = _student;
-              if (s == null || ref.read(authProvider).isDemoMode) return;
-              final updated = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => EditStudentDialog(
-                  student: s,
-                  classes: widget.classes,
+          if (isCompact) ...[
+            PopupMenuButton<String>(
+              tooltip: 'Student actions',
+              icon: Icon(Icons.more_vert, color: primaryColor),
+              onSelected: (value) {
+                switch (value) {
+                  case 'edit':
+                    _editStudent();
+                  case 'preview':
+                    _previewBonafide(classLabel);
+                  case 'issue':
+                    context.push(
+                      '/certificates?studentId=${Uri.encodeQueryComponent(widget.studentId)}&type=Bonafide',
+                    );
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'edit',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.edit_outlined, size: 18, color: primaryColor),
+                    title: const Text('Edit Profile'),
+                  ),
                 ),
-              );
-              if (updated == true && mounted) {
-                await _loadAllStudentData();
-              }
-            },
-          ),
-          IconButton(
-            tooltip: 'Preview Bonafide Certificate',
-            icon: const Icon(Icons.visibility_outlined, color: AppColors.primary),
-            onPressed: () {
-              final s = _student;
-              if (s == null || ref.read(authProvider).isDemoMode) return;
-              final classLabel = _resolveClassSectionLabel(s.classRoomId, s.sectionId);
-              showPdfPreviewDialog(
-                context,
-                title: 'Bonafide Certificate • ${s.fullName}',
-                fileName: 'bonafide-${s.admissionNumber}.pdf',
-                fetchPdfBytes: () => ref.read(apiClientProvider).downloadStudentBonafidePdf(
-                      widget.studentId,
-                      className: classLabel,
-                    ),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Issue Bonafide Certificate',
-            icon: const Icon(Icons.verified_outlined, color: AppColors.primary),
-            onPressed: () => context.push(
-              '/certificates?studentId=${Uri.encodeQueryComponent(widget.studentId)}&type=Bonafide',
+                PopupMenuItem(
+                  value: 'preview',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.visibility_outlined, size: 18, color: primaryColor),
+                    title: const Text('Preview Bonafide'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'issue',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.verified_outlined, size: 18, color: primaryColor),
+                    title: const Text('Issue Certificate'),
+                  ),
+                ),
+              ],
             ),
-          ),
+          ] else ...[
+            IconButton(
+              tooltip: 'Edit Student Profile',
+              icon: Icon(Icons.edit_outlined, color: primaryColor),
+              onPressed: _editStudent,
+            ),
+            IconButton(
+              tooltip: 'Preview Bonafide Certificate',
+              icon: Icon(Icons.visibility_outlined, color: primaryColor),
+              onPressed: () => _previewBonafide(classLabel),
+            ),
+            IconButton(
+              tooltip: 'Issue Bonafide Certificate',
+              icon: Icon(Icons.verified_outlined, color: primaryColor),
+              onPressed: () => context.push(
+                '/certificates?studentId=${Uri.encodeQueryComponent(widget.studentId)}&type=Bonafide',
+              ),
+            ),
+          ],
           IconButton(
             icon: const Icon(Icons.close),
             onPressed: () => Navigator.of(context).pop(),
@@ -414,7 +461,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.family_restroom, size: 18, color: AppColors.primary),
+                    Icon(Icons.family_restroom, size: 18, color: context.primaryColor),
                     const SizedBox(width: 8),
                     const Text('Parent / Guardian Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                     const Spacer(),
@@ -433,65 +480,76 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                         color: context.backgroundColor,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          CircleAvatar(
-                            radius: 18,
-                            backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                            child: const Icon(Icons.person, size: 20, color: AppColors.primary),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CircleAvatar(
+                                radius: 18,
+                                backgroundColor: context.primaryColor.withValues(alpha: 0.12),
+                                child: Icon(Icons.person, size: 20, color: context.primaryColor),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(g.fullName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                      decoration: BoxDecoration(
-                                        color: context.surfaceColor,
-                                        borderRadius: BorderRadius.circular(4),
-                                        border: Border.all(color: context.dividerColor),
-                                      ),
-                                      child: Text(g.relationship, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                                    ),
-                                    if (g.isPrimaryContact) ...[
-                                      const SizedBox(width: 4),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.success.withValues(alpha: 0.1),
-                                          borderRadius: BorderRadius.circular(4),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      children: [
+                                        Text(g.fullName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                          decoration: BoxDecoration(
+                                            color: context.surfaceColor,
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(color: context.dividerColor),
+                                          ),
+                                          child: Text(g.relationship, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                                         ),
-                                        child: const Text('Primary', style: TextStyle(fontSize: 9, color: AppColors.success, fontWeight: FontWeight.bold)),
-                                      ),
-                                    ],
+                                        if (g.isPrimaryContact)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.success.withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(4),
+                                            ),
+                                            child: const Text('Primary', style: TextStyle(fontSize: 10, color: AppColors.success, fontWeight: FontWeight.bold)),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(g.mobile, style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
                                   ],
                                 ),
-                                const SizedBox(height: 2),
-                                Text(g.mobile, style: TextStyle(fontSize: 12, color: context.textSecondaryColor)),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                          if (ref.watch(authProvider).isAdmin && g.guardianId.isNotEmpty)
-                            _resettingGuardianId == g.guardianId
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
-                                  )
-                                : TextButton.icon(
-                                    icon: const Icon(Icons.vpn_key_outlined, size: 16),
-                                    label: Text(VidyalayaLocalizations.of(context).resetPinAction),
-                                    style: TextButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                      visualDensity: VisualDensity.compact,
+                          if (ref.watch(authProvider).isAdmin && g.guardianId.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: _resettingGuardianId == g.guardianId
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : TextButton.icon(
+                                      icon: const Icon(Icons.vpn_key_outlined, size: 16),
+                                      label: Text(VidyalayaLocalizations.of(context).resetPinAction),
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      onPressed: _resettingGuardianId != null ? null : () => _resetGuardianPin(g),
                                     ),
-                                    onPressed: _resettingGuardianId != null ? null : () => _resetGuardianPin(g),
-                                  ),
+                            ),
+                          ],
                         ],
                       ),
                     );
@@ -518,9 +576,9 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.05),
+            color: context.primaryColor.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+            border: Border.all(color: context.primaryColor.withValues(alpha: 0.25)),
           ),
           child: Row(
             children: [
@@ -573,7 +631,7 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
         // 4 Stat Cards
         Row(
           children: [
-            Expanded(child: _buildAttendanceStat('Total Days', '$totalDays', AppColors.primary)),
+            Expanded(child: _buildAttendanceStat('Total Days', '$totalDays', context.primaryColor)),
             const SizedBox(width: 8),
             Expanded(child: _buildAttendanceStat('Present', '$presentDays', AppColors.success)),
             const SizedBox(width: 8),
@@ -656,10 +714,10 @@ class _Student360SheetState extends ConsumerState<Student360Sheet> with SingleTi
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
+                    color: context.primaryColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Text('Grade: $grade', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  child: Text('Grade: $grade', style: TextStyle(fontWeight: FontWeight.bold, color: context.primaryColor)),
                 ),
               ],
             ),

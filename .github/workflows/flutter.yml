@@ -135,7 +135,7 @@ jobs:
           name: vidyalaya-android-apk
           path: apps/school_app/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
 
       - name: Upload Android AAB artifact (Play Store)
         uses: actions/upload-artifact@v4
@@ -143,7 +143,7 @@ jobs:
           name: vidyalaya-android-aab
           path: apps/school_app/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
 
   build-windows-app:
     name: Build Windows Desktop App
@@ -197,7 +197,7 @@ jobs:
           name: vidyalaya-windows-app
           path: apps/school_app/dist/vidyalaya-windows-x64.zip
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
 
   publish-release:
     name: Publish GitHub Release

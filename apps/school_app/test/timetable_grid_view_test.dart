@@ -28,10 +28,9 @@ void main() {
     );
   }
 
-  final todayDay = (DateTime.now().weekday >= 1 && DateTime.now().weekday <= 6)
-      ? DateTime.now().weekday
-      : 1;
-  final otherDay = todayDay == 1 ? 2 : 1;
+  final fixedDate = DateTime(2026, 12, 2); // Wednesday
+  final todayDay = fixedDate.weekday;
+  const otherDay = 1;
 
   final sampleSlots = [
     TimetableSlotItem(
@@ -102,6 +101,7 @@ void main() {
           subjects: const [],
           teachers: const [],
           onRefresh: () {},
+          currentDate: fixedDate,
         ),
         const Size(1280, 900),
       ),
@@ -137,6 +137,7 @@ void main() {
           subjects: const [],
           teachers: const [],
           onRefresh: () {},
+          currentDate: fixedDate,
         ),
         const Size(400, 800),
       ),

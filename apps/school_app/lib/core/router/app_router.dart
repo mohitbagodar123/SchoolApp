@@ -40,18 +40,40 @@ import '../state/app_providers.dart';
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> shellNavigatorKey = GlobalKey<NavigatorState>();
 
+class _RouterAuthRefreshNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authProvider);
-  return AppRouter.createRouter(
-    isAuthenticated: authState.isAuthenticated,
-    isParent: authState.isParent,
-    isTeacher: authState.isTeacher,
-    isSuperAdmin: authState.isSuperAdmin,
-    mustChangePassword: authState.mustChangePassword,
+  final refreshNotifier = _RouterAuthRefreshNotifier();
+  ref.listen<AuthState>(authProvider, (prev, next) {
+    if (prev?.isRestoring != next.isRestoring ||
+        prev?.isAuthenticated != next.isAuthenticated ||
+        prev?.role != next.role ||
+        prev?.mustChangePassword != next.mustChangePassword) {
+      refreshNotifier.refresh();
+    }
+  });
+  ref.onDispose(refreshNotifier.dispose);
+
+  return AppRouter.createDynamicRouter(
+    readAuth: () => ref.read(authProvider),
+    refreshListenable: refreshNotifier,
   );
 });
 
 class AppRouter {
+  static GoRouter createDynamicRouter({
+    required AuthState Function() readAuth,
+    required Listenable refreshListenable,
+  }) {
+    return _buildRouter(
+      readAuth: readAuth,
+      refreshListenable: refreshListenable,
+      gateOnProviderRestore: true,
+    );
+  }
+
   static GoRouter createRouter({
     required bool isAuthenticated,
     bool isParent = false,
@@ -59,43 +81,86 @@ class AppRouter {
     bool isSuperAdmin = false,
     bool mustChangePassword = false,
   }) {
-    final homeRoute = isSuperAdmin
+    final role = isSuperAdmin
+        ? 'SuperAdmin'
+        : (isParent ? 'Parent' : (isTeacher ? 'Teacher' : 'SchoolAdmin'));
+    return _buildRouter(
+      readAuth: () => AuthState(
+        isAuthenticated: isAuthenticated,
+        isRestoring: false,
+        role: role,
+        mustChangePassword: mustChangePassword,
+      ),
+      gateOnProviderRestore: false,
+    );
+  }
+
+  static GoRouter _buildRouter({
+    required AuthState Function() readAuth,
+    Listenable? refreshListenable,
+    bool gateOnProviderRestore = false,
+  }) {
+    final initialAuth = readAuth();
+    final initialHome = initialAuth.isSuperAdmin
         ? '/platform/schools'
-        : (isParent ? '/parent' : (isTeacher ? '/teacher' : '/dashboard'));
+        : (initialAuth.isParent ? '/parent' : (initialAuth.isTeacher ? '/teacher' : '/dashboard'));
+
     return GoRouter(
       navigatorKey: rootNavigatorKey,
-      initialLocation: isAuthenticated ? (mustChangePassword ? '/change-password' : homeRoute) : '/login',
+      refreshListenable: refreshListenable,
+      initialLocation: initialAuth.isAuthenticated
+          ? (initialAuth.mustChangePassword ? '/change-password' : initialHome)
+          : '/login',
       redirect: (context, state) {
-        final loggingIn = state.matchedLocation == '/login';
-        final changingPassword = state.matchedLocation == '/change-password';
-        if (!isAuthenticated && !loggingIn) {
-          return '/login';
+        final auth = readAuth();
+        if (auth.isRestoring) {
+          return null;
         }
-        if (isAuthenticated && mustChangePassword) {
+
+        final isAuthenticated = auth.isAuthenticated;
+        final isParent = auth.isParent;
+        final isTeacher = auth.isTeacher;
+        final isSuperAdmin = auth.isSuperAdmin;
+        final mustChangePassword = auth.mustChangePassword;
+        final homeRoute = isSuperAdmin
+            ? '/platform/schools'
+            : (isParent ? '/parent' : (isTeacher ? '/teacher' : '/dashboard'));
+
+        final loc = state.matchedLocation;
+        final loggingIn = loc == '/login';
+        final changingPassword = loc == '/change-password';
+
+        if (!isAuthenticated) {
+          return loggingIn ? null : '/login';
+        }
+
+        if (mustChangePassword) {
           return changingPassword ? null : '/change-password';
         }
-        if (isAuthenticated && !mustChangePassword && changingPassword) {
+
+        if (changingPassword) {
           return homeRoute;
         }
-        if (isAuthenticated && loggingIn) {
+
+        if (loggingIn) {
           return homeRoute;
         }
-        final loc = state.matchedLocation;
+
         const superAdminOnly = {'/platform/schools', '/admin/onboard'};
         const superAdminAllowed = {'/platform/schools', '/admin/onboard', '/admin/import'};
-        if (isAuthenticated && isSuperAdmin && !superAdminAllowed.contains(loc)) {
+        if (isSuperAdmin && !superAdminAllowed.contains(loc)) {
           return '/platform/schools';
         }
-        if (isAuthenticated && !isSuperAdmin && superAdminOnly.contains(loc)) {
+        if (!isSuperAdmin && superAdminOnly.contains(loc)) {
           return homeRoute;
         }
-        if (isAuthenticated && isParent) {
+        if (isParent) {
           const parentAllowed = {'/parent', '/parent/report-card', '/homework', '/leave', '/fees', '/calendar', '/inbox', '/concerns', '/settings', '/admit-cards', '/help'};
           if (!parentAllowed.contains(loc) && !loc.startsWith('/concerns/')) {
             return '/parent';
           }
         }
-        if (isAuthenticated && isTeacher) {
+        if (isTeacher) {
           const adminOnly = {'/dashboard', '/master-data', '/admin/import', '/admin/onboard', '/marks/approval', '/fees', '/finance/growth', '/staff-board', '/staff-leaves', '/payroll', '/certificates'};
           if (adminOnly.contains(loc)) {
             return '/teacher';
@@ -106,25 +171,39 @@ class AppRouter {
       routes: [
         GoRoute(
           path: '/login',
-          builder: (context, state) => const LoginScreen(),
+          builder: (context, state) => _AuthRestoreGate(
+            enabled: gateOnProviderRestore,
+            child: const LoginScreen(),
+          ),
         ),
         GoRoute(
           path: '/change-password',
-          builder: (context, state) => const ChangePasswordScreen(),
+          builder: (context, state) => _AuthRestoreGate(
+            enabled: gateOnProviderRestore,
+            child: const ChangePasswordScreen(),
+          ),
         ),
         GoRoute(
           path: '/platform/schools',
-          builder: (context, state) => const PlatformSchoolsScreen(),
+          builder: (context, state) => _AuthRestoreGate(
+            enabled: gateOnProviderRestore,
+            child: const PlatformSchoolsScreen(),
+          ),
         ),
         GoRoute(
           path: '/admin/onboard',
-          builder: (context, state) => const SchoolOnboardingWizardScreen(),
+          builder: (context, state) => _AuthRestoreGate(
+            enabled: gateOnProviderRestore,
+            child: const SchoolOnboardingWizardScreen(),
+          ),
         ),
         ShellRoute(
           navigatorKey: shellNavigatorKey,
           builder: (context, state, child) {
-            if (isSuperAdmin) return child;
-            return ShellScreen(child: child);
+            return _AuthRestoreGate(
+              enabled: gateOnProviderRestore,
+              child: readAuth().isSuperAdmin ? child : ShellScreen(child: child),
+            );
           },
           routes: [
             GoRoute(
@@ -281,5 +360,27 @@ class AppRouter {
         ),
       ],
     );
+  }
+}
+
+class _AuthRestoreGate extends ConsumerWidget {
+  final Widget child;
+  final bool enabled;
+
+  const _AuthRestoreGate({
+    required this.child,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!enabled) return child;
+    final isRestoring = ref.watch(authProvider.select((s) => s.isRestoring));
+    if (isRestoring) {
+      return const Scaffold(
+        body: SizedBox.shrink(),
+      );
+    }
+    return child;
   }
 }

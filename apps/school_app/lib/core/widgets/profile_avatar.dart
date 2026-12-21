@@ -29,6 +29,7 @@ class ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primaryColor = context.primaryColor;
     final trimmedUrl = resolvedPhotoUrl?.trim();
     final hasLocalBytes = isSupportedImageBytes(localImageBytes);
     final hasPhoto = isHttpImageUrl(trimmedUrl);
@@ -41,7 +42,7 @@ class ProfileAvatar extends StatelessWidget {
           width: radius * 2,
           height: radius * 2,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _fallbackChild(),
+          errorBuilder: (_, __, ___) => _fallbackChild(primaryColor),
         ),
       );
     } else if (hasPhoto) {
@@ -51,16 +52,16 @@ class ProfileAvatar extends StatelessWidget {
           width: radius * 2,
           height: radius * 2,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _fallbackChild(),
+          errorBuilder: (_, __, ___) => _fallbackChild(primaryColor),
         ),
       );
     } else {
-      content = _fallbackChild();
+      content = _fallbackChild(primaryColor);
     }
 
     final avatar = CircleAvatar(
       radius: radius,
-      backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+      backgroundColor: primaryColor.withValues(alpha: 0.14),
       child: content,
     );
 
@@ -82,7 +83,7 @@ class ProfileAvatar extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: primaryColor,
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 1.5),
               ),
@@ -94,13 +95,13 @@ class ProfileAvatar extends StatelessWidget {
     );
   }
 
-  Widget _fallbackChild() {
+  Widget _fallbackChild(Color primaryColor) {
     final display = fallbackText.trim().isEmpty ? '?' : fallbackText.trim();
     return Text(
       display,
       style: TextStyle(
         fontWeight: FontWeight.bold,
-        color: AppColors.primary,
+        color: primaryColor,
         fontSize: radius * 0.6,
       ),
     );

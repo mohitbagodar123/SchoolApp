@@ -1,6 +1,6 @@
 name: school_app
 description: Vidyalaya cross-platform Flutter client for Android and Windows Desktop
-version: 1.0.0+1
+version: 1.0.3+2
 publish_to: none
 
 environment:
@@ -36,6 +36,8 @@ dependencies:
   local_notifier: ^0.1.6
   firebase_core: ^3.8.1
   firebase_messaging: ^15.1.6
+  url_launcher: ^6.3.1
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

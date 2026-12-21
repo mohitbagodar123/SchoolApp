@@ -48,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<IValidator<ApplyStudentCreditToInvoiceCommand>, ApplyStudentCreditToInvoiceCommandValidator>();
         services.AddScoped<IValidator<OpenCashCounterSessionCommand>, OpenCashCounterSessionCommandValidator>();
         services.AddScoped<IValidator<CloseCashCounterSessionCommand>, CloseCashCounterSessionCommandValidator>();
+        services.AddScoped<IValidator<SubmitUpiUtrCommand>, SubmitUpiUtrCommandValidator>();
+        services.AddScoped<IValidator<VerifyUpiPaymentCommand>, VerifyUpiPaymentCommandValidator>();
 
         // Command Handlers
         services.AddScoped<ICommandHandler<CreateFeeStructureCommand, FeeStructureDto>, CreateFeeStructureCommandHandler>();
@@ -65,6 +67,8 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<ApplyStudentCreditToInvoiceCommand, FeeInvoiceDto>, ApplyStudentCreditToInvoiceCommandHandler>();
         services.AddScoped<ICommandHandler<OpenCashCounterSessionCommand, CashCounterSessionDto>, OpenCashCounterSessionCommandHandler>();
         services.AddScoped<ICommandHandler<CloseCashCounterSessionCommand, CashCounterSessionDto>, CloseCashCounterSessionCommandHandler>();
+        services.AddScoped<ICommandHandler<SubmitUpiUtrCommand, FeePaymentDto>, SubmitUpiUtrCommandHandler>();
+        services.AddScoped<ICommandHandler<VerifyUpiPaymentCommand, FeeInvoiceDto>, VerifyUpiPaymentCommandHandler>();
 
         // Query Handlers
         services.AddScoped<IQueryHandler<GetFeeStructuresQuery, List<FeeStructureDto>>, GetFeeStructuresQueryHandler>();
@@ -75,6 +79,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetStudentFeeCreditQuery, StudentFeeCreditSummaryDto>, GetStudentFeeCreditQueryHandler>();
         services.AddScoped<IQueryHandler<GetActiveCashCounterSessionQuery, CashCounterSessionDto?>, GetActiveCashCounterSessionQueryHandler>();
         services.AddScoped<IQueryHandler<GetCashCounterSessionsQuery, List<CashCounterSessionDto>>, GetCashCounterSessionsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetPendingUpiVerificationsQuery, List<PendingUpiVerificationDto>>, GetPendingUpiVerificationsQueryHandler>();
 
         return services;
     }

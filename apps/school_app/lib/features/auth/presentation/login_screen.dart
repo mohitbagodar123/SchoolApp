@@ -224,6 +224,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               helperText: isHindi
                   ? 'स्कूल से प्राप्त 6-अंकीय पिन दर्ज करें'
                   : 'Use the 6-digit PIN provided by your school',
+              helperMaxLines: 2,
               prefixIcon: const Icon(Icons.pin_outlined),
               suffixIcon: IconButton(
                 icon: Icon(_obscurePin ? Icons.visibility_off : Icons.visibility),
@@ -463,13 +464,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                       children: [
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 440),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Image.asset(
-                              'assets/images/login_hero.jpg',
-                              height: 140,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
+                          child: Container(
+                            height: 156,
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryDark,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Image.asset(
+                                'assets/images/login_hero.jpg',
+                                fit: BoxFit.contain,
+                              ),
                             ),
                           ),
                         ),

@@ -387,19 +387,37 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
     final summary = _summary;
     final isProfit = (summary?.netProfit ?? 0) >= 0;
 
+    final isCompact = MediaQuery.sizeOf(context).width < 520;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          isHindi ? 'वित्तीय विकास एवं खर्च' : 'Financial Growth & Expenses',
-          style: AppTypography.titleLarge.copyWith(fontWeight: FontWeight.bold),
+          isHindi
+              ? 'वित्तीय विकास एवं खर्च'
+              : (isCompact ? 'Financial Growth' : 'Financial Growth & Expenses'),
+          style: AppTypography.titleLarge.copyWith(
+            fontWeight: FontWeight.bold,
+            fontSize: isCompact ? 18 : null,
+          ),
+          overflow: TextOverflow.ellipsis,
         ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.icon(
               onPressed: _showRecordExpenseDialog,
+              style: isCompact
+                  ? FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      visualDensity: VisualDensity.compact,
+                    )
+                  : null,
               icon: const Icon(Icons.add, size: 18),
-              label: Text(isHindi ? 'खर्च दर्ज करें' : 'Record Expense'),
+              label: Text(
+                isHindi
+                    ? (isCompact ? 'खर्च' : 'खर्च दर्ज करें')
+                    : (isCompact ? 'Expense' : 'Record Expense'),
+              ),
             ),
           ),
         ],
@@ -449,7 +467,7 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
                   if (summary != null)
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final cols = constraints.maxWidth > 900 ? 4 : (constraints.maxWidth > 520 ? 2 : 1);
+                        final cols = constraints.maxWidth > 900 ? 4 : (constraints.maxWidth >= 340 ? 2 : 1);
                         final cardWidth = (constraints.maxWidth - (cols - 1) * 12) / cols;
                         return Wrap(
                           spacing: 12,
@@ -467,7 +485,7 @@ class _FinancialGrowthScreenState extends ConsumerState<FinancialGrowthScreen> {
                               title: isHindi ? 'कुल वेतन भुगतान' : 'Salaries Paid',
                               value: _formatCurrency(summary.totalSalariesPaid),
                               icon: Icons.groups_outlined,
-                              color: AppColors.primary,
+                              color: context.primaryColor,
                             ),
                             _KpiCard(
                               width: cardWidth,

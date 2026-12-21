@@ -157,7 +157,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       ),
                       const SizedBox(height: 8),
                       TextButton(
-                        onPressed: isLoading ? null : () => ref.read(authProvider.notifier).logout(),
+                        onPressed: () => ref.read(authProvider.notifier).logout(),
                         child: const Text('Sign Out'),
                       ),
                     ],

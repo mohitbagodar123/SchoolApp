@@ -461,6 +461,84 @@ public class FeesTests
         closeRes.Value.VarianceAmount.Should().Be(-50m);
     }
 
+    [Fact]
+    public async Task DirectUpi_SubmitUtr_And_AccountantVerify_Approve_And_Reject_Works()
+    {
+        var (db, tenantId, tc) = CreateInMemory();
+        var adminUser = new TestCurrentUser { TenantId = tenantId, Role = "SchoolAdmin" };
+        var parentUser = new TestCurrentUser { TenantId = tenantId, Role = "Parent", UserId = Guid.CreateVersion7() };
+        var accountant = new TestCurrentUser { TenantId = tenantId, Role = "Accountant", UserId = Guid.CreateVersion7() };
+        var outbox = new TestOutboxWriter();
+        var studentId = Guid.CreateVersion7();
+
+        // Open accountant counter session to verify online UPI approval does not inflate walk-in counter totals
+        var openHandler = new OpenCashCounterSessionCommandHandler(db, tc, accountant);
+        await openHandler.HandleAsync(new OpenCashCounterSessionCommand(500m, "Cashier A"));
+
+        var createInv = new CreateStudentInvoiceCommandHandler(db, tc, adminUser);
+        var invRes = await createInv.HandleAsync(new CreateStudentInvoiceCommand(
+            studentId, "Ananya Sharma", "ADM-501", "Class 5", "Term 1",
+            DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)), "school@sbi",
+            [new FeeHeadItemDto("Tuition", "Tuition", 4000m)]));
+        invRes.IsSuccess.Should().BeTrue();
+
+        // Parent initiates UPI intent
+        var initHandler = new InitiateUpiPaymentCommandHandler(
+            db, tc, parentUser, new TestTenantService(), NullLogger<InitiateUpiPaymentCommandHandler>.Instance);
+        var intentRes = await initHandler.HandleAsync(new InitiateUpiPaymentCommand(invRes.Value.Id));
+        intentRes.IsSuccess.Should().BeTrue();
+
+        // Parent submits UTR
+        var submitHandler = new SubmitUpiUtrCommandHandler(
+            db, tc, parentUser, NullLogger<SubmitUpiUtrCommandHandler>.Instance);
+        var submitRes = await submitHandler.HandleAsync(new SubmitUpiUtrCommand(intentRes.Value.PaymentId, "432198765432", "Paid via GPay"));
+        submitRes.IsSuccess.Should().BeTrue();
+        submitRes.Value.Status.Should().Be("PendingVerification");
+        submitRes.Value.ProviderTransactionId.Should().Be("432198765432");
+
+        // Duplicate UTR on another intent must be rejected with Conflict
+        var intent2 = await initHandler.HandleAsync(new InitiateUpiPaymentCommand(invRes.Value.Id));
+        var dupUtr = await submitHandler.HandleAsync(new SubmitUpiUtrCommand(intent2.Value.PaymentId, "432198765432"));
+        dupUtr.IsFailure.Should().BeTrue();
+        dupUtr.Error.Code.Should().Be("DUPLICATE_UTR");
+
+        // Accountant queries pending verification queue
+        var pendingQuery = new GetPendingUpiVerificationsQueryHandler(db, tc);
+        var pendingRes = await pendingQuery.HandleAsync(new GetPendingUpiVerificationsQuery());
+        pendingRes.IsSuccess.Should().BeTrue();
+        pendingRes.Value.Should().ContainSingle(x => x.PaymentId == intentRes.Value.PaymentId && x.UtrNumber == "432198765432");
+
+        // Accountant approves first payment
+        var verifyHandler = new VerifyUpiPaymentCommandHandler(
+            db, tc, accountant, outbox, NullLogger<VerifyUpiPaymentCommandHandler>.Instance);
+        var approveRes = await verifyHandler.HandleAsync(new VerifyUpiPaymentCommand(intentRes.Value.PaymentId, Approved: true));
+        approveRes.IsSuccess.Should().BeTrue();
+        approveRes.Value.Status.Should().Be("Paid");
+        approveRes.Value.BalanceAmount.Should().Be(0m);
+        outbox.EnqueuedEvents.Should().ContainSingle(e => e.Event is FeePaymentSucceededEvent);
+
+        // Counter session ExpectedUpiAmount should remain 0 (online parent UPI is isolated from counter shift)
+        var activeCounter = await new GetActiveCashCounterSessionQueryHandler(db, tc, accountant)
+            .HandleAsync(new GetActiveCashCounterSessionQuery());
+        activeCounter.Value!.ExpectedUpiAmount.Should().Be(0m);
+
+        // Reject flow: submit UTR on second intent and reject it
+        var inv2Res = await createInv.HandleAsync(new CreateStudentInvoiceCommand(
+            studentId, "Ananya Sharma", "ADM-501", "Class 5", "Term 2",
+            DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30)), "school@sbi",
+            [new FeeHeadItemDto("Tuition", "Tuition", 4000m)]));
+        var intent3 = await initHandler.HandleAsync(new InitiateUpiPaymentCommand(inv2Res.Value.Id));
+        await submitHandler.HandleAsync(new SubmitUpiUtrCommand(intent3.Value.PaymentId, "998877665544"));
+
+        var rejectRes = await verifyHandler.HandleAsync(new VerifyUpiPaymentCommand(
+            intent3.Value.PaymentId, Approved: false, RejectionReason: "Not found in bank statement"));
+        rejectRes.IsSuccess.Should().BeTrue();
+        var rejectedPayment = rejectRes.Value.Payments.Single(p => p.Id == intent3.Value.PaymentId);
+        rejectedPayment.Status.Should().Be("Failed");
+        rejectedPayment.RejectionReason.Should().Be("Not found in bank statement");
+        rejectedPayment.ProviderTransactionId.Should().BeNull();
+    }
+
     private sealed class TestCurrentUser : ICurrentUser
     {
         public Guid? UserId { get; set; } = Guid.CreateVersion7();

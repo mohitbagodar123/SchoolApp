@@ -191,29 +191,39 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
   Widget _buildFilterChip(String key, String label) {
     final isSelected = _filter == key;
+    final primaryColor = context.primaryColor;
     return ChoiceChip(
       label: Text(label),
       selected: isSelected,
       onSelected: (selected) {
         if (selected) setState(() => _filter = key);
       },
-      selectedColor: AppColors.primary.withValues(alpha: 0.15),
+      selectedColor: primaryColor.withValues(alpha: 0.16),
       labelStyle: TextStyle(
-        color: isSelected ? AppColors.primary : context.textSecondaryColor,
+        color: isSelected ? primaryColor : context.textSecondaryColor,
         fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
         fontSize: 13,
       ),
-      side: BorderSide(color: isSelected ? AppColors.primary : context.borderColor),
+      side: BorderSide(color: isSelected ? primaryColor : context.borderColor),
     );
+  }
+
+  String _formatTypeBadge(String raw) {
+    final spaced = raw
+        .replaceAll('_', ' ')
+        .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+        .toUpperCase();
+    return spaced == 'CONCERNUPDATE' ? 'CONCERN UPDATE' : spaced;
   }
 
   Widget _buildMessageCard(InboxNotification msg) {
     final studentName = msg.metadata['studentName'];
     final className = msg.metadata['className'];
+    final primaryColor = context.primaryColor;
 
     return Card(
       elevation: 0,
-      color: msg.isRead ? context.surfaceColor : AppColors.primary.withValues(alpha: 0.04),
+      color: msg.isRead ? context.surfaceColor : primaryColor.withValues(alpha: 0.05),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
@@ -235,8 +245,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       width: 8,
                       height: 8,
                       margin: const EdgeInsets.only(right: 8),
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
+                      decoration: BoxDecoration(
+                        color: primaryColor,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -244,14 +254,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: msg.isCritical
-                          ? AppColors.error.withValues(alpha: 0.12)
-                          : AppColors.primary.withValues(alpha: 0.12),
+                          ? AppColors.error.withValues(alpha: 0.14)
+                          : primaryColor.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      msg.type.toUpperCase(),
+                      _formatTypeBadge(msg.type),
                       style: AppTypography.bodySmall.copyWith(
-                        color: msg.isCritical ? AppColors.error : AppColors.primary,
+                        color: msg.isCritical ? AppColors.error : primaryColor,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

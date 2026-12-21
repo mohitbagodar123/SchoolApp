@@ -597,9 +597,9 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
           controller: _tabController,
           isScrollable: isCompact,
           tabAlignment: isCompact ? TabAlignment.start : TabAlignment.fill,
-          labelColor: AppColors.primary,
+          labelColor: context.primaryColor,
           unselectedLabelColor: context.textSecondaryColor,
-          indicatorColor: AppColors.primary,
+          indicatorColor: context.primaryColor,
           tabs: isCompact
               ? [
                   _compactTab(
@@ -948,12 +948,12 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
                       color: context.surfaceColor,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: _mobileFiltersExpanded ? AppColors.primary : context.borderColor,
+                        color: _mobileFiltersExpanded ? context.primaryColor : context.borderColor,
                       ),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.tune, size: 17, color: AppColors.primary),
+                        Icon(Icons.tune, size: 17, color: context.primaryColor),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -982,7 +982,7 @@ class _AdmitCardsHubScreenState extends ConsumerState<AdmitCardsHubScreen>
               ),
               IconButton(
                 onPressed: disableReportActions ? null : _downloadBulkActiveTab,
-                icon: const Icon(Icons.download_outlined, size: 20, color: AppColors.primary),
+                icon: Icon(Icons.download_outlined, size: 20, color: context.primaryColor),
                 tooltip: isHindi ? 'सभी PDF डाउनलोड करें' : 'Download All PDF',
                 visualDensity: VisualDensity.compact,
               ),

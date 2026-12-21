@@ -389,6 +389,11 @@ public static class DatabaseInitializer
                 ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "AuthorizedSignatoryPath" text;
                 ALTER TABLE tenancy.school_settings ADD COLUMN IF NOT EXISTS "AuthorizedSignatoryName" text;
                 ALTER TABLE records.staff ADD COLUMN IF NOT EXISTS "SignaturePath" text;
+                ALTER TABLE fees.fee_payments ADD COLUMN IF NOT EXISTS "SubmittedAt" timestamp with time zone;
+                ALTER TABLE fees.fee_payments ADD COLUMN IF NOT EXISTS "VerifiedByUserId" uuid;
+                ALTER TABLE fees.fee_payments ADD COLUMN IF NOT EXISTS "VerifiedAt" timestamp with time zone;
+                ALTER TABLE fees.fee_payments ADD COLUMN IF NOT EXISTS "RejectionReason" character varying(500);
+                CREATE INDEX IF NOT EXISTS "IX_fee_payments_TenantId_Status" ON fees.fee_payments ("TenantId", "Status");
 
                 CREATE TABLE IF NOT EXISTS attendance.staff_attendance_records (
                     "Id" uuid NOT NULL,

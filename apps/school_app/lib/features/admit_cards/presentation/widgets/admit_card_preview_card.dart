@@ -42,13 +42,13 @@ class AdmitCardPreviewCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
+                        color: context.primaryColor.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         'ROLL NO: ${card.rollNumber.isNotEmpty ? card.rollNumber : "N/A"}',
                         style: AppTypography.labelLarge.copyWith(
-                          color: AppColors.primary,
+                          color: context.primaryColor,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -84,7 +84,8 @@ class AdmitCardPreviewCard extends StatelessWidget {
                       icon: const Icon(Icons.picture_as_pdf, size: 16),
                       label: const Text('Download PDF'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: AppColors.primaryLight,
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       ),
                     ),
@@ -211,7 +212,7 @@ class AdmitCardPreviewCard extends StatelessWidget {
               'EXAMINATION SCHEDULE',
               style: AppTypography.labelLarge.copyWith(
                 fontWeight: FontWeight.bold,
-                color: AppColors.primary,
+                color: context.primaryColor,
               ),
             ),
             const SizedBox(height: 8),
@@ -221,7 +222,7 @@ class AdmitCardPreviewCard extends StatelessWidget {
                 headingRowHeight: 34,
                 dataRowMinHeight: 32,
                 dataRowMaxHeight: 40,
-                headingRowColor: WidgetStateProperty.all(AppColors.primary.withValues(alpha: 0.08)),
+                headingRowColor: WidgetStateProperty.all(context.primaryColor.withValues(alpha: 0.1)),
                 columns: const [
                   DataColumn(label: Text('Date & Day', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
                   DataColumn(label: Text('Subject', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),

@@ -598,5 +598,8 @@ internal static class FeeMapping
         p.ReceiptNumber,
         p.VerificationHash,
         p.PaidAt,
-        p.Notes);
+        p.Notes,
+        p.SubmittedAt,
+        p.VerifiedAt,
+        p.RejectionReason);
 }
